@@ -423,6 +423,7 @@ export function exportFoodsCSV(foods: Food[]): string {
     'carbs',
     'fat',
     'fiber',
+    'sugar',
     'units',
     'density',
     ...microCols.map((m) => m.column),
@@ -442,6 +443,7 @@ export function exportFoodsCSV(foods: Food[]): string {
       formatNumber(food.carbs),
       formatNumber(food.fat),
       formatNumber(food.fiber ?? 0),
+      formatNumber(food.sugar ?? 0),
       csvEscape(units),
       food.density === null || food.density === undefined ? '' : formatNumber(food.density),
       ...microCols.map((m) => {

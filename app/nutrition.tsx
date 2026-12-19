@@ -105,7 +105,7 @@ export default function NutritionScreen() {
                 y2={56}
                 accessibilityLabel={`${pct}% of daily calories`}
               />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4, marginTop: 6 }}>
                 <Text style={{ fontSize: 14, color: C.ink2 }}>
                   Protein <Text style={{ color: C.ink1, fontWeight: '500' }}>{`${Math.round(totals.protein)} g`}</Text>
                 </Text>
@@ -114,6 +114,9 @@ export default function NutritionScreen() {
                 </Text>
                 <Text style={{ fontSize: 14, color: C.ink2 }}>
                   Fat <Text style={{ color: C.ink1, fontWeight: '500' }}>{`${Math.round(totals.fat)} g`}</Text>
+                </Text>
+                <Text style={{ fontSize: 14, color: C.ink2 }}>
+                  Sugar <Text style={{ color: C.ink1, fontWeight: '500' }}>{`${Math.round(totals.sugar ?? 0)} g`}</Text>
                 </Text>
               </View>
             </View>

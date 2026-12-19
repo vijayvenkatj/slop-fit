@@ -92,6 +92,16 @@ describe('CSV import (F4)', () => {
     expect(res.ops[0].food.name).toBe('Roti, "tawa"');
   });
 
+  it('round trips the optional sugar column', () => {
+    const csv = `name,protein,carbs,fat,sugar\nChai,1,6.3,1.5,4.5\n`;
+    const imported = parseFoodsCSV(csv);
+    expect(imported.ops[0].food.sugar).toBeCloseTo(4.5);
+    const exported = exportFoodsCSV([imported.ops[0].food]);
+    expect(exported.split('\n')[0].split(',')).toContain('sugar');
+    const again = parseFoodsCSV(exported);
+    expect(again.ops[0].food.sugar).toBeCloseTo(4.5);
+  });
+
   it('converts micronutrient columns by their stated unit, including IU', () => {
     const csv =
       'name,protein,carbs,fat,iron_g,vit_d_iu,calcium_mg,sodium_g\n' +
@@ -137,12 +147,12 @@ describe('CSV export (F5)', () => {
   it('exports the same header format with micro unit suffixes', () => {
     const csv = exportFoodsCSV(foods);
     const [header, first] = csv.split('\n');
-    expect(header.split(',').slice(0, 11)).toEqual([
-      'name', 'per_amount', 'per_unit', 'kcal', 'kj', 'protein', 'carbs', 'fat', 'fiber', 'units', 'density',
+    expect(header.split(',').slice(0, 12)).toEqual([
+      'name', 'per_amount', 'per_unit', 'kcal', 'kj', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'units', 'density',
     ]);
     expect(header).toContain('sodium_mg');
     expect(header).toContain('iron_mg');
-    expect(first.startsWith('Roti,100,g,300,,9.75,58,3.75,9.75,roti=40,')).toBe(true);
+    expect(first.startsWith('Roti,100,g,300,,9.75,58,3.75,9.75,0,roti=40,')).toBe(true);
   });
 
   it('round trips export back through import', () => {
@@ -159,6 +169,7 @@ describe('CSV export (F5)', () => {
       expect(g.carbs).toBeCloseTo(f.carbs, 2);
       expect(g.fat).toBeCloseTo(f.fat, 2);
       expect(g.fiber).toBeCloseTo(f.fiber, 2);
+      expect(g.sugar).toBeCloseTo(f.sugar, 2);
       expect(g.customUnits).toEqual(f.customUnits);
       expect(g.density).toBe(f.density);
       expect(g.micros).toEqual(f.micros);
