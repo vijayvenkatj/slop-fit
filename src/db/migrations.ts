@@ -1,0 +1,85 @@
+export const MIGRATION_1 = `
+CREATE TABLE IF NOT EXISTS foods (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE,
+  kcal REAL NOT NULL DEFAULT 0,
+  protein REAL NOT NULL DEFAULT 0,
+  carbs REAL NOT NULL DEFAULT 0,
+  fat REAL NOT NULL DEFAULT 0,
+  fiber REAL NOT NULL DEFAULT 0,
+  sugar REAL NOT NULL DEFAULT 0,
+  micros_json TEXT NOT NULL DEFAULT '{}',
+  units_json TEXT NOT NULL DEFAULT '[]',
+  density REAL,
+  source TEXT NOT NULL DEFAULT 'Custom',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  portions REAL,
+  cooked_weight REAL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipe_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  item_type TEXT NOT NULL,
+  item_id INTEGER,
+  name TEXT NOT NULL,
+  amount REAL NOT NULL,
+  unit TEXT NOT NULL,
+  grams REAL NOT NULL,
+  per100_json TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS food_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  meal TEXT NOT NULL,
+  item_type TEXT NOT NULL,
+  item_id INTEGER,
+  name TEXT NOT NULL,
+  amount REAL NOT NULL,
+  unit TEXT NOT NULL,
+  grams REAL NOT NULL,
+  nutrients_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_food_log_date ON food_log(date);
+CREATE TABLE IF NOT EXISTS weights (
+  date TEXT PRIMARY KEY,
+  kg REAL NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS measurements (
+  date TEXT PRIMARY KEY,
+  waist REAL,
+  chest REAL,
+  arm REAL,
+  hip REAL,
+  thigh REAL,
+  neck REAL,
+  body_fat REAL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS targets (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  kcal REAL NOT NULL,
+  protein REAL NOT NULL,
+  carbs REAL NOT NULL,
+  fat REAL NOT NULL,
+  micros_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`;
+
+export const MIGRATIONS: { version: number; sql: string }[] = [{ version: 1, sql: MIGRATION_1 }];
+
+export const CURRENT_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
