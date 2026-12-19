@@ -1,0 +1,67 @@
+import React, { useEffect, useState } from 'react';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import {
+  InterTight_300Light,
+  InterTight_400Regular,
+  InterTight_500Medium,
+  InterTight_600SemiBold,
+} from '@expo-google-fonts/inter-tight';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { initDb } from '@/db/database';
+import { SettingsProvider } from '@/state/Settings';
+import { ToastProvider } from '@/state/Toast';
+import { RecipeDraftProvider } from '@/state/RecipeDraft';
+import { C } from '@/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    InterTight_300Light,
+    InterTight_400Regular,
+    InterTight_500Medium,
+    InterTight_600SemiBold,
+  });
+  const [dbReady, setDbReady] = useState(false);
+
+  useEffect(() => {
+    initDb()
+      .then(() => setDbReady(true))
+      .catch(() => setDbReady(true));
+  }, []);
+
+  const ready = (fontsLoaded || !!fontError) && dbReady;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  if (!ready) {
+    return <View style={{ flex: 1, backgroundColor: C.bgCanvas }} />;
+  }
+
+  return (
+    <SafeAreaProvider>
+      <View style={{ flex: 1, backgroundColor: C.bgCanvas }}>
+        <StatusBar style="dark" />
+        <SettingsProvider>
+          <ToastProvider>
+            <RecipeDraftProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: C.bgCanvas },
+                  animation: 'slide_from_right',
+                }}
+              />
+            </RecipeDraftProvider>
+          </ToastProvider>
+        </SettingsProvider>
+      </View>
+    </SafeAreaProvider>
+  );
+}
