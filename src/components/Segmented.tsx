@@ -54,15 +54,21 @@ export function Segmented<T extends string>({
             accessibilityRole="button"
             accessibilityLabel={opt.label}
             accessibilityState={{ selected: active }}
+            android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
             onPress={() => {
               if (!active) {
                 haptics.segmentTick();
                 onChange(opt.value);
               }
             }}
-            style={[
+            style={({ pressed }) => [
               styles.item,
-              { borderRadius: itemRadius, backgroundColor: active ? C.ink1 : 'transparent' },
+              {
+                borderRadius: itemRadius,
+                backgroundColor: active ? C.ink1 : 'transparent',
+                overflow: 'hidden',
+              },
+              pressed && !active && { opacity: 0.7 },
             ]}
           >
             <Text style={[styles.label, { fontSize, color: active ? C.inkInverse : C.ink1 }]}>

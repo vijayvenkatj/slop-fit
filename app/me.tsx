@@ -9,6 +9,7 @@ import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { useToast } from '@/state/Toast';
 import { onDataChanged } from '@/state/dataEvents';
+import { useTabBack } from '@/hooks/useTabBack';
 import * as haptics from '@/lib/haptics';
 import { formatKcal } from '@/lib/nutrition';
 import { formatShortDate, isValidDateKey, todayKey } from '@/lib/dates';
@@ -18,6 +19,7 @@ import { shareTextFile, pickTextFile } from '@/lib/files';
 import { listFoods, clearAllData, exportBackupInput, getSetting, getTargets, restoreBackupData, setSetting } from '@/db/repo';
 
 export default function MeScreen() {
+  useTabBack();
   const insets = useSafeAreaInsets();
   const { weightUnit, lengthUnit, hapticsEnabled, setWeightUnit, setLengthUnit, setHapticsEnabled, reload } =
     useSettings();
@@ -154,9 +156,10 @@ export default function MeScreen() {
   return (
     <View style={styles.root}>
       <ScrollView
+        style={{ marginTop: insets.top }}
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: 96 + insets.bottom },
+          { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >

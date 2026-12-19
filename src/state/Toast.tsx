@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -31,8 +31,32 @@ function ToastHost({
   onAction: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(14)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [opacity, translateY]);
   return (
-    <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + 8 + 64 + 12 }]}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        styles.host,
+        { bottom: insets.bottom + 8 + 64 + 12, opacity, transform: [{ translateY }] },
+      ]}
+    >
       <View style={styles.toast} accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLabel={toast.message}>
         <Text style={styles.message} numberOfLines={2}>
           {toast.message}
@@ -48,7 +72,7 @@ function ToastHost({
           </Pressable>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

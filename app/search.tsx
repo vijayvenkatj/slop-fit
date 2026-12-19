@@ -167,7 +167,13 @@ export default function SearchScreen() {
           ) : null}
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist" accessibilityLabel="Show">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingRight: 8 }}
+          accessibilityRole="tablist"
+          accessibilityLabel="Show"
+        >
           {filterOptions.map((opt) => {
             const active = filter === opt.value;
             return (
@@ -188,7 +194,7 @@ export default function SearchScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {!showNoMatchCard ? (
           <>
@@ -208,6 +214,7 @@ export default function SearchScreen() {
                     key={item.key}
                     accessibilityRole="button"
                     accessibilityLabel={`${item.name}, ${item.source}, ${kcalLabel(item)}`}
+                    android_ripple={{ color: C.rippleDark }}
                     onPress={() => openItem(item)}
                     style={[styles.row, i < results.length - 1 && styles.rowLine]}
                   >

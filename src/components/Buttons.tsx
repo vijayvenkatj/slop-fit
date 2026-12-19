@@ -30,6 +30,7 @@ export function RoundButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      android_ripple={{ color: bg === C.ink1 ? C.rippleLight : C.rippleDark, borderless: false }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.round,
@@ -51,6 +52,7 @@ export function BackButton({ label = 'Back', onPress }: { label?: string; onPres
       onPress={() => {
         if (onPress) onPress();
         else if (router.canGoBack()) router.back();
+        else router.replace('/' as never);
       }}
     />
   );
@@ -86,6 +88,7 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled }}
+      android_ripple={{ color: variant === 'primary' ? C.rippleLight : C.rippleDark }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -159,13 +162,16 @@ const styles = StyleSheet.create({
   round: {
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.86,
+    transform: [{ scale: 0.96 }],
   },
   primary: {
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   primaryLabel: {
     fontSize: 16,

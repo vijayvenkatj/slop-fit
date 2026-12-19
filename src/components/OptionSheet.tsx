@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from './Buttons';
 import { Text } from './ui';
 import { C } from '@/theme';
@@ -25,8 +26,9 @@ export function OptionSheet({
   onSelect: (value: string) => void;
   onClose: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -34,7 +36,8 @@ export function OptionSheet({
           accessible={false}
           importantForAccessibility="no"
         />
-        <View style={styles.card}>
+        <View style={[styles.card, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.handle} />
           <View style={styles.header}>
             <BackButton label="Close" onPress={onClose} />
             <Text style={styles.title}>{title}</Text>
@@ -77,16 +80,23 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: C.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
+    justifyContent: 'flex-end',
   },
   card: {
     width: '100%',
-    maxWidth: 360,
     backgroundColor: C.bgCard,
-    borderRadius: 30,
-    padding: 16,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: C.bgTrack,
+    alignSelf: 'center',
+    marginBottom: 8,
   },
   header: {
     flexDirection: 'row',
@@ -98,7 +108,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   row: {
-    minHeight: 52,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

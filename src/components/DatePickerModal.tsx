@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Text } from './ui';
 import { C } from '@/theme';
 import { dateKey, MONTHS_LONG, monthGrid, parseDateKey, todayKey } from '@/lib/dates';
@@ -29,6 +30,7 @@ export function DatePickerModal({
     }
   }, [visible, initialDate]);
 
+  const insets = useSafeAreaInsets();
   const rows = monthGrid(year, month);
   const today = todayKey();
 
@@ -39,7 +41,7 @@ export function DatePickerModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -47,7 +49,8 @@ export function DatePickerModal({
           accessible={false}
           importantForAccessibility="no"
         />
-        <View style={styles.card} accessibilityViewIsModal>
+        <View style={[styles.card, { paddingBottom: insets.bottom + 16 }]} accessibilityViewIsModal>
+          <View style={styles.handle} />
           <View style={styles.topRow}>
             <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shiftMonth(-1)} style={styles.navBtn}>
               <Icon name="back" size={20} color={C.ink1} strokeWidth={1.8} />
@@ -115,16 +118,23 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: C.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
+    justifyContent: 'flex-end',
   },
   card: {
     width: '100%',
-    maxWidth: 360,
     backgroundColor: C.bgCard,
-    borderRadius: 30,
-    padding: 20,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: C.bgTrack,
+    alignSelf: 'center',
+    marginBottom: 10,
   },
   topRow: {
     flexDirection: 'row',

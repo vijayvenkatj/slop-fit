@@ -9,6 +9,7 @@ import { C } from '@/theme';
 import { useToast } from '@/state/Toast';
 import { useRecipeDraft } from '@/state/RecipeDraft';
 import { onDataChanged } from '@/state/dataEvents';
+import { useTabBack } from '@/hooks/useTabBack';
 import { exportFoodsCSV } from '@/lib/csv';
 import { kcalLabel, listUnitsLabel, matchesQuery, type LibraryItem } from '@/lib/foods';
 import { foodToLibraryItem } from '@/lib/foods';
@@ -17,6 +18,7 @@ import { shareTextFile } from '@/lib/files';
 import { listFoods, listRecipes } from '@/db/repo';
 
 export default function FoodsScreen() {
+  useTabBack();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'foods' | 'recipes'>(params.tab === 'recipes' ? 'recipes' : 'foods');
@@ -79,9 +81,10 @@ export default function FoodsScreen() {
   return (
     <View style={styles.root}>
       <ScrollView
+        style={{ marginTop: insets.top }}
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: 96 + insets.bottom },
+          { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -139,6 +142,7 @@ export default function FoodsScreen() {
                 key={`${item.kind}-${item.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}, ${item.source}, ${kcalLabel(item)}`}
+                android_ripple={{ color: C.rippleDark }}
                 onPress={() => onPressItem(item)}
                 style={[styles.row, i < filtered.length - 1 && styles.rowLine]}
               >

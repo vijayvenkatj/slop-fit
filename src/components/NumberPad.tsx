@@ -29,6 +29,7 @@ export function NumberPad({
                 key={key}
                 accessibilityRole="button"
                 accessibilityLabel={label}
+                android_ripple={{ color: isAction ? C.rippleDark : C.rippleDark }}
                 onPressIn={() => {
                   longFired.current = false;
                 }}
@@ -80,6 +81,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   keyText: {
     fontSize: 26,

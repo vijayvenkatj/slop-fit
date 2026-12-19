@@ -16,6 +16,7 @@ import {
   NUTRIENT_KEYS,
   parseNumberInput,
 } from '@/lib/nutrition';
+import { rdaTargets } from '@/lib/rda';
 import { getTargets, saveTargets } from '@/db/repo';
 
 const TARGET_ORDER = [
@@ -59,17 +60,16 @@ export default function TargetsScreen() {
     getTargets()
       .then((t) => {
         if (!active) return;
-        if (t) {
-          setKcal(formatNumber(t.kcal));
-          setProtein(formatNumber(t.protein));
-          setCarbs(formatNumber(t.carbs));
-          setFat(formatNumber(t.fat));
-          const m: Record<string, string> = {};
-          for (const [k, v] of Object.entries(t.micros ?? {})) {
-            if (v > 0) m[k] = formatNumber(v);
-          }
-          setMicroTargets(m);
+        const loadedTargets = t ?? rdaTargets();
+        setKcal(formatNumber(loadedTargets.kcal));
+        setProtein(formatNumber(loadedTargets.protein));
+        setCarbs(formatNumber(loadedTargets.carbs));
+        setFat(formatNumber(loadedTargets.fat));
+        const m: Record<string, string> = {};
+        for (const [k, v] of Object.entries(loadedTargets.micros ?? {})) {
+          if (v > 0) m[k] = formatNumber(v);
         }
+        setMicroTargets(m);
         const addKey = typeof params.add === 'string' ? params.add : null;
         if (addKey && addKey in NUTRIENT_DEFS && !(t?.micros && t.micros[addKey] > 0)) {
           setEditingKey(addKey);
@@ -116,6 +116,22 @@ export default function TargetsScreen() {
     const next = Math.max(0, Math.round(base + delta));
     setKcal(next === 0 ? '' : String(next));
     setErrors((e) => ({ ...e, kcal: null }));
+  };
+
+  const resetToRda = () => {
+    const rda = rdaTargets();
+    setKcal(formatNumber(rda.kcal));
+    setProtein(formatNumber(rda.protein));
+    setCarbs(formatNumber(rda.carbs));
+    setFat(formatNumber(rda.fat));
+    const m: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rda.micros)) m[k] = formatNumber(v);
+    setMicroTargets(m);
+    setEditingKey(null);
+    setEditingValue('');
+    setErrors({});
+    setMicroErrors({});
+    haptics.segmentTick();
   };
 
   const commitMicro = (key: string) => {
@@ -226,6 +242,19 @@ export default function TargetsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 }}>
+          <Text style={{ flex: 1, fontSize: 12, color: C.ink2 }}>
+            Recommended daily allowances are prefilled. Adjust to fit you.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reset targets to RDA defaults"
+            onPress={resetToRda}
+            hitSlop={8}
+          >
+            <Text style={{ fontSize: 13, textDecorationLine: 'underline' }}>Reset to RDA</Text>
+          </Pressable>
+        </View>
         <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 12, color: C.ink2 }}>Calories</Text>

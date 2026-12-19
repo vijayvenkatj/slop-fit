@@ -9,6 +9,7 @@ import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { onDataChanged } from '@/state/dataEvents';
+import { useTabBack } from '@/hooks/useTabBack';
 import * as haptics from '@/lib/haptics';
 import {
   macroAverages,
@@ -31,6 +32,7 @@ const RANGE_LABELS: Record<WeightRange, string> = {
 const RANGE_ORDER: WeightRange[] = ['30', '90', 'all'];
 
 export default function ProgressScreen() {
+  useTabBack();
   const insets = useSafeAreaInsets();
   const { weightUnit } = useSettings();
   const [range, setRange] = useState<WeightRange>('30');
@@ -38,6 +40,7 @@ export default function ProgressScreen() {
   const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [showAllGaps, setShowAllGaps] = useState(false);
 
   const loadAll = useCallback(async (active: () => boolean = () => true) => {
     const [l, w, t] = await Promise.all([listLogs(), listWeights(), getTargets()]);
@@ -65,7 +68,11 @@ export default function ProgressScreen() {
   const avgs = useMemo(() => macroAverages(logs, today, 7), [logs, today]);
   const weeks = useMemo(() => weeklyCalories(logs, today, 6), [logs, today]);
   const microAvg = useMemo(() => microAverages(logs, today, 7), [logs, today]);
-  const gaps = useMemo(() => microGaps(microAvg.averages, targets?.micros), [microAvg, targets]);
+  const gaps = useMemo(
+    () => microGaps(microAvg.averages, targets?.micros).filter((g) => g.average > 0),
+    [microAvg, targets],
+  );
+  const hasMicroTargets = !!targets && Object.keys(targets.micros ?? {}).length > 0;
   const streak = useMemo(() => streakStats(logs, today), [logs, today]);
 
   const cycleRange = () => {
@@ -141,9 +148,10 @@ export default function ProgressScreen() {
   return (
     <View style={styles.root}>
       <ScrollView
+        style={{ marginTop: insets.top }}
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: 96 + insets.bottom },
+          { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -302,35 +310,57 @@ export default function ProgressScreen() {
               </View>
               {gaps.length === 0 ? (
                 <View style={{ gap: 8 }}>
-                  <Text style={{ fontSize: 14, color: C.ink2 }}>Set micronutrient targets to see your gaps.</Text>
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel="Set targets"
-                    onPress={() => router.push('/targets')}
-                  >
-                    <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>Set targets</Text>
-                  </Pressable>
+                  <Text style={{ fontSize: 14, color: C.ink2 }}>
+                    {hasMicroTargets
+                      ? 'Log foods to see your 7-day micronutrient averages.'
+                      : 'Set micronutrient targets to see your gaps.'}
+                  </Text>
+                  {!hasMicroTargets ? (
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel="Set targets"
+                      onPress={() => router.push('/targets')}
+                    >
+                      <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>Set targets</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : (
-                gaps.map((g) => (
-                  <View key={g.key} style={{ gap: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={{ flex: 1, fontSize: 15 }}>{nutrientName(g.key)}</Text>
-                      <Text style={{ color: C.ink2, fontSize: 14 }}>{`${Math.round(g.fraction * 100)}% of target`}</Text>
+                <>
+                  {(showAllGaps ? gaps : gaps.slice(0, 6)).map((g) => (
+                    <View key={g.key} style={{ gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
+                          {nutrientName(g.key)}
+                        </Text>
+                        <Text style={{ color: C.ink2, fontSize: 14 }}>{`${Math.round(g.fraction * 100)}% of target`}</Text>
+                      </View>
+                      <TickBar
+                        n={40}
+                        fraction={g.fraction}
+                        color={C.ink1}
+                        width={318}
+                        height={12}
+                        strokeWidth={4}
+                        y1={2}
+                        y2={10}
+                        accessibilityLabel={`${nutrientName(g.key)} ${Math.round(g.fraction * 100)}% of target, average ${g.average.toFixed(1)} ${nutrientUnit(g.key)}`}
+                      />
                     </View>
-                    <TickBar
-                      n={40}
-                      fraction={g.fraction}
-                      color={C.ink1}
-                      width={318}
-                      height={12}
-                      strokeWidth={4}
-                      y1={2}
-                      y2={10}
-                      accessibilityLabel={`${nutrientName(g.key)} ${Math.round(g.fraction * 100)}% of target, average ${g.average.toFixed(1)} ${nutrientUnit(g.key)}`}
-                    />
-                  </View>
-                ))
+                  ))}
+                  {gaps.length > 6 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={showAllGaps ? 'Show fewer micronutrient gaps' : 'Show all micronutrient gaps'}
+                      onPress={() => setShowAllGaps((v) => !v)}
+                      style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+                    >
+                      <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>
+                        {showAllGaps ? 'Show fewer' : `Show all ${gaps.length}`}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </>
               )}
             </View>
 

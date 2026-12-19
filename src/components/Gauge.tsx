@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './ui';
 import { C } from '@/theme';
@@ -60,16 +60,28 @@ export function Gauge({
     target && target > 0
       ? `${formatKcal(eaten)} of ${formatKcal(target)} kcal eaten, ${progress.pct}%`
       : `${formatKcal(eaten)} kcal eaten, no target set`;
+  const numberOpacity = useRef(new Animated.Value(1)).current;
+  const previousKey = useRef(`${big}|${small}`);
+  useEffect(() => {
+    const key = `${big}|${small}`;
+    if (previousKey.current !== key) {
+      previousKey.current = key;
+      Animated.sequence([
+        Animated.timing(numberOpacity, { toValue: 0.35, duration: 75, useNativeDriver: true }),
+        Animated.timing(numberOpacity, { toValue: 1, duration: 75, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [big, small, numberOpacity]);
   return (
     <View style={styles.wrap} accessible accessibilityRole="image" accessibilityLabel={a11y}>
       <Svg width={300} height={160} viewBox="0 0 300 160">
         <Path d={off} stroke={C.line} strokeWidth={8} strokeLinecap="round" />
         <Path d={on} stroke={C.ember} strokeWidth={8} strokeLinecap="round" />
       </Svg>
-      <View style={styles.center} pointerEvents="none">
+      <Animated.View style={[styles.center, { opacity: numberOpacity }]} pointerEvents="none">
         <Text style={styles.big}>{big}</Text>
         <Text style={styles.small}>{small}</Text>
-      </View>
+      </Animated.View>
     </View>
   );
 }

@@ -5,9 +5,11 @@ import {
   formatGrams,
   formatKcal,
   formatWeight,
+  NUTRIENT_KEYS,
   per100FromReference,
   scaleNutrients,
 } from '../nutrition';
+import { RDA_TARGETS, rdaTargets } from '../rda';
 
 describe('nutrition (U1, U6-U8)', () => {
   it('converts kJ to kcal (U6)', () => {
@@ -103,6 +105,17 @@ describe('nutrition (U1, U6-U8)', () => {
     const sum = addNutrients(half, half);
     expect(sum.kcal).toBe(300);
     expect(sum.micros.iron).toBe(5);
+  });
+
+  it('ships RDA default targets for macros and every micronutrient', () => {
+    expect(RDA_TARGETS.kcal).toBe(2000);
+    expect(RDA_TARGETS.protein * 4 + RDA_TARGETS.carbs * 4 + RDA_TARGETS.fat * 9).toBeCloseTo(2002);
+    for (const key of NUTRIENT_KEYS) {
+      expect(RDA_TARGETS.micros[key]).toBeGreaterThan(0);
+    }
+    const copy = rdaTargets();
+    copy.micros.calcium = 1;
+    expect(RDA_TARGETS.micros.calcium).toBe(1300);
   });
 
   it('formats numbers per the design spec', () => {

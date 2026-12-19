@@ -46,10 +46,11 @@ function DockTabButton({ tab, active }: { tab: { id: DockTab; label: string; rou
       accessibilityRole="button"
       accessibilityLabel={tab.label}
       accessibilityState={{ selected: active }}
+      android_ripple={{ color: C.rippleLight, borderless: true }}
       onPress={() => {
         if (!active) router.replace(tab.route as never);
       }}
-      style={styles.tab}
+      style={({ pressed }) => [styles.tab, pressed && { opacity: 0.75 }]}
     >
       <Icon name={dockIcon(tab.id)} size={22} color={active ? C.inkInverse : C.dockIdle} strokeWidth={1.8} />
       <View style={[styles.dot, { backgroundColor: active ? C.inkInverse : 'transparent' }]} />
@@ -67,6 +68,7 @@ export function Dock({ active }: { active: DockTab }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Log food"
+        android_ripple={{ color: C.rippleDark, borderless: true }}
         onPress={() =>
           router.push({
             pathname: '/search',

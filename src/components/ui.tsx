@@ -16,7 +16,7 @@ import { C, F } from '@/theme';
 export type AppTextProps = TextProps & { children?: React.ReactNode };
 
 /** Inter Tight wrapper: maps fontWeight onto the loaded font families. */
-export function Text({ style, children, ...rest }: AppTextProps) {
+export function Text({ style, children, maxFontSizeMultiplier = 1.3, ...rest }: AppTextProps) {
   const flat = (StyleSheet.flatten(style) ?? {}) as TextStyle & { fontWeight?: string | number };
   const weight = String(flat.fontWeight ?? '400');
   const family =
@@ -30,7 +30,12 @@ export function Text({ style, children, ...rest }: AppTextProps) {
   const { fontWeight: _fw, ...restStyle } = flat;
   const color = restStyle.color ?? C.ink1;
   return (
-    <RNText allowFontScaling {...rest} style={[restStyle, { color, fontFamily: family }]}>
+    <RNText
+      allowFontScaling
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      {...rest}
+      style={[restStyle, { color, fontFamily: family }]}
+    >
       {children}
     </RNText>
   );
@@ -206,6 +211,7 @@ export function FieldInput({ label, error, containerStyle, inputStyle, style, ac
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
         {...rest}
+        maxFontSizeMultiplier={rest.maxFontSizeMultiplier ?? 1.3}
         accessibilityLabel={accessibilityLabel ?? label}
         placeholderTextColor={rest.placeholderTextColor ?? C.placeholder}
         style={[

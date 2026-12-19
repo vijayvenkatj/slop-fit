@@ -55,7 +55,7 @@ export default function RootLayout() {
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: C.bgCanvas },
-                  animation: 'slide_from_right',
+                  animation: 'default',
                 }}
               />
             </RecipeDraftProvider>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dock } from '@/components/Dock';
@@ -25,18 +25,11 @@ import {
   parseDateKey,
   type Meal,
 } from '@/lib/dates';
-import { formatAmount, formatGramsValue, formatKcal, formatWeight } from '@/lib/nutrition';
+import { formatAmount, formatKcal } from '@/lib/nutrition';
 import { formatDisplayWeight } from '@/lib/weight';
 import { microRowsForDay, sumLogs, targetProgress } from '@/lib/analytics';
 import type { LogEntry, Targets } from '@/lib/logs';
-import {
-  addLog,
-  deleteLog,
-  getTargets,
-  isEmptyState,
-  listWeights,
-  logsByDate,
-} from '@/db/repo';
+import { addLog, deleteLog, getTargets, listWeights, logsByDate } from '@/db/repo';
 
 export default function TodayScreen() {
   const insets = useSafeAreaInsets();
@@ -46,42 +39,58 @@ export default function TodayScreen() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [latestWeight, setLatestWeight] = useState<{ date: string; kg: number } | null>(null);
-  const [firstRun, setFirstRun] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [animLit, setAnimLit] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const animRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const reduceMotionRef = useRef(false);
+  const prevLitRef = useRef<number | null>(null);
+  const prevDateRef = useRef<string | null>(null);
   const { weightUnit } = useSettings();
   const { showToast } = useToast();
 
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        reduceMotionRef.current = enabled;
+      })
+      .catch(() => {});
+  }, []);
+
   const load = useCallback(
     async (active: () => boolean) => {
-      const [dayLogs, t, weights, empty] = await Promise.all([
+      const [dayLogs, t, weights] = await Promise.all([
         logsByDate(date),
         getTargets(),
         listWeights(),
-        isEmptyState(),
       ]);
       if (!active()) return;
       setLogs(dayLogs);
       setTargets(t);
       const upToDate = weights.filter((w) => w.date <= date);
       setLatestWeight(upToDate.length ? upToDate[upToDate.length - 1] : null);
-      setFirstRun(empty);
       setLoaded(true);
 
+      const dayKcal = sumLogs(dayLogs).kcal;
+      const newLit = t && t.kcal > 0 ? targetProgress(dayKcal, t.kcal).lit : 0;
       const pulse = consumeLogPulse(date);
       if (animRef.current) {
         clearInterval(animRef.current);
         animRef.current = null;
       }
-      if (pulse !== null && t && t.kcal > 0) {
-        setAnimLit(0);
-        let cur = 0;
-        haptics.todayGauge(pulse);
+      const animateTo = (from: number, to: number, withLogHaptic: boolean) => {
+        if (reduceMotionRef.current || from === to) {
+          setAnimLit(null);
+          if (withLogHaptic) haptics.todayGauge(to);
+          return;
+        }
+        setAnimLit(from);
+        if (withLogHaptic) haptics.todayGauge(to);
+        const step = to > from ? 1 : -1;
+        let cur = from;
         animRef.current = setInterval(() => {
-          cur += 1;
-          if (cur >= pulse) {
+          cur += step;
+          if (cur === to) {
             if (animRef.current) clearInterval(animRef.current);
             animRef.current = null;
             setAnimLit(null);
@@ -89,9 +98,17 @@ export default function TodayScreen() {
             setAnimLit(cur);
           }
         }, 12);
+      };
+      if (pulse !== null && t && t.kcal > 0) {
+        animateTo(0, pulse, true);
+      } else if (!reduceMotionRef.current) {
+        const from = prevDateRef.current === date && prevLitRef.current !== null ? prevLitRef.current : 0;
+        animateTo(from, newLit, false);
       } else {
         setAnimLit(null);
       }
+      prevLitRef.current = newLit;
+      prevDateRef.current = date;
     },
     [date],
   );
@@ -118,14 +135,13 @@ export default function TodayScreen() {
 
   const today = todayKey();
   const yesterday = addDaysKey(today, -1);
-  const diff = daysBetween(date, today);
   const caption = date === today ? 'Today' : date === yesterday ? 'Yesterday' : WEEKDAYS[parseDateKey(date).getDay()];
   const longDate = formatLongDate(date);
 
   const totals = sumLogs(logs);
   const progress = targetProgress(totals.kcal, targets?.kcal ?? null);
   const microRows = microRowsForDay(totals, targets?.micros);
-  const lowCount = microRows.targeted.filter((r) => r.low).length;
+  const lowCount = microRows.targeted.filter((r) => r.low && r.amount > 0).length;
 
   const copyEntries = async (source: LogEntry[], label: string) => {
     if (source.length === 0) {
@@ -177,78 +193,6 @@ export default function TodayScreen() {
     await copyEntries(mealLogs, MEAL_NAMES[meal]);
   };
 
-  if (firstRun && loaded) {
-    return (
-      <View style={styles.root}>
-        <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: 96 + insets.bottom },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.headerRow}>
-            <View style={{ flex: 1, gap: 2, justifyContent: 'center' }}>
-              <Text style={styles.caption}>Welcome</Text>
-              <Text style={styles.dateTitle}>{longDate}</Text>
-            </View>
-          </View>
-          <View style={styles.card}>
-            <View style={styles.cardTitleRow}>
-              <Text style={styles.cardTitle}>Calories</Text>
-            </View>
-            <Gauge eaten={0} target={null} state="firstrun" />
-            <Text style={styles.firstRunHint}>Your gauge fills as you log food.</Text>
-          </View>
-          <View style={[styles.card, { gap: 6 }]}>
-            <Text style={[styles.cardTitle, { marginBottom: 6 }]}>Get set up</Text>
-            {[
-              { n: '1', t: 'Set your targets', d: 'Calories and macros, micros optional', route: '/targets' },
-              { n: '2', t: 'Add your foods', d: 'Type them in, or import a spreadsheet', route: '/newfood' },
-              { n: '3', t: 'Log your first meal', d: 'Tap + in the dock', route: '/search' },
-            ].map((s, i, arr) => (
-              <Pressable
-                key={s.n}
-                accessibilityRole="button"
-                accessibilityLabel={`${s.t}. ${s.d}`}
-                onPress={() => router.push(s.route as never)}
-                style={[styles.stepRow, i < arr.length - 1 && styles.stepRowLine]}
-              >
-                <View style={styles.stepNum}>
-                  <Text style={{ fontSize: 14 }}>{s.n}</Text>
-                </View>
-                <View style={{ flex: 1, gap: 1 }}>
-                  <Text style={{ fontSize: 16 }}>{s.t}</Text>
-                  <Text style={{ fontSize: 12, color: C.ink2 }}>{s.d}</Text>
-                </View>
-                <Icon name="chevronRight" size={18} color={C.ink1} />
-              </Pressable>
-            ))}
-            <View style={styles.twoCol}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create food"
-                onPress={() => router.push('/newfood')}
-                style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
-              >
-                <Text style={[styles.smallBtnText, { color: C.inkInverse }]}>Create food</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Import CSV"
-                onPress={() => router.push('/import')}
-                style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
-              >
-                <Text style={styles.smallBtnText}>Import CSV</Text>
-              </Pressable>
-            </View>
-          </View>
-        </ScrollView>
-        <Dock active="today" />
-      </View>
-    );
-  }
-
   const macroTiles = [
     {
       name: 'Protein',
@@ -283,9 +227,10 @@ export default function TodayScreen() {
   return (
     <View style={styles.root}>
       <ScrollView
+        style={{ marginTop: insets.top }}
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: 96 + insets.bottom },
+          { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -344,17 +289,25 @@ export default function TodayScreen() {
                   key={t.name}
                   accessibilityRole="button"
                   accessibilityLabel={`${t.name} ${t.val}${t.unit}`}
+                  android_ripple={{ color: C.rippleDark }}
                   onPress={t.onPress}
                   style={styles.tile}
                 >
                   <View style={styles.tileTop}>
                     <IconCircle name={t.icon} size={44} iconSize={20} />
-                    <Text style={styles.tileVal}>
+                    <Text
+                      style={styles.tileVal}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
                       {t.val}
                       <Text style={{ color: C.ink2 }}>{t.unit}</Text>
                     </Text>
                   </View>
-                  <Text style={styles.tileName}>{t.name}</Text>
+                  <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {t.name}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -362,6 +315,7 @@ export default function TodayScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Micronutrients"
+              android_ripple={{ color: C.rippleDark }}
               onPress={() => router.push({ pathname: '/nutrition', params: { date } } as never)}
               style={styles.microRow}
             >
@@ -380,10 +334,13 @@ export default function TodayScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Copy yesterday"
+                android_ripple={{ color: C.rippleDark }}
                 onPress={copyYesterdayAll}
                 style={styles.pillWhite}
               >
-                <Text style={{ fontSize: 14 }}>Copy yesterday</Text>
+                <Text style={{ fontSize: 14 }} numberOfLines={1}>
+                  Copy yesterday
+                </Text>
               </Pressable>
             </View>
 
@@ -401,18 +358,34 @@ export default function TodayScreen() {
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Add to ${MEAL_NAMES[meal]}`}
+                        android_ripple={{ color: C.rippleLight }}
                         onPress={() => router.push({ pathname: '/search', params: { date, meal } } as never)}
                         style={[styles.mealBtn, { backgroundColor: C.ink1 }]}
                       >
-                        <Text style={[styles.mealBtnText, { color: C.inkInverse }]}>+ Add food</Text>
+                        <Text
+                          style={[styles.mealBtnText, { color: C.inkInverse }]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                        >
+                          + Add food
+                        </Text>
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Same as yesterday ${MEAL_NAMES[meal]}`}
+                        android_ripple={{ color: C.rippleDark }}
                         onPress={() => copyMeal(meal)}
                         style={[styles.mealBtn, { backgroundColor: C.bgCard }]}
                       >
-                        <Text style={styles.mealBtnText}>Same as yesterday</Text>
+                        <Text
+                          style={styles.mealBtnText}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                        >
+                          Same as yesterday
+                        </Text>
                       </Pressable>
                     </View>
                   </View>
@@ -421,8 +394,10 @@ export default function TodayScreen() {
               return (
                 <View key={meal} style={styles.card}>
                   <View style={styles.mealHeader}>
-                    <Text style={{ flex: 1, fontSize: 20 }}>{MEAL_NAMES[meal]}</Text>
-                    <Text style={{ fontSize: 15 }}>
+                    <Text style={{ flex: 1, fontSize: 20 }} numberOfLines={1}>
+                      {MEAL_NAMES[meal]}
+                    </Text>
+                    <Text style={{ fontSize: 15 }} numberOfLines={1}>
                       {formatKcal(sub.kcal)}{' '}
                       <Text style={{ color: C.ink2, fontSize: 13 }}>kcal</Text>
                     </Text>
@@ -441,6 +416,7 @@ export default function TodayScreen() {
                       key={it.id}
                       accessibilityRole="button"
                       accessibilityLabel={`${it.name} ${formatAmount(it.amount)} ${it.unit}, ${formatKcal(it.nutrients.kcal)} kcal`}
+                      android_ripple={{ color: C.rippleDark }}
                       onPress={() => router.push({ pathname: '/log', params: { logId: String(it.id) } } as never)}
                       onLongPress={() => {
                         haptics.longPress();
@@ -557,15 +533,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     justifyContent: 'space-between',
+    overflow: 'hidden',
   },
   tileTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
   },
   tileVal: {
+    flexShrink: 1,
     fontSize: 15,
     paddingTop: 12,
+    textAlign: 'right',
   },
   tileName: {
     fontSize: 22,
@@ -579,6 +559,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    overflow: 'hidden',
   },
   lowChip: {
     height: 26,
@@ -604,6 +585,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.bgCard,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   emptyMeal: {
     borderWidth: 1.5,
@@ -615,10 +597,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   mealBtn: {
+    flex: 1,
     height: 48,
     borderRadius: 24,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   mealBtnText: {
     fontSize: 15,

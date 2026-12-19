@@ -2,6 +2,7 @@ import { getDb, type Database } from './database';
 import { parseFoodsCSV, SAMPLE_FOODS_CSV, type ImportResult } from '@/lib/csv';
 import type { Food, FoodSource, LibraryItem, Recipe, RecipeItem } from '@/lib/foods';
 import { normalizeNameKey, foodToLibraryItem } from '@/lib/foods';
+import { rdaTargets } from '@/lib/rda';
 import { recipeToLibraryItem } from '@/lib/recipes';
 import type { LogEntry, Targets } from '@/lib/logs';
 import type { Measurements } from '@/lib/weight';
@@ -594,7 +595,7 @@ export async function getTargets(): Promise<Targets | null> {
     fat: number;
     micros_json: string;
   }>('SELECT kcal, protein, carbs, fat, micros_json FROM targets WHERE id = 1');
-  if (!row) return null;
+  if (!row) return rdaTargets();
   return {
     kcal: num(row.kcal),
     protein: num(row.protein),

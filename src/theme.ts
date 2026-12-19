@@ -13,6 +13,8 @@ export const C = {
   dotIdle: '#CFCFCA',
   placeholder: '#9A9A94',
   scrim: 'rgba(17,17,17,0.35)',
+  rippleLight: 'rgba(255,255,255,0.18)',
+  rippleDark: 'rgba(17,17,17,0.08)',
 };
 
 export const F = {

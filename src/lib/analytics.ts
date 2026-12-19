@@ -192,8 +192,12 @@ export function microRowsForDay(
     const amount = micros[key] ?? 0;
     const target = targets?.[key];
     if (target && target > 0) {
-      const fraction = amount / target;
-      targeted.push({ key, amount, target, fraction, low: fraction < 0.5 });
+      // Show nutrients actually eaten against their target; untouched RDA
+      // defaults stay in Settings/Targets instead of filling the day with 0s.
+      if (amount > 0) {
+        const fraction = amount / target;
+        targeted.push({ key, amount, target, fraction, low: fraction < 0.5 });
+      }
     } else if (amount > 0) {
       untargeted.push({ key, amount, target: null, fraction: null, low: false });
     }

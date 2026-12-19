@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
-export const MIGRATIONS: { version: number; sql: string }[] = [{ version: 1, sql: MIGRATION_1 }];
+export const MIGRATIONS: { version: number; sql: string }[] = [
+  { version: 1, sql: MIGRATION_1 },
+  // Version 2 seeds RDA default targets / fills missing micro defaults in database.ts.
+  { version: 2, sql: 'SELECT 1;' },
+];
 
 export const CURRENT_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
