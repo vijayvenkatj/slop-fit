@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today — full scroll</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1660px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 14px; color: #6E6E69">Today</span>
+        <h1 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.4px">Saturday, 19 Dec</h1>
+      </div>
+      <button aria-label="Previous day" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+      <button aria-label="Pick a date" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></button>
+    </div>
+
+    <a href="#" style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #111111; text-decoration: none">
+      <span style="align-self: stretch; height: 44px; display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 20px">Calories</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+      </span>
+      <span style="position: relative; width: 300px; height: 160px">
+        <svg width="300" height="160" viewBox="0 0 300 160" role="img" aria-label="1,478 of 2,200 kcal eaten, 67%">
+          <path d="{{off}}" stroke="#ECECE8" stroke-width="8" stroke-linecap="round"></path>
+          <path d="{{on}}" stroke="#F25C05" stroke-width="8" stroke-linecap="round"></path>
+        </svg>
+        <span style="position: absolute; left: 0; right: 0; bottom: 4px; display: flex; flex-direction: column; align-items: center">
+          <span style="font-size: 52px; font-weight: 300; letter-spacing: -2px; line-height: 1">1,478</span>
+          <span style="font-size: 14px; color: #6E6E69; margin-top: 4px">of 2,200 kcal</span>
+        </span>
+      </span>
+      <span style="margin-top: 12px; height: 40px; border: 1px solid #ECECE8; border-radius: 20px; padding: 0 6px 0 16px; display: flex; align-items: center; gap: 10px; font-size: 14px">722 kcal left<span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #F2F2F0; font-size: 13px; font-weight: 500; display: flex; align-items: center">67%</span></span>
+    </a>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+        <a href="#" style="height: 130px; box-sizing: border-box; background: #FFFFFF; border-radius: 26px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; color: #111111; text-decoration: none">
+          <span style="display: flex; justify-content: space-between; align-items: flex-start">
+            <span style="width: 44px; height: 44px; border-radius: 22px; background: #F2F2F0; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg></span>
+            <span style="font-size: 15px; padding-top: 12px">{{t.val}}<span style="color: #6E6E69">{{t.unit}}</span></span>
+          </span>
+          <span style="font-size: 22px">{{t.name}}</span>
+        </a>
+      </sc-for>
+    </div>
+
+    <a href="#" style="height: 60px; background: #FFFFFF; border-radius: 26px; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none">
+      <span style="font-size: 17px; flex: 1">Micronutrients</span>
+      <span style="height: 26px; padding: 0 9px; border-radius: 13px; border: 1px solid #111111; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>3 low</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+
+    <div style="height: 44px; display: flex; align-items: center; justify-content: space-between; margin-top: 12px">
+      <h2 style="margin: 0; font-size: 26px; font-weight: 400; letter-spacing: -0.5px">Meals</h2>
+      <button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px">Copy yesterday</button>
+    </div>
+
+    <sc-for list="{{meals}}" as="meal" hint-placeholder-count="3">
+      <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column">
+        <div style="height: 44px; display: flex; align-items: center; gap: 10px; margin-bottom: 4px">
+          <h3 style="margin: 0; flex: 1; font-size: 20px; font-weight: 400">{{meal.name}}</h3>
+          <span style="font-size: 15px">{{meal.kcal}} <span style="color: #6E6E69; font-size: 13px">kcal</span></span>
+          <button aria-label="{{meal.add}}" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #F2F2F0; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        </div>
+        <sc-for list="{{meal.items}}" as="it" hint-placeholder-count="2">
+          <a href="#" style="min-height: 40px; display: flex; align-items: center; gap: 8px; border-top: 1px solid #ECECE8; color: #111111; text-decoration: none; font-size: 15px">
+            <span style="flex: 1">{{it.name}} <span style="color: #6E6E69">· {{it.qty}}</span></span>
+            <span>{{it.kcal}}</span>
+          </a>
+        </sc-for>
+      </section>
+    </sc-for>
+
+    <section style="border: 1.5px dashed #B5B5B0; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h3 style="margin: 0; font-size: 20px; font-weight: 400">Dinner</h3>
+        <span style="font-size: 14px; color: #6E6E69">Nothing logged</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button style="height: 48px; border: 0; border-radius: 24px; background: #111111; color: #FFFFFF; font-size: 15px; font-weight: 500">+ Add food</button>
+        <button style="height: 48px; border: 0; border-radius: 24px; background: #FFFFFF; color: #111111; font-size: 15px; font-weight: 500">Same as yesterday</button>
+      </div>
+    </section>
+  </div>
+  <div style="position: absolute; left: 16px; bottom: 16px"><dc-import name="Dock" active="today" hint-size="358px,64px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1660}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const N = 29, k = Math.round(N * 0.67); let on = '', off = '';
+    for (let i = 0; i < N; i++) {
+      const a = Math.PI + Math.PI * i / (N - 1);
+      const s = 'M' + (150 + 104 * Math.cos(a)).toFixed(1) + ' ' + (150 + 104 * Math.sin(a)).toFixed(1) + 'L' + (150 + 138 * Math.cos(a)).toFixed(1) + ' ' + (150 + 138 * Math.sin(a)).toFixed(1);
+      if (i < k) on += s; else off += s;
+    }
+    return {
+      on, off,
+      tiles: [
+        { name: 'Protein', val: '96', unit: '/150 g', icon: 'M12 3c-4 0-7 6-7 10a7 7 0 0 0 14 0c0-4-3-10-7-10z' },
+        { name: 'Carbs', val: '168', unit: '/230 g', icon: 'M12 21V8M12 8c-3 0-4-3-4-5 2 0 4 1 4 5zm0 0c3 0 4-3 4-5-2 0-4 1-4 5zM12 15c-3 0-4-3-4-5 2 0 4 1 4 5zm0 0c3 0 4-3 4-5-2 0-4 1-4 5z' },
+        { name: 'Fat', val: '48', unit: '/70 g', icon: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z' },
+        { name: 'Weight', val: '77.2', unit: ' kg', icon: 'M7 4h10a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zM8 10a5 5 0 0 1 8 0M12 11l2-3' }
+      ],
+      meals: [
+        { name: 'Breakfast', kcal: '426', add: 'Add to Breakfast', items: [{ name: 'Poha', qty: '1 bowl', kcal: '270' }, { name: 'Boiled egg', qty: '2 egg', kcal: '156' }] },
+        { name: 'Lunch', kcal: '648', add: 'Add to Lunch', items: [{ name: 'Roti', qty: '2 roti', kcal: '238' }, { name: 'Toor dal (cooked)', qty: '1 bowl', kcal: '180' }, { name: 'Rice (cooked)', qty: '1 cup', kcal: '230' }] },
+        { name: 'Snacks', kcal: '404', add: 'Add to Snacks', items: [{ name: 'Whey', qty: '1 scoop', kcal: '120' }, { name: 'Peanuts', qty: '50 g', kcal: '284' }] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

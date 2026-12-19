@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gauge — Foundations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;background:#FFFFFF;border-radius:20px}
+.t th,.t td{text-align:left;vertical-align:middle;padding:10px 14px;border-bottom:1px solid #ECECE8}
+.t thead th{font-size:12px;font-weight:500;color:#6E6E69;background:#FFFFFF}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1720px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 48px 40px; display: flex; flex-direction: column; gap: 32px">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-size: 56px; font-weight: 300; letter-spacing: -2px; line-height: 1">Foundations</h1>
+      <span style="font-size: 16px; color: #6E6E69">Light theme only · Inter Tight · one accent · flat surfaces, no shadows</span>
+    </div>
+    <span style="font-size: 14px; color: #6E6E69">v1 · 19 Dec 2026</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 32px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Colour</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 34%">Token</th><th scope="col" style="width: 26%">Value</th><th scope="col" style="width: 40%">Use</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" class="mono" style="font-weight: 400">bg.canvas</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #F2F2F0; border: 1px solid #D9D9D4"></span><span class="mono">#F2F2F0</span></span></td><td>Screen background</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">bg.card</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #FFFFFF; border: 1px solid #D9D9D4"></span><span class="mono">#FFFFFF</span></span></td><td>Cards, tiles, keys, dock active</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">bg.sunken</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #F2F2F0; border: 1px solid #D9D9D4"></span><span class="mono">#F2F2F0</span></span></td><td>Icon circles, fields inside cards</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">bg.track</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #E6E6E2"></span><span class="mono">#E6E6E2</span></span></td><td>Segmented control track</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">line</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #ECECE8"></span><span class="mono">#ECECE8</span></span></td><td>Dividers, empty ticks</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">ink.1</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #111111"></span><span class="mono">#111111</span></span></td><td>Text, primary buttons, dock, filled ticks</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">ink.2</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #6E6E69"></span><span class="mono">#6E6E69</span></span></td><td>Secondary text (5.1:1 on white, 4.6:1 on canvas)</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">ink.inverse</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #FFFFFF; border: 1px solid #D9D9D4"></span><span class="mono">#FFFFFF</span></span></td><td>Text and icons on ink.1</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">dock.idle</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #B5B5B0"></span><span class="mono">#B5B5B0</span></span></td><td>Idle dock icons (on ink.1)</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">accent.ember</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #F25C05"></span><span class="mono">#F25C05</span></span></td><td>Calorie progress marks only. 3.3:1, never text</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">danger</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #B42318"></span><span class="mono">#B42318</span></span></td><td>Errors, delete, skipped rows (6.5:1)</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Type · Inter Tight</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 44%">Style</th><th scope="col" style="width: 26%">Size / weight / tracking</th><th scope="col" style="width: 30%">Used for</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" style="font-size: 40px; font-weight: 300; letter-spacing: -2px">1.5</th><td class="mono">84 / 300 / −4</td><td>Keypad amount (Numeral XL)</td></tr>
+            <tr><th scope="row" style="font-size: 32px; font-weight: 300; letter-spacing: -1.2px">1,478</th><td class="mono">56 / 300 / −2</td><td>Gauge, hero values (Numeral L)</td></tr>
+            <tr><th scope="row" style="font-size: 26px; font-weight: 300; letter-spacing: -0.8px">77.2 kg</th><td class="mono">34 / 300 / −1</td><td>Stat values (Numeral M)</td></tr>
+            <tr><th scope="row" style="font-size: 24px; font-weight: 400; letter-spacing: -0.5px">Progress</th><td class="mono">26 / 400 / −0.5</td><td>Tab screen title</td></tr>
+            <tr><th scope="row" style="font-size: 22px; font-weight: 400">Calories</th><td class="mono">22 / 400 / 0</td><td>Card title</td></tr>
+            <tr><th scope="row" style="font-size: 18px; font-weight: 400">Log weight</th><td class="mono">18 / 400 / 0</td><td>Push screen title</td></tr>
+            <tr><th scope="row" style="font-size: 16px; font-weight: 400">Toor dal (cooked)</th><td class="mono">16 / 400 / 0</td><td>Body, list rows</td></tr>
+            <tr><th scope="row" style="font-size: 14px; font-weight: 400">11 / 18 mg</th><td class="mono">14 / 400 / 0</td><td>Secondary values</td></tr>
+            <tr><th scope="row" style="font-size: 13px; font-weight: 500">Below target</th><td class="mono">13 / 500 / 0</td><td>Chips, small buttons</td></tr>
+            <tr><th scope="row" style="font-size: 12px; font-weight: 400; color: #6E6E69">Eaten so far</th><td class="mono">12 / 400 / 0</td><td>Captions (ink.2)</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section style="background: #FFFFFF; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Numbers &amp; motion</h2>
+        <span>kcal: whole numbers with thousands separator (1,478). Grams: one decimal under 100 g (15.8 g), whole above. Weight: one decimal. Micros: as stored unit (µg, mg).</span>
+        <span>Gauge ticks fill left to right, 12 ms per tick, ease-out. Number changes crossfade 150 ms. With Reduce Motion on, everything appears in its final state.</span>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 32px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Space, shape, touch</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 50%">Token</th><th scope="col" style="width: 50%">Value</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" style="font-weight: 400">Screen gutter</th><td class="mono">16</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Card padding</th><td class="mono">18 vertical · 20 horizontal</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Gap between cards</th><td class="mono">12 (tiles 10)</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Spacing steps</th><td class="mono">4 · 8 · 12 · 16 · 20 · 24 · 32</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Radius: card / tile</th><td class="mono">30 / 26</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Radius: key / field</th><td class="mono">22 / 16</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Radius: buttons, chips, segments</th><td class="mono">full (pill)</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Touch target</th><td class="mono">≥ 44 × 44</td></tr>
+            <tr><th scope="row" style="font-weight: 400">Icons</th><td class="mono">24 grid · 1.6 stroke · round caps · in 44 circle</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section style="background: #FFFFFF; border-radius: 30px; padding: 20px 24px; display: flex; gap: 24px; align-items: center">
+        <div style="position: relative; width: 220px; height: 118px; flex: none">
+          <svg width="220" height="118" viewBox="0 0 300 160" role="img" aria-label="Gauge example at 67%">
+            <path d="{{gOff}}" stroke="#ECECE8" stroke-width="8" stroke-linecap="round"></path>
+            <path d="{{gOn}}" stroke="#F25C05" stroke-width="8" stroke-linecap="round"></path>
+          </svg>
+          <span style="position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 34px; font-weight: 300; letter-spacing: -1px">67%</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 400">Gauge</h2>
+          <span>29 ticks over 180°, inner radius 104, outer 138, stroke 8, round caps (in a 300 × 160 box).</span>
+          <span>Lit ticks = round(29 × min(eaten ÷ target, 1)).</span>
+          <span>Over target: all lit, label reads “Over by 180 kcal”.</span>
+          <span>No target: no lit ticks, label “Set a target”.</span>
+        </div>
+      </section>
+
+      <section style="background: #FFFFFF; border-radius: 30px; padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Tick bar</h2>
+        <svg width="512" height="40" viewBox="0 0 512 40" role="img" aria-label="Calorie tick bar example at 67%">
+          <path d="{{bOff}}" stroke="#ECECE8" stroke-width="4.5" stroke-linecap="round"></path>
+          <path d="{{bOn}}" stroke="#F25C05" stroke-width="4.5" stroke-linecap="round"></path>
+        </svg>
+        <svg width="512" height="12" viewBox="0 0 512 12" role="img" aria-label="Micronutrient tick bar example at 48%">
+          <path d="{{mOff}}" stroke="#ECECE8" stroke-width="4" stroke-linecap="round"></path>
+          <path d="{{mOn}}" stroke="#111111" stroke-width="4" stroke-linecap="round"></path>
+        </svg>
+        <span>Calories: 44 ticks, ember. Micronutrients and days logged: 40 / 30 ticks, ink.1. Gap between ticks is always at least 2.5 px, so they never merge.</span>
+      </section>
+
+      <section style="background: #111111; color: #FFFFFF; border-radius: 30px; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">The accent rule</h2>
+        <span>Ember means one thing: calories eaten toward today's target. It never colours buttons, links, trends, warnings or text. Everything else is ink on white.</span>
+      </section>
+
+      <section style="background: #FFFFFF; border-radius: 30px; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Layout &amp; safe areas</h2>
+        <span>Content starts at safe-area top + 16. Tab screens: the dock floats 64 tall, inset 16 left and right, its bottom at safe-area bottom + 8; scroll content gets 96 bottom padding so nothing hides behind it.</span>
+        <span>Push screens (search, log amount, forms) have no dock: back button top left, primary action pinned at safe-area bottom + 16.</span>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const N = 29, on = Math.round(N * 0.67);
+    let gOn = '', gOff = '';
+    for (let i = 0; i < N; i++) {
+      const a = Math.PI + Math.PI * i / (N - 1);
+      const s = 'M' + (150 + 104 * Math.cos(a)).toFixed(1) + ' ' + (150 + 104 * Math.sin(a)).toFixed(1) + 'L' + (150 + 138 * Math.cos(a)).toFixed(1) + ' ' + (150 + 138 * Math.sin(a)).toFixed(1);
+      if (i < on) gOn += s; else gOff += s;
+    }
+    const bar = (n, f, w, y1, y2) => {
+      const k = Math.round(n * f); let a = '', b = '';
+      for (let i = 0; i < n; i++) { const s = 'M' + (3 + i * (w - 6) / (n - 1)).toFixed(1) + ' ' + y1 + 'V' + y2; if (i < k) a += s; else b += s; }
+      return [a, b];
+    };
+    const [bOn, bOff] = bar(44, 0.67, 512, 4, 36);
+    const [mOn, mOff] = bar(40, 0.48, 512, 3, 9);
+    return { gOn, gOff, bOn, bOff, mOn, mOff };
+  }
+}
+</script>
+</body>
+</html>

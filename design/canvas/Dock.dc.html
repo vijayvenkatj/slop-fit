@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Main" style="width: 358px; height: 64px; box-sizing: border-box; border-radius: 32px; background: #111111; display: flex; align-items: center; justify-content: space-around; padding: 0 8px; font-family: 'Inter Tight', system-ui, sans-serif; color: #FFFFFF">
+  <sc-for list="{{left}}" as="t" hint-placeholder-count="2">
+    <a href="#" aria-label="{{t.label}}" aria-current="{{t.current}}" style="width: 52px; height: 52px; color: {{t.color}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg>
+      <span style="width: 4px; height: 4px; border-radius: 2px; background: {{t.dot}}"></span>
+    </a>
+  </sc-for>
+  <a href="#" aria-label="Log food" style="width: 52px; height: 52px; border-radius: 26px; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+  <sc-for list="{{right}}" as="t" hint-placeholder-count="2">
+    <a href="#" aria-label="{{t.label}}" aria-current="{{t.current}}" style="width: 52px; height: 52px; color: {{t.color}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg>
+      <span style="width: 4px; height: 4px; border-radius: 2px; background: {{t.dot}}"></span>
+    </a>
+  </sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["today","foods","progress","me"],"default":"today"},"$preview":{"width":358,"height":64}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'today';
+    const tab = (id, label, icon) => ({
+      label, icon, current: a === id ? 'page' : 'false',
+      color: a === id ? '#FFFFFF' : '#B5B5B0', dot: a === id ? '#FFFFFF' : 'transparent'
+    });
+    return {
+      left: [
+        tab('today', 'Today', 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'),
+        tab('foods', 'Foods', 'M4 6h16M4 12h16M4 18h10')
+      ],
+      right: [
+        tab('progress', 'Progress', 'M5 20V11M12 20V5M19 20v-6'),
+        tab('me', 'Me', 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

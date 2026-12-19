@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recipe builder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button,input{font:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+    <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 400">New recipe</h1>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rc-name" style="font-size: 12px; color: #6E6E69">Recipe name</label>
+      <input id="rc-name" value="Dal tadka" style="height: 48px; box-sizing: border-box; border: 0; border-radius: 16px; background: #F2F2F0; padding: 0 16px; font-size: 16px; color: #111111">
+    </div>
+    <span style="font-size: 12px; color: #6E6E69; margin-top: 4px">Ingredients · any unit each food has</span>
+    <div style="display: flex; flex-direction: column">
+      <sc-for list="{{ings}}" as="g" hint-placeholder-count="4">
+        <a href="#" style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #ECECE8; color: #111111; text-decoration: none">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px">{{g.name}}</span><span style="font-size: 12px; color: #6E6E69">{{g.qty}}</span></span>
+          <span style="font-size: 14px">{{g.kcal}} <span style="color: #6E6E69">kcal</span></span>
+        </a>
+      </sc-for>
+    </div>
+    <button style="height: 44px; border-radius: 22px; border: 1.5px dashed #B5B5B0; background: transparent; color: #111111; font-size: 14px">+ Add ingredient (food or recipe)</button>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rc-w" style="font-size: 12px; color: #6E6E69">Cooked weight (g)</label>
+      <input id="rc-w" value="900" style="height: 48px; box-sizing: border-box; border: 0; border-radius: 16px; background: #F2F2F0; padding: 0 16px; font-size: 16px; color: #111111; width: 100%">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rc-p" style="font-size: 12px; color: #6E6E69">Portions</label>
+      <input id="rc-p" value="4" style="height: 48px; box-sizing: border-box; border: 0; border-radius: 16px; background: #F2F2F0; padding: 0 16px; font-size: 16px; color: #111111; width: 100%">
+    </div>
+    <span style="grid-column: 1 / -1; font-size: 12px; color: #6E6E69">Both optional. They become units: “g (cooked)” and “portion · 225 g”.</span>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; font-size: 13px; color: #6E6E69"><span>Per portion</span><span>Total 981 kcal · 109 per 100 g</span></div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+      <sc-for list="{{tot}}" as="t" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 2px; border-left: {{t.sep}}; padding-left: {{t.pad}}">
+          <span style="font-size: 26px; font-weight: 300; letter-spacing: -0.8px">{{t.v}}</span>
+          <span style="font-size: 12px; color: #6E6E69">{{t.l}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <button style="height: 56px; margin-top: auto; border: 0; border-radius: 28px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 500">Save recipe</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      ings: [
+        { name: 'Toor dal (raw)', qty: '200 g', kcal: '686' },
+        { name: 'Onion', qty: '1 large · 150 g', kcal: '60' },
+        { name: 'Tomato', qty: '2 medium · 200 g', kcal: '36' },
+        { name: 'Ghee', qty: '1.5 tbsp · 22 g', kcal: '199' }
+      ],
+      tot: [
+        { v: '245', l: 'kcal', sep: '0', pad: '0' },
+        { v: '12.3', l: 'Protein g', sep: '1px solid #ECECE8', pad: '12px' },
+        { v: '30.1', l: 'Carbs g', sep: '1px solid #ECECE8', pad: '12px' },
+        { v: '9.2', l: 'Fat g', sep: '1px solid #ECECE8', pad: '12px' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

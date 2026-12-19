@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bento Light — Log amount</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F4F1; font-family: Geist, system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+  <div style="height: 48px; display: flex; align-items: center; gap: 10px">
+    <button aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <div style="flex: 1; display: flex; flex-direction: column">
+      <h1 style="margin: 0; font-size: 17px; font-weight: 600">Toor dal (cooked)</h1>
+      <span style="font-size: 12px; color: #6B6B66">Custom · 120 kcal per 100 g</span>
+    </div>
+    <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px">Lunch<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+  </div>
+
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px">
+    <div style="display: flex; align-items: baseline; gap: 10px">
+      <span style="font-size: 84px; font-weight: 500; letter-spacing: -4px; line-height: 1">1.5</span>
+      <span style="font-size: 24px; font-weight: 500; color: #6B6B66">bowl</span>
+    </div>
+    <span style="font-size: 14px; color: #6B6B66">= 225 g</span>
+  </div>
+
+  <div role="group" aria-label="Unit" style="display: flex; gap: 8px; justify-content: center">
+    <button aria-pressed="true" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #111111; color: #FFFFFF; font-size: 14px; font-weight: 500">bowl</button>
+    <button aria-pressed="false" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px">g</button>
+    <button aria-pressed="false" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px">cup</button>
+    <button aria-pressed="false" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px">tbsp</button>
+  </div>
+
+  <div style="background: #FFFFFF; border-radius: 22px; padding: 14px 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <sc-for list="{{nut}}" as="n" hint-placeholder-count="4">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; border-left: {{n.sep}}">
+        <span style="font-size: 20px; font-weight: 500; letter-spacing: -0.5px">{{n.v}}</span>
+        <span style="font-size: 12px; color: #6B6B66">{{n.l}}</span>
+      </div>
+    </sc-for>
+  </div>
+  <div style="font-size: 12px; color: #6B6B66; text-align: center">After this: 452 kcal left · protein 112 of 150 g</div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+      <button aria-label="{{k.label}}" style="height: 58px; border-radius: 18px; border: 0; background: #FFFFFF; color: #111111; font-size: 24px; font-weight: 500">{{k.t}}</button>
+    </sc-for>
+  </div>
+  <button style="height: 58px; border: 0; border-radius: 29px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #C6F24E"></span>Add to Lunch</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ks = ['1','2','3','4','5','6','7','8','9','.','0','⌫'];
+    return {
+      nut: [
+        { v: '270', l: 'kcal', sep: '0' },
+        { v: '15.8g', l: 'Protein', sep: '1px solid #F0F0EC' },
+        { v: '40.5g', l: 'Carbs', sep: '1px solid #F0F0EC' },
+        { v: '5.4g', l: 'Fat', sep: '1px solid #F0F0EC' }
+      ],
+      keys: ks.map((t) => ({ t, label: t === '⌫' ? 'Delete' : t === '.' ? 'Decimal point' : t }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today — first run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+      <span style="font-size: 14px; color: #6E6E69">Welcome</span>
+      <h1 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.4px">Saturday, 19 Dec</h1>
+    </div>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+      <div style="align-self: stretch; height: 44px; display: flex; align-items: center"><h2 style="margin: 0; font-size: 20px; font-weight: 400">Calories</h2></div>
+      <div style="position: relative; width: 300px; height: 160px">
+        <svg width="300" height="160" viewBox="0 0 300 160" aria-hidden="true"><path d="{{ticks}}" stroke="#ECECE8" stroke-width="8" stroke-linecap="round"></path></svg>
+        <div style="position: absolute; left: 0; right: 0; bottom: 4px; display: flex; flex-direction: column; align-items: center">
+          <span style="font-size: 52px; font-weight: 300; letter-spacing: -2px; line-height: 1">0</span>
+          <span style="font-size: 14px; color: #6E6E69; margin-top: 4px">No target set yet</span>
+        </div>
+      </div>
+      <span style="margin-top: 12px; height: 40px; display: flex; align-items: center; font-size: 14px; color: #6E6E69">Your gauge fills as you log food.</span>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+      <h2 style="margin: 0 0 6px; font-size: 22px; font-weight: 400">Get set up</h2>
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <a href="#" style="min-height: 58px; display: flex; align-items: center; gap: 14px; color: #111111; text-decoration: none; border-bottom: 1px solid #ECECE8">
+          <span style="width: 32px; height: 32px; border-radius: 16px; border: 1.5px solid #111111; font-size: 14px; display: flex; align-items: center; justify-content: center; flex: none">{{s.n}}</span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 16px">{{s.t}}</span><span style="font-size: 12px; color: #6E6E69">{{s.d}}</span></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+        </a>
+      </sc-for>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
+        <button style="height: 52px; border: 0; border-radius: 26px; background: #111111; color: #FFFFFF; font-size: 15px; font-weight: 500">Create food</button>
+        <button style="height: 52px; border: 0; border-radius: 26px; background: #F2F2F0; color: #111111; font-size: 15px; font-weight: 500">Import CSV</button>
+      </div>
+    </section>
+  </div>
+  <div style="position: absolute; left: 16px; bottom: 16px"><dc-import name="Dock" active="today" hint-size="358px,64px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    let ticks = '';
+    for (let i = 0; i < 29; i++) {
+      const a = Math.PI + Math.PI * i / 28;
+      ticks += 'M' + (150 + 104 * Math.cos(a)).toFixed(1) + ' ' + (150 + 104 * Math.sin(a)).toFixed(1) + 'L' + (150 + 138 * Math.cos(a)).toFixed(1) + ' ' + (150 + 138 * Math.sin(a)).toFixed(1);
+    }
+    return {
+      ticks,
+      steps: [
+        { n: '1', t: 'Set your targets', d: 'Calories and macros, micros optional' },
+        { n: '2', t: 'Add your foods', d: 'Type them in, or import a spreadsheet' },
+        { n: '3', t: 'Log your first meal', d: 'Tap + in the dock' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

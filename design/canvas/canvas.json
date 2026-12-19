@@ -1,0 +1,492 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-19T10:00:00Z"
+},
+"title": "Fitness app design directions",
+"launch": {
+"view": "canvas",
+"page": "spec"
+},
+"pages": [
+{
+"id": "r1",
+"name": "Round 1"
+},
+{
+"id": "r2",
+"name": "Round 2 \u00b7 Light"
+},
+{
+"id": "spec",
+"name": "v1 spec \u00b7 Gauge"
+}
+],
+"boards": {
+"Main.dc.html": {
+"x": 0,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "A \u00b7 Today",
+"page": "r1"
+},
+"a-log.dc.html": {
+"x": 470,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "A \u00b7 Log food",
+"page": "r1"
+},
+"a-progress.dc.html": {
+"x": 940,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "A \u00b7 Progress",
+"page": "r1"
+},
+"b-today.dc.html": {
+"x": 0,
+"y": 1300,
+"w": 390,
+"h": 844,
+"title": "B \u00b7 Today",
+"page": "r1"
+},
+"b-log.dc.html": {
+"x": 470,
+"y": 1300,
+"w": 390,
+"h": 844,
+"title": "B \u00b7 Log amount",
+"page": "r1"
+},
+"b-progress.dc.html": {
+"x": 940,
+"y": 1300,
+"w": 390,
+"h": 844,
+"title": "B \u00b7 Progress",
+"page": "r1"
+},
+"c-today.dc.html": {
+"x": 0,
+"y": 2600,
+"w": 390,
+"h": 844,
+"title": "C \u00b7 Today",
+"page": "r1"
+},
+"c-food.dc.html": {
+"x": 470,
+"y": 2600,
+"w": 390,
+"h": 844,
+"title": "C \u00b7 New food",
+"page": "r1"
+},
+"c-progress.dc.html": {
+"x": 940,
+"y": 2600,
+"w": 390,
+"h": 844,
+"title": "C \u00b7 Progress",
+"page": "r1"
+},
+"l1-today.dc.html": {
+"x": 0,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "1 \u00b7 Today",
+"page": "r2"
+},
+"l1-log.dc.html": {
+"x": 470,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "1 \u00b7 Log amount",
+"page": "r2"
+},
+"l1-progress.dc.html": {
+"x": 940,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "1 \u00b7 Progress",
+"page": "r2"
+},
+"l2-today.dc.html": {
+"x": 0,
+"y": 1300,
+"w": 390,
+"h": 844,
+"title": "2 \u00b7 Today",
+"page": "r2"
+},
+"l2-nutrition.dc.html": {
+"x": 470,
+"y": 1300,
+"w": 390,
+"h": 844,
+"title": "2 \u00b7 Nutrition detail",
+"page": "r2"
+},
+"l2-progress.dc.html": {
+"x": 940,
+"y": 1300,
+"w": 390,
+"h": 844,
+"title": "2 \u00b7 Progress",
+"page": "r2"
+},
+"l3-today.dc.html": {
+"x": 0,
+"y": 2600,
+"w": 390,
+"h": 844,
+"title": "3 \u00b7 Today",
+"page": "r2"
+},
+"l3-log.dc.html": {
+"x": 470,
+"y": 2600,
+"w": 390,
+"h": 844,
+"title": "3 \u00b7 Log food",
+"page": "r2"
+},
+"l3-progress.dc.html": {
+"x": 940,
+"y": 2600,
+"w": 390,
+"h": 844,
+"title": "3 \u00b7 Progress",
+"page": "r2"
+},
+"s-foundations.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1200,
+"h": 1720,
+"title": "Foundations",
+"page": "spec"
+},
+"s-components.dc.html": {
+"x": 1280,
+"y": 0,
+"w": 1200,
+"h": 1320,
+"title": "Components",
+"page": "spec"
+},
+"Dock.dc.html": {
+"x": 2560,
+"y": 0,
+"w": 358,
+"h": 64,
+"title": "Component \u00b7 Dock",
+"page": "spec"
+},
+"s-firstrun.dc.html": {
+"x": 0,
+"y": 2000,
+"w": 390,
+"h": 844,
+"title": "Today \u00b7 first run",
+"page": "spec"
+},
+"s-today.dc.html": {
+"x": 470,
+"y": 2000,
+"w": 390,
+"h": 1660,
+"title": "Today \u00b7 full scroll",
+"page": "spec"
+},
+"s-nutrition.dc.html": {
+"x": 940,
+"y": 2000,
+"w": 390,
+"h": 844,
+"title": "Nutrition detail",
+"page": "spec"
+},
+"s-search.dc.html": {
+"x": 0,
+"y": 4060,
+"w": 390,
+"h": 844,
+"title": "Add food \u00b7 search",
+"page": "spec"
+},
+"s-log.dc.html": {
+"x": 470,
+"y": 4060,
+"w": 390,
+"h": 844,
+"title": "Log amount",
+"page": "spec"
+},
+"s-foods.dc.html": {
+"x": 940,
+"y": 4060,
+"w": 390,
+"h": 844,
+"title": "Foods library",
+"page": "spec"
+},
+"s-newfood.dc.html": {
+"x": 1410,
+"y": 4060,
+"w": 390,
+"h": 844,
+"title": "New / edit food",
+"page": "spec"
+},
+"s-recipe.dc.html": {
+"x": 1880,
+"y": 4060,
+"w": 390,
+"h": 844,
+"title": "Recipe builder",
+"page": "spec"
+},
+"s-import.dc.html": {
+"x": 2350,
+"y": 4060,
+"w": 390,
+"h": 844,
+"title": "CSV import result",
+"page": "spec"
+},
+"s-progress.dc.html": {
+"x": 0,
+"y": 5284,
+"w": 390,
+"h": 1400,
+"title": "Progress \u00b7 full scroll",
+"page": "spec"
+},
+"s-weight.dc.html": {
+"x": 470,
+"y": 5284,
+"w": 390,
+"h": 844,
+"title": "Log weight",
+"page": "spec"
+},
+"s-body.dc.html": {
+"x": 940,
+"y": 5284,
+"w": 390,
+"h": 844,
+"title": "Body history",
+"page": "spec"
+},
+"s-targets.dc.html": {
+"x": 1410,
+"y": 5284,
+"w": 390,
+"h": 844,
+"title": "Targets",
+"page": "spec"
+},
+"s-settings.dc.html": {
+"x": 1880,
+"y": 5284,
+"w": 390,
+"h": 844,
+"title": "Settings & backup",
+"page": "spec"
+}
+},
+"order": [
+"Main.dc.html",
+"a-log.dc.html",
+"a-progress.dc.html",
+"b-today.dc.html",
+"b-log.dc.html",
+"b-progress.dc.html",
+"c-today.dc.html",
+"c-food.dc.html",
+"c-progress.dc.html",
+"l1-today.dc.html",
+"l1-log.dc.html",
+"l1-progress.dc.html",
+"l2-today.dc.html",
+"l2-nutrition.dc.html",
+"l2-progress.dc.html",
+"l3-today.dc.html",
+"l3-log.dc.html",
+"l3-progress.dc.html",
+"s-foundations.dc.html",
+"s-components.dc.html",
+"Dock.dc.html",
+"s-firstrun.dc.html",
+"s-today.dc.html",
+"s-nutrition.dc.html",
+"s-search.dc.html",
+"s-log.dc.html",
+"s-foods.dc.html",
+"s-newfood.dc.html",
+"s-recipe.dc.html",
+"s-import.dc.html",
+"s-progress.dc.html",
+"s-weight.dc.html",
+"s-body.dc.html",
+"s-targets.dc.html",
+"s-settings.dc.html"
+],
+"notes": {
+"tA": {
+"x": 0,
+"y": -280,
+"text": "A \u2014 Ledger: light, data-first",
+"kind": "title1",
+"maxW": 1330,
+"page": "r1"
+},
+"tB": {
+"x": 0,
+"y": 1020,
+"text": "B \u2014 Night Bento: dark, bold tiles",
+"kind": "title1",
+"maxW": 1330,
+"page": "r1"
+},
+"tC": {
+"x": 0,
+"y": 2320,
+"text": "C \u2014 Soft Pastel: friendly, calm",
+"kind": "title1",
+"maxW": 1330,
+"page": "r1"
+},
+"nA": {
+"x": 1420,
+"y": 0,
+"w": 380,
+"fill": "blue",
+"page": "r1",
+"text": "A \u2014 Ledger\n\nInspired by MacroFactor / Cronometer: numbers first, thin bars, white cards, one teal accent.\n\n+ Fastest to scan, most information per screen\n+ Easiest to build (lists + bars)\n\u2212 Least 'fun'; feels like a tool\n\nFont: Inter"
+},
+"nB": {
+"x": 1420,
+"y": 1300,
+"w": 380,
+"fill": "green",
+"page": "r1",
+"text": "B \u2014 Night Bento\n\nInspired by Dribbble's dark bento dashboards: a big calorie ring, tile grid, lime accent on near-black.\n\n+ Looks great, glanceable ring\n+ Big keypad makes logging with one thumb quick\n\u2212 Less detail per screen; dark-only feel\n\nFonts: Space Grotesk + Inter"
+},
+"nC": {
+"x": 1420,
+"y": 2600,
+"w": 380,
+"fill": "purple",
+"page": "r1",
+"text": "C \u2014 Soft Pastel\n\nInspired by pastel wellness apps: week strip, soft macro tiles, meal cards, indigo accent.\n\n+ Calm and friendly, good for daily habit\n+ Meal-card layout keeps Today short\n\u2212 Pastels need care for contrast; less dense\n\nFont: Plus Jakarta Sans"
+},
+"t1": {
+"x": 0,
+"y": -280,
+"text": "1 \u2014 Bento Light: B, in light",
+"kind": "title1",
+"maxW": 1330,
+"page": "r2"
+},
+"t2": {
+"x": 0,
+"y": 1020,
+"text": "2 \u2014 Gauge: ticks, air, ember accent",
+"kind": "title1",
+"maxW": 1330,
+"page": "r2"
+},
+"t3": {
+"x": 0,
+"y": 2320,
+"text": "3 \u2014 Mono Rings: black & white, colour only for macros",
+"kind": "title1",
+"maxW": 1330,
+"page": "r2"
+},
+"n1": {
+"x": 1420,
+"y": 0,
+"w": 380,
+"fill": "green",
+"page": "r2",
+"text": "1 \u2014 Bento Light\n\nRound 1's B rebuilt for light mode. White tiles on warm grey, ONE black hero card that carries the lime calorie ring (lime only works on black). Monochrome macros. Big number-pad logging.\n\n+ Closest to what you liked\n+ Strong focal point, fast one-thumb logging\n\u2212 Black hero is heavy if overused\n\nFont: Geist"
+},
+"n2": {
+"x": 1420,
+"y": 1300,
+"w": 380,
+"fill": "orange",
+"page": "r2",
+"text": "2 \u2014 Gauge\n\nTick-arc gauge + segmented tick bars, light-weight giant numerals, black pill controls, floating black dock, ember-orange accent.\n\n+ Most distinctive, feels premium\n+ Ticks read well at a glance\n\u2212 Tick graphics are more work to build (SVG)\n\nFont: Inter Tight (300 for numbers)"
+},
+"n3": {
+"x": 1420,
+"y": 2600,
+"w": 380,
+"fill": "gray",
+"page": "r2",
+"text": "3 \u2014 Mono Rings\n\nPure white, black calorie ring, colour reserved for macros (red / orange / blue). Week strip shows hit / over / missed days. Floating pill tab bar, black CTAs.\n\n+ Cleanest, most 'product' feel\n+ Week strip = instant consistency check\n\u2212 Closest to common tracker apps\n\nFont: Manrope"
+},
+"sT": {
+"x": 0,
+"y": -280,
+"text": "Gauge \u2014 v1 design spec",
+"kind": "title1",
+"maxW": 2480,
+"page": "spec"
+},
+"sR1": {
+"x": 0,
+"y": 1720,
+"text": "Daily: first run, Today, nutrition",
+"kind": "title1",
+"maxW": 1330,
+"page": "spec"
+},
+"sR2": {
+"x": 0,
+"y": 3780,
+"text": "Logging & food library",
+"kind": "title1",
+"maxW": 2740,
+"page": "spec"
+},
+"sR3": {
+"x": 0,
+"y": 5004,
+"text": "Body, progress & settings",
+"kind": "title1",
+"maxW": 2270,
+"page": "spec"
+},
+"sMap": {
+"x": 2560,
+"y": 200,
+"w": 440,
+"fill": "orange",
+"page": "spec",
+"text": "Requirement \u2192 screen\n\nU1\u2013U8 units: New food, Log amount\nU9 blocked unit: Log amount (cup)\nF1\u2013F2: New / edit food\nF3 search: Add food \u00b7 search\nF4 import: CSV import result\nF5 export: Foods library\nR1\u2013R4: Recipe builder\nL1\u2013L5: Log amount, Today (meals, copy, date)\nT1\u2013T2: Targets\nD1\u2013D3: Today, Nutrition detail\nW1\u2013W3: Log weight, Body history\nA1\u2013A4: Progress\nS1\u2013S4: Settings & backup\nFirst run (no foods): Today \u00b7 first run"
+},
+"sFlow": {
+"x": 1410,
+"y": 2000,
+"w": 440,
+"fill": "gray",
+"page": "spec",
+"text": "Navigation\n\nDock: Today \u00b7 Foods \u00b7 [+] \u00b7 Progress \u00b7 Me\n[+] \u2192 Add food (search) \u2192 tap item \u2192 Log amount \u2192 back to Today\nNo result \u2192 Create food \u2192 back to Log amount with it selected\nToday \u203a Calories \u2192 Nutrition detail\nToday \u203a Weight tile \u2192 Log weight\nMe \u2192 Targets, Body history, Settings & backup\n\nPush screens (back button, no dock): search, log amount, new food, recipe, import, nutrition, weight, targets."
+}
+},
+"designSystems": []
+}

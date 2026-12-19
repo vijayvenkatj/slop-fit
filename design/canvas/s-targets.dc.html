@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Targets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button,input{font:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+    <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 400">Daily targets</h1>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; align-items: center; gap: 10px">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+      <label for="tg-kcal" style="font-size: 12px; color: #6E6E69">Calories</label>
+      <span style="display: flex; align-items: baseline; gap: 6px"><input id="tg-kcal" value="2,200" style="width: 140px; border: 0; outline: 0; background: transparent; padding: 0; font-size: 52px; font-weight: 300; letter-spacing: -2px; color: #111111"><span style="font-size: 16px; color: #6E6E69">kcal</span></span>
+    </div>
+    <button aria-label="Decrease by 50" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #F2F2F0; color: #111111; font-size: 22px">−</button>
+    <button aria-label="Increase by 50" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #F2F2F0; color: #111111; font-size: 22px">+</button>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+    <h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 400">Macros</h2>
+    <sc-for list="{{macros}}" as="m" hint-placeholder-count="3">
+      <div style="min-height: 56px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #ECECE8">
+        <label for="{{m.id}}" style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 16px">{{m.name}}</span><span style="font-size: 12px; color: #6E6E69">{{m.sub}}</span></label>
+        <input id="{{m.id}}" value="{{m.v}}" style="width: 72px; height: 44px; box-sizing: border-box; border: 0; border-radius: 16px; background: #F2F2F0; padding: 0 12px; font-size: 16px; text-align: right; color: #111111">
+        <span style="width: 14px; font-size: 14px; color: #6E6E69">g</span>
+      </div>
+    </sc-for>
+    <span style="font-size: 12px; color: #6E6E69; margin-top: 6px">Macros add up to 2,150 kcal, 50 under your calorie target. That's fine; it's only a hint.</span>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px"><h2 style="margin: 0; font-size: 18px; font-weight: 400">Micronutrients</h2><span style="font-size: 12px; color: #6E6E69">optional</span></div>
+    <sc-for list="{{micros}}" as="u" hint-placeholder-count="4">
+      <div style="min-height: 46px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #ECECE8; font-size: 15px">
+        <span style="flex: 1">{{u.name}}</span>
+        <sc-if value="{{u.set}}" hint-placeholder-val="{{true}}"><span>{{u.v}}</span></sc-if>
+        <sc-if value="{{u.unset}}" hint-placeholder-val="{{false}}"><button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1.5px dashed #B5B5B0; background: transparent; color: #111111; font-size: 13px">No target · Add</button></sc-if>
+      </div>
+    </sc-for>
+  </section>
+
+  <button style="height: 56px; margin-top: auto; border: 0; border-radius: 28px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 500">Save targets</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mic = [['Vitamin D', '15 µg'], ['Calcium', '1,000 mg'], ['Iron', '18 mg'], ['Magnesium', '']];
+    return {
+      macros: [
+        { id: 'tg-p', name: 'Protein', sub: '600 kcal · 27%', v: '150' },
+        { id: 'tg-c', name: 'Carbs', sub: '920 kcal · 42%', v: '230' },
+        { id: 'tg-f', name: 'Fat', sub: '630 kcal · 29%', v: '70' }
+      ],
+      micros: mic.map(([name, v]) => ({ name, v, set: !!v, unset: !v }))
+    };
+  }
+}
+</script>
+</body>
+</html>

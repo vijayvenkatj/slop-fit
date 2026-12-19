@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soft Pastel — Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4F46E5}a:hover{color:#3730A3}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5FB; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1E1B2E; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex: 1; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px; min-height: 0">
+    <div style="height: 52px; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 13px; color: #5E5A72; font-weight: 500">December 2026</span>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.4px">Today</h1>
+      </div>
+      <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: #FFFFFF; color: #1E1B2E; font-size: 13px; font-weight: 600; box-shadow: 0 1px 3px rgba(30,27,46,0.08)">+ Weight</button>
+    </div>
+
+    <div role="group" aria-label="Week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+        <button aria-pressed="{{d.sel}}" style="height: 64px; border: 0; border-radius: 18px; background: {{d.bg}}; color: {{d.fg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+          <span style="font-size: 11px; font-weight: 600">{{d.w}}</span>
+          <span style="font-size: 16px; font-weight: 700">{{d.n}}</span>
+          <span style="width: 5px; height: 5px; border-radius: 3px; background: {{d.dot}}"></span>
+        </button>
+      </sc-for>
+    </div>
+
+    <section style="background: #4F46E5; color: #FFFFFF; border-radius: 24px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 13px; font-weight: 500; color: #E0E7FF">Calories eaten</span>
+          <span style="font-size: 36px; font-weight: 800; line-height: 1.1">1,478</span>
+          <span style="font-size: 13px; color: #E0E7FF">of 2,200 kcal</span>
+        </div>
+        <span style="background: #FFFFFF; color: #3730A3; border-radius: 14px; padding: 6px 12px; font-size: 13px; font-weight: 700">722 left</span>
+      </div>
+      <div style="height: 10px; background: rgba(255,255,255,0.25); border-radius: 5px; overflow: hidden"><div style="width: 67%; height: 100%; background: #FFFFFF; border-radius: 5px"></div></div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{macros}}" as="m" hint-placeholder-count="3">
+        <div style="background: {{m.bg}}; color: {{m.fg}}; border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 2px; height: 108px; box-sizing: border-box">
+          <span style="font-size: 12px; font-weight: 600">{{m.name}}</span>
+          <span style="font-size: 26px; font-weight: 800; margin-top: auto">{{m.val}}</span>
+          <span style="font-size: 12px; font-weight: 500">of {{m.tgt}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; height: 24px">
+      <h2 style="margin: 0; font-size: 17px; font-weight: 700">Meals</h2>
+      <a href="#" style="font-size: 13px; font-weight: 600; text-decoration: none">Copy yesterday</a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: -4px">
+      <sc-for list="{{meals}}" as="meal" hint-placeholder-count="4">
+        <div style="height: 64px; background: #FFFFFF; border-radius: 20px; padding: 0 12px; display: flex; align-items: center; gap: 12px">
+          <span style="width: 40px; height: 40px; border-radius: 14px; background: {{meal.tint}}; color: #1E1B2E; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{meal.icon}}"></path></svg></span>
+          <span style="flex: 1; display: flex; flex-direction: column; min-width: 0">
+            <span style="font-size: 15px; font-weight: 700">{{meal.name}}</span>
+            <span style="font-size: 12px; color: #5E5A72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{meal.items}}</span>
+          </span>
+          <span style="font-size: 14px; font-weight: 700">{{meal.kcal}}</span>
+          <button aria-label="{{meal.add}}" style="width: 36px; height: 36px; border-radius: 18px; border: 1.5px solid #C7C3F5; background: #FFFFFF; color: #4F46E5; display: flex; align-items: center; justify-content: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="height: 72px; background: #FFFFFF; border-radius: 24px 24px 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; box-shadow: 0 -2px 12px rgba(30,27,46,0.05)">
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #4F46E5; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Today</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #5E5A72; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Foods</a>
+    <a href="#" aria-label="Log food" style="justify-self: center; width: 52px; height: 52px; border-radius: 18px; background: #4F46E5; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #5E5A72; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"></path></svg>Progress</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #5E5A72; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ws = ['M','T','W','T','F','S','S'];
+    return {
+      days: ws.map((w, i) => {
+        const sel = i === 5;
+        return { w, n: String(14 + i), sel: sel ? 'true' : 'false', bg: sel ? '#4F46E5' : '#FFFFFF', fg: sel ? '#FFFFFF' : '#1E1B2E', dot: i > 5 ? 'transparent' : (sel ? '#FFFFFF' : '#4F46E5') };
+      }),
+      macros: [
+        { name: 'Protein', val: '96g', tgt: '150g', bg: '#DCEBFF', fg: '#1E3A8A' },
+        { name: 'Carbs', val: '168g', tgt: '230g', bg: '#FFE8CC', fg: '#7C2D12' },
+        { name: 'Fat', val: '48g', tgt: '70g', bg: '#EDE4FF', fg: '#4C1D95' }
+      ],
+      meals: [
+        { name: 'Breakfast', items: 'Poha, Boiled egg', kcal: '426', tint: '#FFE8CC', icon: 'M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M5.6 11.6l1.4 1.4M18.4 11.6 17 13', add: 'Add to Breakfast' },
+        { name: 'Lunch', items: 'Roti, Toor dal, Rice', kcal: '648', tint: '#DCF5E7', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5', add: 'Add to Lunch' },
+        { name: 'Snacks', items: 'Whey, Peanuts', kcal: '404', tint: '#DCEBFF', icon: 'M12 7c-3-2-7 0-7 4.5S8 20 10 20c1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.5S15 5 12 7zM12 7c0-2 1-3.5 3-4', add: 'Add to Snacks' },
+        { name: 'Dinner', items: 'Nothing logged yet', kcal: '—', tint: '#EDE4FF', icon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z', add: 'Add to Dinner' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log weight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+    <button aria-label="Close" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 400">Log weight</h1>
+    <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px; display: flex; align-items: center; gap: 6px">Today<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+  </div>
+
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px">
+    <div role="status" aria-label="77.4 kilograms" style="display: flex; align-items: baseline; gap: 10px">
+      <span style="font-size: 84px; font-weight: 300; letter-spacing: -4px; line-height: 1">77.4</span>
+      <span style="font-size: 26px; font-weight: 300; color: #6E6E69">kg</span>
+    </div>
+    <span style="font-size: 14px; color: #6E6E69">Trend 77.2 kg · last entry 77.0 yesterday</span>
+  </div>
+
+  <div role="group" aria-label="Weight unit" style="align-self: center; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 180px; background: #E6E6E2; border-radius: 24px; padding: 4px; height: 48px; box-sizing: border-box">
+    <button aria-pressed="true" style="border: 0; border-radius: 20px; background: #111111; color: #FFFFFF; font-size: 15px">kg</button>
+    <button aria-pressed="false" style="border: 0; border-radius: 20px; background: transparent; color: #111111; font-size: 15px">lb</button>
+  </div>
+  <span style="font-size: 12px; color: #6E6E69; text-align: center">One weight per day. Saving again today replaces this entry.</span>
+
+  <a href="#" style="height: 56px; background: #FFFFFF; border-radius: 26px; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none; margin-top: 4px">
+    <span style="flex: 1; font-size: 15px">Add measurements <span style="color: #6E6E69">· optional</span></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+  </a>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+      <button aria-label="{{k.label}}" style="height: 56px; border-radius: 22px; border: 0; background: {{k.bg}}; color: #111111; font-size: 26px; font-weight: 300">{{k.t}}</button>
+    </sc-for>
+  </div>
+  <button style="height: 56px; border: 0; border-radius: 28px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 500">Save weight</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ks = ['1','2','3','4','5','6','7','8','9','.','0','⌫'];
+    return { keys: ks.map((t) => ({ t, label: t === '⌫' ? 'Delete' : t === '.' ? 'Decimal point' : t, bg: (t === '⌫' || t === '.') ? '#E6E6E2' : '#FFFFFF' })) };
+  }
+}
+</script>
+</body>
+</html>

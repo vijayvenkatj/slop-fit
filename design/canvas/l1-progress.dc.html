@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bento Light — Progress</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F4F1; font-family: Geist, system-ui, sans-serif; color: #111111; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex: 1; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 10px; min-height: 0">
+    <div style="height: 52px; display: flex; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.8px">Progress</h1>
+      <div role="group" aria-label="Range" style="display: flex; background: #FFFFFF; border-radius: 22px; padding: 4px">
+        <button aria-pressed="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: #111111; color: #FFFFFF; font-size: 13px; font-weight: 500">30D</button>
+        <button aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: transparent; color: #111111; font-size: 13px">90D</button>
+        <button aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: transparent; color: #111111; font-size: 13px">All</button>
+      </div>
+    </div>
+
+    <section style="background: #111111; color: #FFFFFF; border-radius: 28px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; color: #A3A39E">Weight · 7-day trend</span>
+          <span style="font-size: 34px; font-weight: 500; letter-spacing: -1.2px; line-height: 1.1">77.2<span style="font-size: 14px; color: #A3A39E; letter-spacing: 0"> kg</span></span>
+        </div>
+        <button style="height: 36px; padding: 0 14px; border-radius: 18px; border: 0; background: #C6F24E; color: #111111; font-size: 13px; font-weight: 600">+ Log weight</button>
+      </div>
+      <svg width="318" height="150" viewBox="0 -6 318 156" role="img" aria-label="Weight over 30 days: daily weigh-ins scatter around a trend line falling from 78.8 to 77.2 kg">
+        <path d="M0 20 H318 M0 60 H318 M0 100 H318 M0 140 H318" stroke="#262624" stroke-width="1"></path>
+        <text x="0" y="16" font-size="11" fill="#A3A39E">79</text>
+        <text x="0" y="56" font-size="11" fill="#A3A39E">78</text>
+        <text x="0" y="96" font-size="11" fill="#A3A39E">77</text>
+        <text x="0" y="136" font-size="11" fill="#A3A39E">76</text>
+        <path d="{{dots}}" fill="#5C5C58"></path>
+        <path d="{{trend}}" fill="none" stroke="#C6F24E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="3">
+        <div style="background: #FFFFFF; border-radius: 22px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; color: #6B6B66">{{s.l}}</span>
+          <span style="font-size: 22px; font-weight: 500; letter-spacing: -0.6px">{{s.v}}</span>
+          <span style="font-size: 11px; color: #6B6B66">{{s.u}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <section style="background: #FFFFFF; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; font-size: 13px">
+        <span style="font-weight: 500">Avg kcal per week</span>
+        <span style="color: #6B6B66">- - target 2,200</span>
+      </div>
+      <div style="position: relative; height: 90px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end">
+        <div style="position: absolute; left: 0; right: 0; bottom: 76px; border-top: 1.5px dashed #6B6B66"></div>
+        <sc-for list="{{weeks}}" as="w" hint-placeholder-count="6">
+          <div style="height: {{w.h}}; background: {{w.c}}; border-radius: 10px 10px 4px 4px"></div>
+        </sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; font-size: 11px; color: #6B6B66; text-align: center">
+        <sc-for list="{{weeks}}" as="w" hint-placeholder-count="6"><span>{{w.l}}</span></sc-for>
+      </div>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 13px; font-weight: 500">Lowest micronutrients · 7-day avg</span>
+      <sc-for list="{{gaps}}" as="g" hint-placeholder-count="3">
+        <div style="display: grid; grid-template-columns: 76px 1fr 38px; gap: 10px; align-items: center; font-size: 13px">
+          <span>{{g.name}}</span>
+          <div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px">
+            <sc-for list="{{g.segs}}" as="s" hint-placeholder-count="10"><span style="height: 12px; border-radius: 3px; background: {{s}}"></span></sc-for>
+          </div>
+          <span style="text-align: right; font-weight: 500">{{g.pct}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <nav aria-label="Main" style="height: 76px; background: #FFFFFF; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #6B6B66; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Today</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #6B6B66; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Foods</a>
+    <a href="#" aria-label="Log food" style="justify-self: center; width: 54px; height: 54px; border-radius: 27px; background: #111111; color: #C6F24E; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: #111111; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"></path></svg>Progress</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #6B6B66; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>Me</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const noise = [0.3,-0.2,0.5,0.1,-0.4,0.2,0.6,-0.1,0,0.4,-0.3,0.2,0.5,-0.2,0.1,0.3,-0.4,0,0.4,0.2,-0.3,0.1,0.5,-0.1,0.2,-0.2,0.3,0,0.4,-0.1];
+    const y = (v) => ((79.5 - v) / 4 * 160).toFixed(1);
+    let t = 0; const tr = []; let dots = '';
+    noise.forEach((n, i) => {
+      const raw = 78.5 - 1.6 * i / 29 + n;
+      t = i === 0 ? raw : t + 0.2 * (raw - t);
+      const x = (22 + i / 29 * 292).toFixed(1);
+      dots += 'M' + x + ' ' + y(raw) + 'm-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0';
+      tr.push(x + ' ' + y(t));
+    });
+    const segs = (n) => Array.from({ length: 10 }, (_, i) => (i < n ? '#111111' : '#E8E8E3'));
+    const wk = [[2310,'Nov 9'],[2120,'Nov 16'],[2050,'Nov 23'],[2180,'Nov 30'],[1990,'Dec 7'],[2090,'Dec 14']];
+    return {
+      dots, trend: 'M' + tr.join(' L'),
+      stats: [
+        { l: 'Change', v: '−1.6', u: 'kg · 30 days' },
+        { l: 'Rate', v: '−0.37', u: 'kg / week' },
+        { l: 'Avg intake', v: '2,123', u: 'kcal / day' }
+      ],
+      weeks: wk.map(([v, l]) => ({ h: Math.round(v / 2600 * 90) + 'px', l, c: '#111111' })),
+      gaps: [
+        { name: 'Vitamin D', pct: '22%', segs: segs(2) },
+        { name: 'Calcium', pct: '51%', segs: segs(5) },
+        { name: 'B12', pct: '58%', segs: segs(6) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

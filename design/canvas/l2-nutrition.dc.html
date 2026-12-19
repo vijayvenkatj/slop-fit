@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gauge — Nutrition detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 52px; display: flex; align-items: center; justify-content: space-between">
+    <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 400">Nutrition · Today</h1>
+    <button aria-label="About these numbers" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg></button>
+  </div>
+
+  <div role="group" aria-label="Filter" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #E6E6E2; border-radius: 28px; padding: 4px; height: 56px; box-sizing: border-box">
+    <button aria-pressed="true" style="border: 0; border-radius: 24px; background: #111111; color: #FFFFFF; font-size: 16px">All</button>
+    <button aria-pressed="false" style="border: 0; border-radius: 24px; background: transparent; color: #111111; font-size: 16px">Below target</button>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 44px; height: 44px; border-radius: 22px; background: #F2F2F0; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"></path></svg></span>
+      <h2 style="margin: 0; flex: 1; font-size: 22px; font-weight: 400">Calories</h2>
+      <span style="font-size: 20px; font-weight: 400">2,200 <span style="font-size: 13px; color: #6E6E69">kcal</span></span>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #6E6E69"><span>Eaten so far</span><span>Daily target</span></div>
+    <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 8px">
+      <span style="font-size: 60px; font-weight: 300; letter-spacing: -2.5px; line-height: 1">1,478</span>
+      <span style="font-size: 18px; color: #6E6E69">/kcal</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #6E6E69; margin-top: 10px"><span>0</span><span>2,200</span></div>
+    <svg width="318" height="60" viewBox="0 0 318 60" role="img" aria-label="67% of daily calories">
+      <path d="{{barOff}}" stroke="#ECECE8" stroke-width="4.5" stroke-linecap="round"></path>
+      <path d="{{barOn}}" stroke="#F25C05" stroke-width="4.5" stroke-linecap="round"></path>
+    </svg>
+    <div style="display: flex; justify-content: space-between; font-size: 14px; color: #6E6E69; margin-top: 6px">
+      <span>Protein <b style="color: #111111; font-weight: 500">96 g</b></span>
+      <span>Carbs <b style="color: #111111; font-weight: 500">168 g</b></span>
+      <span>Fat <b style="color: #111111; font-weight: 500">48 g</b></span>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 44px; height: 44px; border-radius: 22px; background: #F2F2F0; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><circle cx="16" cy="8" r="3"></circle><circle cx="8" cy="16" r="3"></circle><circle cx="16" cy="16" r="3"></circle></svg></span>
+      <h2 style="margin: 0; flex: 1; font-size: 22px; font-weight: 400">Micronutrients</h2>
+      <a href="#" style="font-size: 14px; color: #6E6E69; text-decoration: none">All 14</a>
+    </div>
+    <sc-for list="{{micros}}" as="m" hint-placeholder-count="5">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 15px">
+          <span style="flex: 1">{{m.name}}</span>
+          <sc-if value="{{m.low}}" hint-placeholder-val="{{false}}"><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: #FFEADB; color: #8A3300; font-size: 12px; font-weight: 500; display: flex; align-items: center">Low</span></sc-if>
+          <span style="color: #6E6E69; font-size: 14px">{{m.amt}}</span>
+        </div>
+        <svg width="318" height="14" viewBox="0 0 318 14" aria-hidden="true">
+          <path d="{{m.off}}" stroke="#ECECE8" stroke-width="4" stroke-linecap="round"></path>
+          <path d="{{m.on}}" stroke="#111111" stroke-width="4" stroke-linecap="round"></path>
+        </svg>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ticks = (n, frac, w, y1, y2) => {
+      const on = Math.round(n * frac); let a = '', b = '';
+      for (let i = 0; i < n; i++) {
+        const x = (3 + i * (w - 6) / (n - 1)).toFixed(1);
+        const s = 'M' + x + ' ' + y1 + 'V' + y2;
+        if (i < on) a += s; else b += s;
+      }
+      return { on: a, off: b };
+    };
+    const cal = ticks(44, 0.67, 318, 4, 56);
+    const rows = [
+      ['Vitamin D', '2.7 / 15 µg', 0.18],
+      ['Vitamin B12', '0.8 / 2.4 µg', 0.35],
+      ['Calcium', '480 / 1,000 mg', 0.48],
+      ['Iron', '11 / 18 mg', 0.62]
+    ];
+    return {
+      barOn: cal.on, barOff: cal.off,
+      micros: rows.map(([name, amt, f]) => ({ name, amt, low: f < 0.5, ...ticks(40, f, 318, 3, 11) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

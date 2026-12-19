@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gauge — Components</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button,input{font:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1320px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 48px 40px; display: flex; flex-direction: column; gap: 32px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 56px; font-weight: 300; letter-spacing: -2px; line-height: 1">Components</h1>
+    <span style="font-size: 16px; color: #6E6E69">Every screen is built from these. States shown left to right: default, then variants.</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Buttons</h2>
+        <button style="height: 56px; border: 0; border-radius: 28px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 500">Add to Lunch</button>
+        <button style="height: 56px; border: 0; border-radius: 28px; background: #FFFFFF; color: #111111; font-size: 16px; font-weight: 500">Import CSV</button>
+        <button disabled style="height: 56px; border: 0; border-radius: 28px; background: #E6E6E2; color: #6E6E69; font-size: 16px; font-weight: 500">Save food</button>
+        <div style="display: flex; gap: 24px; font-size: 15px">
+          <a href="#" style="text-decoration: underline; text-underline-offset: 3px">Text link</a>
+          <button style="border: 0; background: transparent; padding: 0; color: #B42318; font-size: 15px; font-weight: 500">Delete food</button>
+        </div>
+        <span style="font-size: 12px; color: #6E6E69">Primary · secondary · disabled · link · destructive. One primary per screen.</span>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Icon button &amp; icon circle</h2>
+        <div style="display: flex; gap: 12px; align-items: center">
+          <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+          <span style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"></path></svg></span>
+        </div>
+        <span style="font-size: 12px; color: #6E6E69">Button: 48, bg.card on canvas. Icon circle: 44, decorative, bg.sunken on cards.</span>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Segmented &amp; filter</h2>
+        <div role="group" aria-label="Example segments" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #E6E6E2; border-radius: 28px; padding: 4px; height: 56px; box-sizing: border-box">
+          <button aria-pressed="true" style="border: 0; border-radius: 24px; background: #111111; color: #FFFFFF; font-size: 16px">Foods</button>
+          <button aria-pressed="false" style="border: 0; border-radius: 24px; background: transparent; color: #111111; font-size: 16px">Recipes</button>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #111111; color: #FFFFFF; font-size: 14px; display: flex; align-items: center; gap: 8px">Last 30 days<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px">Lunch</button>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Chips &amp; tags</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+          <span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #FFFFFF; font-size: 13px; font-weight: 500; display: flex; align-items: center">67%</span>
+          <span style="height: 26px; padding: 0 9px; border-radius: 13px; border: 1px solid #111111; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>Low</span>
+          <span style="height: 26px; padding: 0 9px; border-radius: 13px; background: #E6E6E2; font-size: 12px; font-weight: 500; display: flex; align-items: center">Custom</span>
+          <span style="height: 26px; padding: 0 9px; border-radius: 13px; background: #E6E6E2; font-size: 12px; font-weight: 500; display: flex; align-items: center">Recipe</span>
+          <span style="height: 26px; padding: 0 9px; border-radius: 13px; background: #E6E6E2; font-size: 12px; font-weight: 500; display: flex; align-items: center">CSV</span>
+        </div>
+        <span style="font-size: 12px; color: #6E6E69">“Low” is ink outline + arrow, never colour. Source tags say where a food came from.</span>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Toast</h2>
+        <div role="status" style="height: 56px; border-radius: 28px; background: #111111; color: #FFFFFF; padding: 0 8px 0 20px; display: flex; align-items: center; gap: 12px; font-size: 15px">
+          <span style="flex: 1">Added Toor dal · 270 kcal</span>
+          <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px; font-weight: 500">Undo</button>
+        </div>
+        <span style="font-size: 12px; color: #6E6E69">After every log, delete and import. 4 s, above the dock.</span>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Field</h2>
+        <div style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="cf1" style="font-size: 12px; color: #6E6E69">Name</label>
+            <input id="cf1" value="Jowar roti" style="height: 52px; box-sizing: border-box; border: 0; border-radius: 16px; background: #F2F2F0; padding: 0 16px; font-size: 16px; color: #111111">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="cf2" style="font-size: 12px; color: #6E6E69">Protein (g)</label>
+            <input id="cf2" value="−3" aria-invalid="true" aria-describedby="cf2e" style="height: 52px; box-sizing: border-box; border: 1.5px solid #B42318; border-radius: 16px; background: #FFFFFF; padding: 0 16px; font-size: 16px; color: #111111">
+            <span id="cf2e" style="font-size: 12px; color: #B42318">Must be 0 or more</span>
+          </div>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Card header</h2>
+        <div style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; align-items: center; gap: 12px">
+          <span style="width: 44px; height: 44px; border-radius: 22px; background: #F2F2F0; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zM8 10a5 5 0 0 1 8 0M12 11l2-3"></path></svg></span>
+          <span style="flex: 1; font-size: 22px">Weight</span>
+          <span style="font-size: 20px">77.2 <span style="font-size: 13px; color: #6E6E69">kg</span></span>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Tile</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <a href="#" style="height: 130px; box-sizing: border-box; background: #FFFFFF; border-radius: 26px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; text-decoration: none; color: #111111">
+            <span style="display: flex; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 22px; background: #F2F2F0; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3c-4 0-7 6-7 10a7 7 0 0 0 14 0c0-4-3-10-7-10z"></path></svg></span><span style="font-size: 15px; padding-top: 12px">96<span style="color: #6E6E69">/150 g</span></span></span>
+            <span style="font-size: 22px">Protein</span>
+          </a>
+          <div style="height: 130px; box-sizing: border-box; border: 1.5px dashed #B5B5B0; border-radius: 26px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; color: #6E6E69; font-size: 15px">No target set<span style="font-size: 22px; color: #111111">Fibre</span></div>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">List row</h2>
+        <div style="background: #FFFFFF; border-radius: 26px; padding: 0 8px 0 20px">
+          <a href="#" style="min-height: 64px; display: flex; align-items: center; gap: 10px; text-decoration: none; color: #111111; border-bottom: 1px solid #ECECE8">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">Toor dal (cooked)</span><span style="font-size: 12px; color: #6E6E69">bowl · cup · g</span></span>
+            <span style="font-size: 14px; color: #6E6E69">180 / bowl</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </a>
+          <a href="#" style="min-height: 64px; display: flex; align-items: center; gap: 10px; text-decoration: none; color: #111111">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">Dal tadka</span><span style="font-size: 12px; color: #6E6E69">Recipe · 4 portions</span></span>
+            <span style="font-size: 14px; color: #6E6E69">245 / portion</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          </a>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Unit pills</h2>
+        <div role="group" aria-label="Unit example" style="display: flex; gap: 8px">
+          <button aria-pressed="true" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 0; background: #111111; color: #FFFFFF; font-size: 15px">bowl</button>
+          <button aria-pressed="false" style="height: 44px; padding: 0 18px; border-radius: 22px; border: 0; background: #FFFFFF; color: #111111; font-size: 15px">g</button>
+          <button disabled style="height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px dashed #B5B5B0; background: transparent; color: #6E6E69; font-size: 15px">cup</button>
+        </div>
+        <span style="font-size: 12px; color: #6E6E69">Dashed = unit can't be converted for this food (U9). Tapping it explains why and offers “Add density”.</span>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 28px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Gauge · three states</h2>
+        <sc-for list="{{gauges}}" as="g" hint-placeholder-count="3">
+          <div style="background: #FFFFFF; border-radius: 30px; padding: 16px 20px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+            <span style="align-self: flex-start; font-size: 12px; color: #6E6E69">{{g.state}}</span>
+            <div style="position: relative; width: 240px; height: 128px">
+              <svg width="240" height="128" viewBox="0 0 300 160" aria-hidden="true">
+                <path d="{{g.off}}" stroke="#ECECE8" stroke-width="8" stroke-linecap="round"></path>
+                <path d="{{g.on}}" stroke="#F25C05" stroke-width="8" stroke-linecap="round"></path>
+              </svg>
+              <div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center">
+                <span style="font-size: 38px; font-weight: 300; letter-spacing: -1.5px; line-height: 1">{{g.big}}</span>
+                <span style="font-size: 12px; color: #6E6E69; margin-top: 2px">{{g.small}}</span>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 400">Number pad</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <button style="height: 58px; border-radius: 22px; border: 0; background: #FFFFFF; color: #111111; font-size: 26px; font-weight: 300">7</button>
+          <button style="height: 58px; border-radius: 22px; border: 0; background: #FFFFFF; color: #111111; font-size: 26px; font-weight: 300">8</button>
+          <button aria-label="Delete" style="height: 58px; border-radius: 22px; border: 0; background: #E6E6E2; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6"></path></svg></button>
+        </div>
+        <span style="font-size: 12px; color: #6E6E69">Keys 58 tall, radius 22, light 300 digits. Delete and decimal on bg.track. Long-press delete clears.</span>
+      </section>
+    </div>
+  </div>
+
+  <section style="display: flex; align-items: center; gap: 24px">
+    <dc-import name="Dock" active="today" hint-size="358px,64px"></dc-import>
+    <span style="font-size: 14px; color: #6E6E69; max-width: 560px; line-height: 1.5">Dock (component file Dock.dc.html, prop <b style="color: #111111; font-weight: 500">active</b>): floating ink pill, 64 tall. Active tab = white icon with a dot; the centre white button always opens Add food.</span>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const gauge = (p) => {
+      const N = 29, k = Math.round(N * Math.min(p, 1)); let on = '', off = '';
+      for (let i = 0; i < N; i++) {
+        const a = Math.PI + Math.PI * i / (N - 1);
+        const s = 'M' + (150 + 104 * Math.cos(a)).toFixed(1) + ' ' + (150 + 104 * Math.sin(a)).toFixed(1) + 'L' + (150 + 138 * Math.cos(a)).toFixed(1) + ' ' + (150 + 138 * Math.sin(a)).toFixed(1);
+        if (i < k) on += s; else off += s;
+      }
+      return { on, off };
+    };
+    return {
+      gauges: [
+        { state: 'Normal · 67%', big: '1,478', small: 'of 2,200 kcal', ...gauge(0.67) },
+        { state: 'Over target', big: '2,380', small: 'Over by 180 kcal', ...gauge(1.08) },
+        { state: 'No target set', big: '1,478', small: 'Set a target', ...gauge(0) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

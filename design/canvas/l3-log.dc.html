@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mono Rings — Log food</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FAFAFA; font-family: Manrope, system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 48px; display: flex; align-items: center; justify-content: space-between">
+    <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; box-shadow: 0 2px 10px rgba(0,0,0,0.08); color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 700">Log food</h1>
+    <button aria-label="More options" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; box-shadow: 0 2px 10px rgba(0,0,0,0.08); color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg></button>
+  </div>
+
+  <div style="background: #FFFFFF; border: 1px solid #EFEFEF; border-radius: 22px; padding: 14px 10px 14px 18px; display: flex; align-items: center">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 22px; font-weight: 700; letter-spacing: -0.4px">Toor dal (cooked)</span>
+      <span style="font-size: 13px; color: #595959; font-weight: 500">Custom food · 120 kcal per 100 g</span>
+    </div>
+    <button aria-label="Edit food" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"></path></svg></button>
+  </div>
+
+  <div style="background: #FFFFFF; border: 1px solid #EFEFEF; border-radius: 22px; padding: 14px 18px; display: flex; align-items: center; gap: 14px">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="#111111" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"></path></svg>
+    <div style="display: flex; flex-direction: column">
+      <span style="font-size: 13px; color: #595959; font-weight: 500">Calories</span>
+      <span style="font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1.1">270</span>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{macros}}" as="m" hint-placeholder-count="3">
+      <div style="background: #FFFFFF; border: 1px solid #EFEFEF; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #595959; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{m.color}}"></span>{{m.name}}</span>
+        <span style="font-size: 20px; font-weight: 800">{{m.v}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px">
+    <span id="amt-label" style="font-size: 15px; font-weight: 800">Amount</span>
+    <div style="display: flex; gap: 8px; align-items: center">
+      <div role="group" aria-labelledby="amt-label" style="height: 56px; background: #FFFFFF; border: 1px solid #EFEFEF; border-radius: 28px; display: flex; align-items: center; padding: 0 6px; gap: 4px">
+        <button aria-label="Decrease" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2F2F2; color: #111111; font-size: 22px; font-weight: 600">−</button>
+        <span style="width: 56px; text-align: center; font-size: 22px; font-weight: 800">1.5</span>
+        <button aria-label="Increase" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2F2F2; color: #111111; font-size: 22px; font-weight: 600">+</button>
+      </div>
+      <span style="font-size: 14px; color: #595959; font-weight: 600">= 225 g</span>
+    </div>
+    <div role="group" aria-label="Unit" style="display: flex; gap: 8px">
+      <button aria-pressed="true" style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #111111; color: #FFFFFF; font-size: 14px; font-weight: 700">bowl · 150 g</button>
+      <button aria-pressed="false" style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #E5E5E5; background: #FFFFFF; color: #111111; font-size: 14px; font-weight: 600">g</button>
+      <button aria-pressed="false" style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #E5E5E5; background: #FFFFFF; color: #111111; font-size: 14px; font-weight: 600">cup</button>
+      <button aria-pressed="false" style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #E5E5E5; background: #FFFFFF; color: #111111; font-size: 14px; font-weight: 600">tbsp</button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px">
+    <span id="meal-label" style="font-size: 15px; font-weight: 800">Meal</span>
+    <div role="group" aria-labelledby="meal-label" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+      <button aria-pressed="false" style="height: 44px; border-radius: 22px; border: 1px solid #E5E5E5; background: #FFFFFF; color: #111111; font-size: 13px; font-weight: 600">Breakfast</button>
+      <button aria-pressed="true" style="height: 44px; border-radius: 22px; border: 0; background: #111111; color: #FFFFFF; font-size: 13px; font-weight: 700">Lunch</button>
+      <button aria-pressed="false" style="height: 44px; border-radius: 22px; border: 1px solid #E5E5E5; background: #FFFFFF; color: #111111; font-size: 13px; font-weight: 600">Snacks</button>
+      <button aria-pressed="false" style="height: 44px; border-radius: 22px; border: 1px solid #E5E5E5; background: #FFFFFF; color: #111111; font-size: 13px; font-weight: 600">Dinner</button>
+    </div>
+  </div>
+
+  <a href="#" style="height: 56px; background: #FFFFFF; border: 1px solid #EFEFEF; border-radius: 20px; padding: 0 14px 0 18px; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none; margin-top: 6px">
+    <span style="flex: 1; font-size: 14px; font-weight: 700">Micronutrients <span style="font-weight: 500; color: #595959">· Iron 2.3 mg, Fibre 6.8 g</span></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+  </a>
+
+  <button style="height: 60px; margin-top: auto; border: 0; border-radius: 30px; background: #111111; color: #FFFFFF; font-size: 17px; font-weight: 700">Log to Lunch</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      macros: [
+        { name: 'Protein', v: '15.8g', color: '#E5484D' },
+        { name: 'Carbs', v: '40.5g', color: '#E8930C' },
+        { name: 'Fat', v: '5.4g', color: '#3E7BFA' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
