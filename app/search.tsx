@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/Buttons';
+import { OptionSheet } from '@/components/OptionSheet';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useRecipeDraft } from '@/state/RecipeDraft';
@@ -42,6 +43,7 @@ export default function SearchScreen() {
   const [meal, setMeal] = useState<Meal>(
     MEAL_ORDER.includes(params.meal as Meal) ? (params.meal as Meal) : defaultMeal(),
   );
+  const [mealSheetOpen, setMealSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [foods, setFoods] = useState<LibraryItem[]>([]);
@@ -90,12 +92,6 @@ export default function SearchScreen() {
   const hasQuery = query.trim().length > 0;
   const showNoMatchCard = hasQuery && results.length === 0;
 
-  const cycleMeal = () => {
-    const next = MEAL_ORDER[(MEAL_ORDER.indexOf(meal) + 1) % MEAL_ORDER.length];
-    haptics.segmentTick();
-    setMeal(next);
-  };
-
   const openItem = (item: LibraryItem) => {
     const base = context === 'ingredient' ? { context: 'ingredient' as const } : { date, meal };
     router.push({
@@ -132,7 +128,7 @@ export default function SearchScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Meal ${MEAL_NAMES[meal]}, tap to change`}
-            onPress={cycleMeal}
+            onPress={() => setMealSheetOpen(true)}
             style={styles.mealChip}
           >
             <Text style={{ fontSize: 14, color: C.inkInverse }}>{MEAL_NAMES[meal]}</Text>
@@ -272,6 +268,20 @@ export default function SearchScreen() {
           </Text>
         </View>
       </ScrollView>
+      <OptionSheet
+        visible={mealSheetOpen}
+        title="Add to meal"
+        options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_NAMES[m] }))}
+        selected={meal}
+        onSelect={(v) => {
+          const next = v as Meal;
+          if (next !== meal) {
+            haptics.segmentTick();
+            setMeal(next);
+          }
+        }}
+        onClose={() => setMealSheetOpen(false)}
+      />
     </View>
   );
 }

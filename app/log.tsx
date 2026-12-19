@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, PrimaryButton } from '@/components/Buttons';
+import { OptionSheet } from '@/components/OptionSheet';
 import { NumberPad } from '@/components/NumberPad';
 import { TickBar } from '@/components/TickBar';
 import { Icon, Text } from '@/components/ui';
@@ -126,6 +127,7 @@ export default function LogScreen() {
   const [meal, setMeal] = useState<Meal>(
     MEAL_ORDER.includes(params.meal as Meal) ? (params.meal as Meal) : defaultMeal(),
   );
+  const [mealSheetOpen, setMealSheetOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState('g');
   const [blockedHint, setBlockedHint] = useState<string | null>(null);
@@ -366,12 +368,6 @@ export default function LogScreen() {
 
   const clearAmount = () => setAmount('');
 
-  const cycleMeal = () => {
-    const next = MEAL_ORDER[(MEAL_ORDER.indexOf(meal) + 1) % MEAL_ORDER.length];
-    haptics.segmentTick();
-    setMeal(next);
-  };
-
   const selectUnit = (u: string) => {
     const res = resolveUnit(source.unitSource, u);
     if (!res.ok) {
@@ -551,7 +547,7 @@ export default function LogScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Meal ${MEAL_NAMES[meal]}, tap to change`}
-            onPress={cycleMeal}
+            onPress={() => setMealSheetOpen(true)}
             style={styles.mealChip}
           >
             <Text style={{ fontSize: 14 }}>{MEAL_NAMES[meal]}</Text>
@@ -697,6 +693,22 @@ export default function LogScreen() {
         onPress={ingredientMode ? onAddIngredient : saveLog}
         style={{ marginTop: 4 }}
       />
+      {!ingredientMode ? (
+        <OptionSheet
+          visible={mealSheetOpen}
+          title="Add to meal"
+          options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_NAMES[m] }))}
+          selected={meal}
+          onSelect={(v) => {
+            const next = v as Meal;
+            if (next !== meal) {
+              haptics.segmentTick();
+              setMeal(next);
+            }
+          }}
+          onClose={() => setMealSheetOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

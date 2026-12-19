@@ -276,7 +276,7 @@ export default function TodayScreen() {
       icon: 'scale' as const,
       val: latestWeight ? formatDisplayWeight(latestWeight.kg, weightUnit) : '—',
       unit: latestWeight ? ` ${weightUnit}` : '',
-      onPress: () => router.push({ pathname: '/weight', params: { date } } as never),
+      onPress: () => router.replace('/progress' as never),
     },
   ];
 
