@@ -1,0 +1,90 @@
+# AGENTS.md: standing rules for building this app
+
+You are building **Fitness × Health**, a personal app for one person (the owner), targeting their **Google Pixel 10a** (Android). The owner's phone is **never connected**. All building and testing happens on the `fitness_pixel10` Android emulator on this Mac. Keep going until `scripts/done.sh` exits 0.
+
+## How work runs here (pstack)
+- This machine runs **pstack** in OpenCode. Load `pstack-poteto-mode`, use the **Autonomous run** playbook, and apply this repo's project playbook `.agents/playbooks/fitness-build.md` on top of it.
+- You run as a **T3 Code thread** the owner is watching. If a turn ends before `scripts/done.sh` passes, the owner sends "continue". Start every turn with the **Session pickup** playbook.
+- Verify with this repo's `verify` skill (`.opencode/skills/verify/SKILL.md`).
+- Decision trail: `decisions.tsv` (show-me-your-work). State for humans: `PROGRESS.md`.
+
+## Read first, every session
+1. `design/requirements.md` is the source of truth for behaviour. Requirement IDs (U1, F4, L2, ...) are the units of work.
+2. `design/README.md` is the design system: tokens, radii, gauge geometry, dock, safe areas.
+3. `design/canvas/s-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs: HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
+4. `PROGRESS.md` and `decisions.tsv` say what's done, what's next and what's blocked.
+
+Do not edit `design/`, `AGENTS.md` or `scripts/done.sh`. If the spec is wrong or contradicts itself, write it under "Spec questions" in PROGRESS.md, pick the reading closest to `requirements.md`, and carry on.
+
+## PROGRESS.md format
+Create it on the first run with one line per requirement ID from `design/requirements.md` and per haptics row H1–H10 below, in build order:
+```
+- [ ] U1 Entering nutrition per any amount and unit
+- [x] U2 Built-in units (evidence: units.test.ts "converts tbsp to g")
+```
+Sections: `## Next` (the exact next step), the checklist, `## Blocked`, `## Spec questions`. `scripts/done.sh` reads the `- [x] <ID>` lines, so keep that exact shape.
+
+## Stack (fixed)
+- Expo (latest stable SDK), TypeScript strict, Expo Router. Android package: `com.fitnesshealth.app` (`scripts/haptics.sh` filters on it).
+- `expo-sqlite` for all data. Local only: no backend, no account, no analytics SDKs, no network calls.
+- Development build (`expo-dev-client`), not Expo Go, so the local native module works.
+- Font: Inter Tight via `@expo-google-fonts/inter-tight`.
+- Before adding any dependency, check that Expo or React Native doesn't already cover the need. Keep the dependency list short.
+- If the newest Node on this machine breaks Expo tooling, use the Node LTS Expo supports rather than patching around it.
+
+## Personal, not generic
+- One user. No sign-up, no onboarding carousel, no marketing copy, no "premium". The first run asks only for what `s-firstrun` shows.
+- Defaults: kg, cm, kcal, 24-hour time, week starts Monday, meals Breakfast / Lunch / Snacks / Dinner. Food examples are Indian home food (roti, dal, rice, curd, paneer, chai). Don't seed a food database. The library starts empty apart from an optional "Load sample foods" button in Settings.
+- Light theme only, exactly as specified. Ember `#F25C05` is used only for calorie progress marks, never for text.
+- Fast and calm: Today opens in under a second, with no spinners for local reads. No confirmation dialogs for undoable actions; show an undo toast instead.
+
+## Haptics (Pixel 10a): deliberate, and verified from the vibrator log
+Haptics are part of the design, not decoration. The emulator has a full haptics stack: it supports `CLICK, THUD, SPIN, QUICK_RISE, SLOW_RISE, QUICK_FALL, TICK, LOW_TICK` primitives, and logs every vibration with the app name and the effect that played. `scripts/haptics.sh` prints the app's recent haptics. That log is the evidence for every H-row.
+
+**APIs, in order of preference**
+1. `Haptics.performAndroidHapticsAsync(AndroidHaptics.X)` from `expo-haptics`. It uses `View.performHapticFeedback`, needs no VIBRATE permission and respects the system touch-feedback setting. Check the enum values in the installed `node_modules/expo-haptics` types before using one, because the set varies by version.
+2. For what (1) can't express, write **one small local Expo module** `modules/haptics-plus` (Kotlin) around `VibrationEffect.startComposition()`. Check `Vibrator.areAllPrimitivesSupported(...)` and fall back to (1). This path bypasses the system touch-feedback setting, so check `Settings.System.HAPTIC_FEEDBACK_ENABLED` yourself and stay silent if it's off.
+3. Never use `Vibration.vibrate()` or raw durations.
+
+All calls go through `src/lib/haptics.ts` with one named function per row. Screens never call the APIs directly.
+
+| ID | Moment | Effect |
+|---|---|---|
+| H1 | Number-pad key | Keyboard tap |
+| H2 | Unit pill / segmented control / meal chip change | Segment tick (or Clock tick if absent) |
+| H3 | Blocked unit tapped (U9), invalid field on save | Reject |
+| H4 | Food logged, weight saved, import finished | Confirm |
+| H5 | Toggle on / off | Toggle on / Toggle off |
+| H6 | Long-press a log row | Long press |
+| H7 | Weight stepper or scrub, per 0.1 kg | Clock tick, throttled to at least 40 ms apart |
+| H8 | Swipe-to-delete passes its threshold | Gesture threshold activate, once per gesture |
+| H9 | Today gauge animates after a log | Composition: LOW_TICK per lit tick (scale 0.3–0.5), synced to the animation |
+| H10 | Day crosses the kcal target for the first time | Composition: QUICK_RISE then CLICK, once per day |
+
+**Never:** on scroll, on screen mount, on passive data refresh, or twice for one action. A Settings switch "Haptics" (on by default) mutes everything. Haptic calls are fire-and-forget and must never block the UI thread or throw. Tick an H-row only after `scripts/haptics.sh` shows the right effect *and* shows nothing extra on scroll and reopen.
+
+## Engineering rules
+- Pure logic lives in `src/lib/` with no React imports: unit conversion (U1–U9), nutrient maths, CSV parse and export, recipe totals, weight trend, analytics aggregates, backup serialisation. **Each has Jest tests** (`jest-expo`). Unit conversion and CSV import are where bugs cost real data, so test them hard: every row in the requirements' CSV example, kJ↔kcal, IU→µg, density, blocked units, case-insensitive upsert, and the skipped-rows report.
+- DB: plain SQL migrations in `src/db/migrations`, versioned with `PRAGMA user_version`. Nutrients are stored per 100 g. Each log row stores a nutrient snapshot (L2). Weights are keyed by date (W1). Never lose data on migration.
+- Tokens live in one `src/theme.ts` built from `design/README.md`. No hard-coded colours anywhere else.
+- Android edge-to-edge: use `react-native-safe-area-context` insets exactly as the safe-area rules say. Handle the Android back gesture on every screen and sheet.
+- Accessibility: every control has an `accessibilityLabel`, touch targets are at least 48 dp, and text scales without clipping up to 1.3×.
+- Gitignore `.verify/`, `android/`, `ios/` and `decisions.tsv` unless a reviewer needs it.
+
+## Emulator (shown in the owner's T3 Device panel)
+- Open it with T3's device tools, so the owner can watch. Load them with ToolSearch `select:mcp__t3-code__device_list,mcp__t3-code__device_open,mcp__t3-code__device_screenshot`. Then call `device_list`, and `device_open` on the device named **`fitness_pixel10`** (Mac mini host, Android).
+- `device_open` returns an `agent-device` command bound to that emulator. Use it for **every** app launch, tap, text entry, swipe, back press, screenshot and recording. Use `device_screenshot` to look at the screen.
+- Use `adb` only for what agent-device can't do: builds and installs (`npx expo run:android`), `logcat`, `pm clear`, and the vibrator log (`scripts/haptics.sh`). Always `export ANDROID_SERIAL=<the fitness_pixel10 device id from device_list>` first.
+- Another project's emulator (`paperledger_api36`) is running on this machine. Never open, stop, wipe or reconfigure it.
+- If the device tools fail, quote the error, retry once as it advises, and then tell the owner. Never fall back to driving the screen with `adb input`.
+
+## Build order
+units + F1 → L1 + D1 → F3 search → F4/F5 CSV → R1–R4 → T1–T2 → W1–W3 → A1–A4 → S1–S4 → H1–H10 haptics pass → polish pass.
+
+Every 3 milestones, run a **bug sweep**: a complete real day on the emulator. First run → import a 20-row CSV → build a recipe → log 4 meals in mixed units → log weight → check Progress → back up → `pm clear` → restore → confirm everything matches. Fix whatever breaks before moving on.
+
+## Git
+Commit to `main` after each verified unit, with the IDs in the message: `feat(L1,D1): log food and today gauge`. Never push (a hook blocks it), never rewrite history, never commit secrets.
+
+## Definition of Done
+`scripts/done.sh` exits 0. That means every requirement ID and H1–H10 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.

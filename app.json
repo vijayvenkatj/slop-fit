@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Fitness Health",
+    "slug": "fitness-health",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "fitnesshealth",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F2F2F0",
+    "splash": {
+      "backgroundColor": "#F2F2F0",
+      "resizeMode": "contain",
+      "image": "./assets/splash-icon.png"
+    },
+    "android": {
+      "package": "com.fitnesshealth.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F2F2F0",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F2F2F0",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 76
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

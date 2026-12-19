@@ -1,2 +1,8 @@
 .DS_Store
+.expo/
 node_modules/
+.verify/
+android/
+ios/
+decisions.tsv
+.audit/
