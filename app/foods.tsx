@@ -8,6 +8,7 @@ import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useToast } from '@/state/Toast';
 import { useRecipeDraft } from '@/state/RecipeDraft';
+import * as haptics from '@/lib/haptics';
 import { onDataChanged } from '@/state/dataEvents';
 import { useTabBack } from '@/hooks/useTabBack';
 import { exportFoodsCSV } from '@/lib/csv';
@@ -94,7 +95,10 @@ export default function FoodsScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tab === 'foods' ? 'New food' : 'New recipe'}
-            onPress={onNew}
+            onPress={() => {
+              haptics.tap();
+              onNew();
+            }}
             style={styles.newBtn}
           >
             <Icon name="plus" size={16} color={C.inkInverse} strokeWidth={2.2} />
@@ -143,7 +147,10 @@ export default function FoodsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}, ${item.source}, ${kcalLabel(item)}`}
                 android_ripple={{ color: C.rippleDark }}
-                onPress={() => onPressItem(item)}
+                onPress={() => {
+                  haptics.tap();
+                  onPressItem(item);
+                }}
                 style={[styles.row, i < filtered.length - 1 && styles.rowLine]}
               >
                 <View style={{ flex: 1, gap: 3 }}>
@@ -170,7 +177,10 @@ export default function FoodsScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Import CSV"
-            onPress={() => router.push('/import')}
+            onPress={() => {
+              haptics.tap();
+              router.push('/import');
+            }}
             style={styles.footerBtn}
           >
             <Icon name="import" size={18} color={C.ink1} strokeWidth={1.8} />
@@ -179,7 +189,10 @@ export default function FoodsScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Export CSV"
-            onPress={onExport}
+            onPress={() => {
+              haptics.tap();
+              onExport();
+            }}
             style={styles.footerBtn}
           >
             <Icon name="export" size={18} color={C.ink1} strokeWidth={1.8} />

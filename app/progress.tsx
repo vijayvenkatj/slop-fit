@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { Dock } from '@/components/Dock';
 import { TickBar } from '@/components/TickBar';
 import { Icon, IconCircle, Text } from '@/components/ui';
@@ -12,11 +12,14 @@ import { onDataChanged } from '@/state/dataEvents';
 import { useTabBack } from '@/hooks/useTabBack';
 import * as haptics from '@/lib/haptics';
 import {
+  dailyKcalTrend,
+  daysOnTarget,
   macroAverages,
   microAverages,
   microGaps,
   streakStats,
   weeklyCalories,
+  weeklyDeltas,
 } from '@/lib/analytics';
 import { nutrientName, nutrientUnit, formatKcal, formatWeight } from '@/lib/nutrition';
 import { formatSigned, kgToDisplay, weightSeries, type WeightRange } from '@/lib/weight';
@@ -25,11 +28,12 @@ import type { LogEntry, Targets } from '@/lib/logs';
 import { getTargets, listLogs, listWeights } from '@/db/repo';
 
 const RANGE_LABELS: Record<WeightRange, string> = {
+  '7': 'Last 7 days',
   '30': 'Last 30 days',
   '90': 'Last 90 days',
   all: 'All time',
 };
-const RANGE_ORDER: WeightRange[] = ['30', '90', 'all'];
+const RANGE_ORDER: WeightRange[] = ['7', '30', '90', 'all'];
 
 export default function ProgressScreen() {
   useTabBack();
@@ -74,6 +78,12 @@ export default function ProgressScreen() {
   );
   const hasMicroTargets = !!targets && Object.keys(targets.micros ?? {}).length > 0;
   const streak = useMemo(() => streakStats(logs, today), [logs, today]);
+  const deltas = useMemo(() => weeklyDeltas(logs, today), [logs, today]);
+  const trendDays = range === 'all' ? 365 : Number(range);
+  const kcalPoints = useMemo(() => dailyKcalTrend(logs, today, trendDays), [logs, today, trendDays]);
+  const targetKcal = targets?.kcal ?? 0;
+  const kcalStats = useMemo(() => daysOnTarget(kcalPoints, targetKcal, 0.1), [kcalPoints, targetKcal]);
+  const loggedPoints = kcalPoints.filter((p) => p.logged);
 
   const cycleRange = () => {
     const next = RANGE_ORDER[(RANGE_ORDER.indexOf(range) + 1) % RANGE_ORDER.length];
@@ -129,26 +139,65 @@ export default function ProgressScreen() {
       v: formatKcal(avgs.kcal),
       t: targets ? `${formatKcal(targets.kcal)} kcal` : null,
       fraction: targets && targets.kcal > 0 ? avgs.kcal / targets.kcal : 0,
+      delta: deltas.kcal,
     },
     {
       name: 'Protein',
       v: `${Math.round(avgs.protein)} g`,
       t: targets ? `${Math.round(targets.protein)} g` : null,
       fraction: targets && targets.protein > 0 ? avgs.protein / targets.protein : 0,
+      delta: deltas.protein,
     },
     {
       name: 'Carbs',
       v: `${Math.round(avgs.carbs)} g`,
       t: targets ? `${Math.round(targets.carbs)} g` : null,
       fraction: targets && targets.carbs > 0 ? avgs.carbs / targets.carbs : 0,
+      delta: deltas.carbs,
     },
     {
       name: 'Fat',
       v: `${Math.round(avgs.fat)} g`,
       t: targets ? `${Math.round(targets.fat)} g` : null,
       fraction: targets && targets.fat > 0 ? avgs.fat / targets.fat : 0,
+      delta: deltas.fat,
+    },
+    {
+      name: 'Sugar',
+      v: `${Math.round(avgs.sugar)} g`,
+      t: null,
+      fraction: 0,
+      delta: deltas.sugar,
     },
   ];
+
+  // Calories trend chart geometry
+  const trendW = 318;
+  const trendH = 132;
+  const barTop = 8;
+  const barBottom = 112;
+  const trendMax =
+    Math.max(
+      targetKcal,
+      ...kcalPoints.map((p) => Math.max(p.kcal, p.avg7 ?? 0)),
+      1,
+    ) * 1.1;
+  const barGap = trendDays > 60 ? 0.5 : trendDays > 40 ? 1 : 2;
+  const barW = Math.max(1, (trendW - (trendDays - 1) * barGap) / trendDays);
+  const yForKcal = (v: number) => barBottom - (v / trendMax) * (barBottom - barTop);
+  const xCenter = (i: number) => i * (barW + barGap) + barW / 2;
+  let avgPath = '';
+  let inSegment = false;
+  kcalPoints.forEach((p, i) => {
+    if (p.avg7 === null) {
+      inSegment = false;
+      return;
+    }
+    const cmd = inSegment ? 'L' : 'M';
+    avgPath += `${cmd}${xCenter(i).toFixed(1)} ${yForKcal(p.avg7).toFixed(1)} `;
+    inSegment = true;
+  });
+  const targetY = targetKcal > 0 ? yForKcal(targetKcal) : null;
 
   return (
     <View style={styles.root}>
@@ -182,7 +231,10 @@ export default function ProgressScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Log weight"
-                  onPress={() => router.push('/weight')}
+                  onPress={() => {
+                    haptics.tap();
+                    router.push('/weight');
+                  }}
                   style={styles.smallPill}
                 >
                   <Text style={{ fontSize: 14 }}>+ Log</Text>
@@ -247,31 +299,130 @@ export default function ProgressScreen() {
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <IconCircle name="flame" size={44} iconSize={20} />
-                <Text style={{ flex: 1, fontSize: 22 }}>Daily average</Text>
-                <Text style={{ fontSize: 13, color: C.ink2 }}>last 7 days</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 22 }}>Calories trend</Text>
+                  <Text style={{ fontSize: 12, color: C.ink2, marginTop: 1 }}>
+                    {targetKcal > 0
+                      ? `Bars: daily · Line: 7-day avg · Target ${formatKcal(targetKcal)}`
+                      : 'Bars: daily · Line: 7-day avg'}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12, color: C.ink2 }}>{range === 'all' ? 'last year' : `last ${trendDays}d`}</Text>
               </View>
-              {macroRows.map((r) => (
-                <View key={r.name} style={{ gap: 6 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 15 }}>{r.name}</Text>
-                    <Text style={{ fontSize: 15 }}>
-                      {r.v}
-                      {r.t ? <Text style={{ color: C.ink2, fontSize: 14 }}>{` / ${r.t}`}</Text> : null}
+              {loggedPoints.length === 0 ? (
+                <Text style={{ fontSize: 14, color: C.ink2 }}>Log foods to see your calorie trend.</Text>
+              ) : (
+                <>
+                  <Svg
+                    width="100%"
+                    height={trendH}
+                    viewBox={`0 0 ${trendW} ${trendH}`}
+                    preserveAspectRatio="xMidYMid meet"
+                    accessible
+                    accessibilityRole="image"
+                    accessibilityLabel={`Calories trend over last ${trendDays} days, average ${formatKcal(avgs.kcal)} kcal${targetKcal > 0 ? `, target ${formatKcal(targetKcal)} kcal` : ''}`}
+                  >
+                    {kcalPoints.map((p, i) => {
+                      if (!p.logged) return null;
+                      const y = yForKcal(p.kcal);
+                      return (
+                        <Rect
+                          key={p.date}
+                          x={i * (barW + barGap)}
+                          y={y}
+                          width={barW}
+                          height={Math.max(1, barBottom - y)}
+                          rx={Math.min(2, barW / 2)}
+                          fill={C.ink1}
+                          opacity={0.2}
+                        />
+                      );
+                    })}
+                    {targetY !== null ? (
+                      <Line
+                        x1={0}
+                        x2={trendW}
+                        y1={targetY}
+                        y2={targetY}
+                        stroke={C.ink2}
+                        strokeWidth={1.2}
+                        strokeDasharray="4 4"
+                      />
+                    ) : null}
+                    {avgPath ? (
+                      <Path d={avgPath} fill="none" stroke={C.ink1} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                    ) : null}
+                  </Svg>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -4 }}>
+                    <Text style={{ fontSize: 11, color: C.ink2 }}>
+                      {loggedPoints.length > 0 ? formatShortDate(loggedPoints[0].date) : ''}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: C.ink2 }}>
+                      {loggedPoints.length > 0 ? formatShortDate(loggedPoints[loggedPoints.length - 1].date) : ''}
                     </Text>
                   </View>
-                  <TickBar
-                    n={40}
-                    fraction={r.fraction}
-                    color={C.ink1}
-                    width={318}
-                    height={12}
-                    strokeWidth={4}
-                    y1={2}
-                    y2={10}
-                    accessibilityLabel={`${r.name} average ${r.v}${r.t ? ` of ${r.t}` : ''}`}
-                  />
-                </View>
-              ))}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+                    <Text style={{ fontSize: 12, color: C.ink2 }}>
+                      Avg <Text style={{ color: C.ink1, fontWeight: '500' }}>{`${formatKcal(avgs.kcal)} kcal`}</Text>
+                    </Text>
+                    <Text style={{ fontSize: 12, color: C.ink2 }}>
+                      {kcalStats.logged > 0
+                        ? `${kcalStats.onTarget} of ${kcalStats.logged} logged days within 10% of target`
+                        : 'No logged days yet'}
+                    </Text>
+                  </View>
+                </>
+              )}
+            </View>
+
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <IconCircle name="bars" size={44} iconSize={20} />
+                <Text style={{ flex: 1, fontSize: 22 }}>Daily average</Text>
+                <Text style={{ fontSize: 12, color: C.ink2 }}>7d avg · vs prior week</Text>
+              </View>
+              {macroRows.map((r) => {
+                const showDelta = r.delta.previous > 0 && Math.abs(r.delta.delta) >= 0.5;
+                return (
+                  <View key={r.name} style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ fontSize: 15 }}>{r.name}</Text>
+                        {showDelta ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                            <Icon
+                              name={r.delta.delta > 0 ? 'arrowUp' : 'arrowDown'}
+                              size={11}
+                              color={C.ink2}
+                              strokeWidth={2}
+                            />
+                            <Text style={{ fontSize: 11, color: C.ink2 }}>
+                              {`${formatSigned(r.delta.delta, 0)} vs prior`}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={{ fontSize: 15 }}>
+                        {r.v}
+                        {r.t ? <Text style={{ color: C.ink2, fontSize: 14 }}>{` / ${r.t}`}</Text> : null}
+                      </Text>
+                    </View>
+                    {r.t ? (
+                      <TickBar
+                        n={40}
+                        fraction={r.fraction}
+                        color={C.ink1}
+                        width={318}
+                        height={12}
+                        strokeWidth={4}
+                        y1={2}
+                        y2={10}
+                        accessibilityLabel={`${r.name} average ${r.v}${r.t ? ` of ${r.t}` : ''}`}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
             </View>
 
             <View style={[styles.card, { gap: 10 }]}>
@@ -337,7 +488,10 @@ export default function ProgressScreen() {
                     <Pressable
                       accessibilityRole="link"
                       accessibilityLabel="Set targets"
-                      onPress={() => router.push('/targets')}
+                      onPress={() => {
+                        haptics.tap();
+                        router.push('/targets');
+                      }}
                     >
                       <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>Set targets</Text>
                     </Pressable>
@@ -370,7 +524,10 @@ export default function ProgressScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={showAllGaps ? 'Show fewer micronutrient gaps' : 'Show all micronutrient gaps'}
-                      onPress={() => setShowAllGaps((v) => !v)}
+                      onPress={() => {
+                        haptics.tap();
+                        setShowAllGaps((v) => !v);
+                      }}
                       style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
                     >
                       <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>
@@ -393,17 +550,33 @@ export default function ProgressScreen() {
                   <Text style={{ color: C.ink2 }}> / 30</Text>
                 </Text>
               </View>
-              <TickBar
-                n={30}
-                fraction={streak.last30 / 30}
-                color={C.ink1}
-                width={318}
-                height={24}
-                strokeWidth={5}
-                y1={3}
-                y2={21}
+              <View
+                accessible
+                accessibilityRole="image"
                 accessibilityLabel={`${streak.last30} of last 30 days logged, ${streak.last7} of last 7 days logged`}
-              />
+                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, width: 314 }}
+              >
+                {streak.daysLoggedLast30.map((logged, i) => {
+                  const isToday = i === streak.daysLoggedLast30.length - 1;
+                  return (
+                    <View
+                      key={i}
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 13,
+                        backgroundColor: logged ? C.ink1 : C.bgSunken,
+                        borderWidth: isToday ? 2 : 0,
+                        borderColor: logged ? C.ink2 : C.ink1,
+                      }}
+                    />
+                  );
+                })}
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 12, color: C.ink2 }}>Oldest</Text>
+                <Text style={{ fontSize: 12, color: C.ink2 }}>Today</Text>
+              </View>
               <Text style={{ fontSize: 12, color: C.ink2 }}>
                 A day counts when at least one food is logged.
               </Text>

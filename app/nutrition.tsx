@@ -12,6 +12,7 @@ import { formatKcal, nutrientName } from '@/lib/nutrition';
 import { formatShortDate, isValidDateKey, todayKey } from '@/lib/dates';
 import type { LogEntry, Targets } from '@/lib/logs';
 import { getTargets, logsByDate } from '@/db/repo';
+import * as haptics from '@/lib/haptics';
 
 type Filter = 'all' | 'below';
 
@@ -179,7 +180,10 @@ export default function NutritionScreen() {
                   <Pressable
                     accessibilityRole="link"
                     accessibilityLabel={`Set ${nutrientName(row.key)} target`}
-                    onPress={() => router.push({ pathname: '/targets', params: { add: row.key } } as never)}
+                    onPress={() => {
+                      haptics.tap();
+                      router.push({ pathname: '/targets', params: { add: row.key } } as never);
+                    }}
                   >
                     <Text style={{ fontSize: 14, textDecorationLine: 'underline', color: C.ink1 }}>Set target</Text>
                   </Pressable>

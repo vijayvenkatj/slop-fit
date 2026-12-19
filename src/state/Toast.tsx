@@ -3,6 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui';
 import { C } from '@/theme';
+import * as haptics from '@/lib/haptics';
 
 export interface ToastOptions {
   message: string;
@@ -65,7 +66,10 @@ function ToastHost({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={toast.actionLabel ?? 'Undo'}
-            onPress={onAction}
+            onPress={() => {
+              haptics.tap();
+              onAction();
+            }}
             style={styles.action}
           >
             <Text style={styles.actionText}>{toast.actionLabel ?? 'Undo'}</Text>

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Text, type IconName } from './ui';
+import * as haptics from '@/lib/haptics';
 import { C } from '@/theme';
 import { todayKey } from '@/lib/dates';
 import { getViewedDate } from '@/state/viewedDate';
@@ -48,7 +49,10 @@ function DockTabButton({ tab, active }: { tab: { id: DockTab; label: string; rou
       accessibilityState={{ selected: active }}
       android_ripple={{ color: C.rippleLight, borderless: true }}
       onPress={() => {
-        if (!active) router.replace(tab.route as never);
+        if (!active) {
+          haptics.tap();
+          router.replace(tab.route as never);
+        }
       }}
       style={({ pressed }) => [styles.tab, pressed && { opacity: 0.75 }]}
     >
@@ -69,15 +73,16 @@ export function Dock({ active }: { active: DockTab }) {
         accessibilityRole="button"
         accessibilityLabel="Log food"
         android_ripple={{ color: C.rippleDark, borderless: true }}
-        onPress={() =>
+        onPress={() => {
+          haptics.tap();
           router.push({
             pathname: '/search',
             params: {
               meal: defaultMealParam(),
               date: active === 'today' ? getViewedDate(todayKey()) : todayKey(),
             },
-          } as never)
-        }
+          } as never);
+        }}
         style={styles.plus}
       >
         <Icon name="plus" size={22} color={C.ink1} strokeWidth={2.4} />

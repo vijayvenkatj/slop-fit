@@ -28,6 +28,7 @@ export default function MeScreen() {
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [systemFeedback, setSystemFeedback] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     const [t, last] = await Promise.all([getTargets(), getSetting('lastBackup', null)]);
@@ -39,6 +40,7 @@ export default function MeScreen() {
       setTargetSummary('Set your daily targets');
     }
     setLastBackup(last);
+    setSystemFeedback(haptics.systemFeedbackEnabled());
   }, []);
 
   useEffect(() => onDataChanged(() => load().catch(() => {})), [load]);
@@ -69,6 +71,7 @@ export default function MeScreen() {
       await shareTextFile(filename, json, 'application/json');
       await setSetting('lastBackup', todayKey());
       setLastBackup(todayKey());
+      haptics.confirm();
       showToast({ message: `Backup saved · ${filename}` });
     } catch {
       showToast({ message: 'Could not save backup' });
@@ -91,6 +94,7 @@ export default function MeScreen() {
       await restoreBackupData(parsed.data);
       await reload();
       await load();
+      haptics.confirm();
       showToast({ message: 'Restored from backup' });
     } catch {
       showToast({ message: 'Could not restore that backup' });
@@ -123,6 +127,7 @@ export default function MeScreen() {
     await clearAllData();
     await reload();
     await load();
+    haptics.tap();
     showToast({ message: 'All data deleted' });
   };
 
@@ -171,7 +176,10 @@ export default function MeScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Daily targets"
-            onPress={() => router.push('/targets')}
+            onPress={() => {
+              haptics.tap();
+              router.push('/targets');
+            }}
             style={[styles.navRow, { borderBottomWidth: 1, borderBottomColor: C.line }]}
           >
             <View style={{ flex: 1, gap: 1 }}>
@@ -183,7 +191,10 @@ export default function MeScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Body"
-            onPress={() => router.push('/body')}
+            onPress={() => {
+              haptics.tap();
+              router.push('/body');
+            }}
             style={styles.navRow}
           >
             <View style={{ flex: 1, gap: 1 }}>
@@ -238,7 +249,7 @@ export default function MeScreen() {
               <Text style={{ fontSize: 16 }} nativeID="st-h">
                 Haptics
               </Text>
-              <Text style={{ fontSize: 12, color: C.ink2 }}>Tactile feedback on keys, logs and weigh-ins</Text>
+              <Text style={{ fontSize: 12, color: C.ink2 }}>Feedback on taps, selections, saves and errors</Text>
             </View>
             <Switch
               accessibilityLabel="Haptics"
@@ -250,6 +261,37 @@ export default function MeScreen() {
               thumbColor={C.bgCard}
             />
           </View>
+          {systemFeedback !== null ? (
+            <View style={[styles.unitRow, { borderTopWidth: 1, borderTopColor: C.line, minHeight: 52 }]}>
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  color: systemFeedback ? C.ink2 : C.danger,
+                }}
+              >
+                {systemFeedback
+                  ? 'Android Touch feedback is on'
+                  : 'Android Touch feedback is off — enable it in Sound & vibration'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Test haptics"
+                onPress={() => {
+                  if (!hapticsEnabled) {
+                    showToast({ message: 'Turn Haptics on to test' });
+                    return;
+                  }
+                  haptics.tap();
+                  setTimeout(() => haptics.segmentTick(), 180);
+                  setTimeout(() => haptics.confirm(), 360);
+                }}
+                style={styles.testBtn}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '500' }}>Test</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.card}>
@@ -262,7 +304,10 @@ export default function MeScreen() {
               key={row.key}
               accessibilityRole="button"
               accessibilityLabel={row.title}
-              onPress={row.onPress}
+              onPress={() => {
+                haptics.tap();
+                row.onPress();
+              }}
               disabled={busy}
               style={[styles.dataRow, { borderTopWidth: 1, borderTopColor: C.line }]}
             >
@@ -278,7 +323,10 @@ export default function MeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={confirmDelete ? 'Confirm delete all data' : 'Delete all data'}
-          onPress={onDeleteAll}
+          onPress={() => {
+            haptics.tap();
+            onDeleteAll();
+          }}
           style={styles.deleteBtn}
         >
           <Text style={{ fontSize: 15, fontWeight: '500', color: C.danger }}>
@@ -347,5 +395,13 @@ const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
     paddingHorizontal: 16,
+  },
+  testBtn: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: C.bgSunken,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

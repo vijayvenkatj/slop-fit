@@ -36,6 +36,7 @@ export function NumberPad({
                 onLongPress={() => {
                   if (key === '⌫' && onDeleteLong) {
                     longFired.current = true;
+                    haptics.longPress();
                     onDeleteLong();
                   }
                 }}

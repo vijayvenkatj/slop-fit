@@ -474,6 +474,7 @@ export default function LogScreen() {
         });
     }
     setEditingIndex(null);
+    haptics.confirm();
     showToast({ message: `Added ${source.name}` });
     router.dismissTo('/recipe');
   };
@@ -492,6 +493,7 @@ export default function LogScreen() {
     }
     const snapshot = scaleNutrients(source.per100, conv.grams);
 
+    let crossedTarget = false;
     if (targets && targets.kcal > 0) {
       const crosses = beforeKcal < targets.kcal && afterKcal >= targets.kcal;
       if (crosses) {
@@ -500,6 +502,7 @@ export default function LogScreen() {
         if (already !== '1') {
           await setSetting(flagKey, '1');
           haptics.targetCrossed();
+          crossedTarget = true;
         }
       }
     }
@@ -519,7 +522,7 @@ export default function LogScreen() {
         nutrients: snapshot,
       };
       await updateLog(existingLog.id, updated);
-      haptics.confirm();
+      if (!crossedTarget) haptics.confirm();
       showToast({
         message: `Updated ${source.name} · ${formatKcal(snapshot.kcal)} kcal`,
         actionLabel: 'Undo',
@@ -545,7 +548,7 @@ export default function LogScreen() {
       nutrients: snapshot,
     };
     const newId = await addLog(entry);
-    haptics.confirm();
+    if (!crossedTarget) haptics.confirm();
     showToast({
       message: `Added ${source.name} · ${formatKcal(snapshot.kcal)} kcal`,
       actionLabel: 'Undo',
@@ -564,6 +567,7 @@ export default function LogScreen() {
     const oldId = old.id;
     if (oldId === undefined) return;
     await deleteLog(oldId);
+    haptics.tap();
     showToast({
       message: `Deleted ${old.name}`,
       actionLabel: 'Undo',
@@ -729,9 +733,10 @@ export default function LogScreen() {
                     accessibilityRole="link"
                     accessibilityLabel="Add density"
                     style={{ fontSize: 12, color: C.ink1, textDecorationLine: 'underline' }}
-                    onPress={() =>
-                      router.push({ pathname: '/newfood', params: { id: String(source.food!.id), focus: 'density' } } as never)
-                    }
+                    onPress={() => {
+                      haptics.tap();
+                      router.push({ pathname: '/newfood', params: { id: String(source.food!.id), focus: 'density' } } as never);
+                    }}
                   >
                     Add density
                   </Text>
@@ -763,7 +768,10 @@ export default function LogScreen() {
                 <Text
                   accessibilityRole="link"
                   accessibilityLabel="Set a target"
-                  onPress={() => router.push('/targets')}
+                  onPress={() => {
+                    haptics.tap();
+                    router.push('/targets');
+                  }}
                   style={{ fontSize: 12, textDecorationLine: 'underline' }}
                 >
                   Set a target
@@ -790,6 +798,7 @@ export default function LogScreen() {
           label={ctaLabel}
           onPress={ingredientMode ? onAddIngredient : saveLog}
           height={54}
+          silent
           style={{ marginTop: 8 }}
         />
       </View>

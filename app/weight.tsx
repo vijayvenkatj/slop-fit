@@ -240,7 +240,10 @@ export default function WeightScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Date ${date}, tap to change`}
-          onPress={() => setPickerOpen(true)}
+          onPress={() => {
+            haptics.tap();
+            setPickerOpen(true);
+          }}
           style={styles.dateChip}
         >
           <Text style={{ fontSize: 14 }}>{dateLabel}</Text>
@@ -254,6 +257,7 @@ export default function WeightScreen() {
             <RoundButton
               icon="minus"
               label={`Decrease weight by 0.1 ${stepperLabel}`}
+              silent
               onPress={() => stepWeight(-0.1)}
             />
             <View
@@ -268,6 +272,7 @@ export default function WeightScreen() {
             <RoundButton
               icon="plus"
               label={`Increase weight by 0.1 ${stepperLabel}`}
+              silent
               onPress={() => stepWeight(0.1)}
             />
           </View>
@@ -304,7 +309,10 @@ export default function WeightScreen() {
           accessibilityRole="button"
           accessibilityLabel="Add measurements optional"
           accessibilityState={{ expanded: measurementsOpen }}
-          onPress={() => setMeasurementsOpen((v) => !v)}
+          onPress={() => {
+            haptics.tap();
+            setMeasurementsOpen((v) => !v);
+          }}
           style={styles.measureRow}
         >
           <Text style={{ flex: 1, fontSize: 15 }}>
@@ -346,7 +354,7 @@ export default function WeightScreen() {
 
       <NumberPad onKey={pressKey} onDeleteLong={clearInput} />
 
-      <PrimaryButton label="Save weight" onPress={save} />
+      <PrimaryButton label="Save weight" onPress={save} silent />
 
       <DatePickerModal
         visible={pickerOpen}

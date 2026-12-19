@@ -2,7 +2,8 @@
 .expo/
 node_modules/
 .verify/
-android/
-ios/
+/android/
+/ios/
+modules/*/android/build/
 decisions.tsv
 .audit/

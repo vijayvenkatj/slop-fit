@@ -172,6 +172,7 @@ export default function NewFoodScreen() {
     setNewUnitGrams('');
     setUnitError(null);
     setAddingUnit(false);
+    haptics.tap();
   };
 
   const removeUnit = (idx: number) => {
@@ -333,6 +334,7 @@ export default function NewFoodScreen() {
         source: editingFood?.source ?? 'Custom',
       };
       const savedId = await upsertFood(food);
+      haptics.confirm();
       if (editingFood) {
         showToast({ message: 'Saved changes' });
         router.back();
@@ -357,6 +359,7 @@ export default function NewFoodScreen() {
     const oldId = old.id;
     if (oldId === undefined) return;
     await deleteFood(oldId);
+    haptics.tap();
     showToast({
       message: `Deleted ${old.name}`,
       actionLabel: 'Undo',
@@ -383,7 +386,10 @@ export default function NewFoodScreen() {
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="Import CSV instead"
-            onPress={() => router.replace('/import')}
+            onPress={() => {
+              haptics.tap();
+              router.replace('/import');
+            }}
           >
             <Text style={{ fontSize: 14, color: C.ink2 }}>Import CSV instead</Text>
           </Pressable>
@@ -413,7 +419,10 @@ export default function NewFoodScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Reference unit"
-                onPress={() => setUnitSheetOpen(true)}
+                onPress={() => {
+                  haptics.tap();
+                  setUnitSheetOpen(true);
+                }}
                 style={styles.unitBtn}
               >
                 <Text style={{ fontSize: 16 }} numberOfLines={1}>
@@ -523,7 +532,10 @@ export default function NewFoodScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove unit ${u.name}`}
-                onPress={() => removeUnit(idx)}
+                onPress={() => {
+                  haptics.tap();
+                  removeUnit(idx);
+                }}
                 style={styles.removeBtn}
               >
                 <Icon name="close" size={14} color={C.ink2} strokeWidth={2.2} />
@@ -550,6 +562,7 @@ export default function NewFoodScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Remove density"
                 onPress={() => {
+                  haptics.tap();
                   setDensityEnabled(false);
                   setDensity('');
                   setDensityError(null);
@@ -567,6 +580,7 @@ export default function NewFoodScreen() {
               accessibilityRole="button"
               accessibilityLabel="Add unit"
               onPress={() => {
+                haptics.tap();
                 setAddingUnit((v) => !v);
                 setUnitError(null);
               }}
@@ -578,7 +592,10 @@ export default function NewFoodScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Add density"
-                onPress={() => setDensityEnabled(true)}
+                onPress={() => {
+                  haptics.tap();
+                  setDensityEnabled(true);
+                }}
                 style={styles.dashBtn}
               >
                 <Text style={{ fontSize: 14 }}>+ Density (g/ml)</Text>
@@ -619,6 +636,7 @@ export default function NewFoodScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Cancel add unit"
                   onPress={() => {
+                    haptics.tap();
                     setAddingUnit(false);
                     setNewUnitName('');
                     setNewUnitGrams('');
@@ -637,7 +655,10 @@ export default function NewFoodScreen() {
           accessibilityRole="button"
           accessibilityLabel="Micronutrients optional"
           accessibilityState={{ expanded: microsOpen }}
-          onPress={() => setMicrosOpen((v) => !v)}
+          onPress={() => {
+            haptics.tap();
+            setMicrosOpen((v) => !v);
+          }}
           style={styles.microLink}
         >
           <Text style={{ flex: 1, fontSize: 15 }}>
@@ -659,7 +680,10 @@ export default function NewFoodScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${nutrientName(e.key)}`}
-                      onPress={() => removeMicro(e.key)}
+                      onPress={() => {
+                        haptics.tap();
+                        removeMicro(e.key);
+                      }}
                       style={styles.removeBtn}
                     >
                       <Icon name="close" size={14} color={C.ink2} strokeWidth={2.2} />
@@ -712,7 +736,10 @@ export default function NewFoodScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Add micronutrient"
-              onPress={() => setMicroPickerOpen(true)}
+              onPress={() => {
+                haptics.tap();
+                setMicroPickerOpen(true);
+              }}
               style={[styles.dashBtn, { marginTop: 4 }]}
             >
               <Text style={{ fontSize: 14 }}>+ Add micronutrient</Text>
@@ -727,7 +754,7 @@ export default function NewFoodScreen() {
         ) : null}
       </ScrollView>
 
-      <PrimaryButton label={editingFood ? 'Save changes' : 'Save and log'} onPress={save} disabled={saving} />
+      <PrimaryButton label={editingFood ? 'Save changes' : 'Save and log'} onPress={save} disabled={saving} silent />
 
       <OptionSheet
         visible={unitSheetOpen}
@@ -735,7 +762,6 @@ export default function NewFoodScreen() {
         options={unitOptions}
         selected={refUnit}
         onSelect={(u) => {
-          if (u !== refUnit) haptics.segmentTick();
           setRefUnit(u);
           setRefError(null);
         }}

@@ -49,7 +49,7 @@ export function formatDisplayLength(cm: number, unit: LengthDisplayUnit): string
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-export type WeightRange = '30' | '90' | 'all';
+export type WeightRange = '7' | '30' | '90' | 'all';
 
 export interface TrendPoint {
   date: string;
@@ -66,7 +66,7 @@ export interface WeightSeries {
 }
 
 /**
- * A1: raw points plus a 7-day trailing average trend line, over 30/90/all days ending today.
+ * A1: raw points plus a 7-day trailing average trend line, over 7/30/90/all days ending today.
  */
 export function weightSeries(weights: WeightEntry[], range: WeightRange, today: string): WeightSeries {
   const sorted = [...weights]

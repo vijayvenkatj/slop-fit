@@ -33,6 +33,7 @@ export interface MacroAverages {
   protein: number;
   carbs: number;
   fat: number;
+  sugar: number;
   daysLogged: number;
 }
 
@@ -46,20 +47,121 @@ export function macroAverages(logs: LogEntry[], today: string, days = 7): MacroA
     list.push(l);
     byDate.set(l.date, list);
   }
-  if (byDate.size === 0) return { kcal: 0, protein: 0, carbs: 0, fat: 0, daysLogged: 0 };
+  if (byDate.size === 0) return { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, daysLogged: 0 };
   let kcal = 0;
   let protein = 0;
   let carbs = 0;
   let fat = 0;
+  let sugar = 0;
   for (const list of byDate.values()) {
     const n = sumLogs(list);
     kcal += n.kcal;
     protein += n.protein;
     carbs += n.carbs;
     fat += n.fat;
+    sugar += n.sugar ?? 0;
   }
   const d = byDate.size;
-  return { kcal: kcal / d, protein: protein / d, carbs: carbs / d, fat: fat / d, daysLogged: d };
+  return {
+    kcal: kcal / d,
+    protein: protein / d,
+    carbs: carbs / d,
+    fat: fat / d,
+    sugar: sugar / d,
+    daysLogged: d,
+  };
+}
+
+export interface MetricDelta {
+  current: number;
+  previous: number;
+  delta: number;
+}
+
+export interface WeeklyDeltas {
+  kcal: MetricDelta;
+  protein: MetricDelta;
+  carbs: MetricDelta;
+  fat: MetricDelta;
+  sugar: MetricDelta;
+  daysLoggedCurrent: number;
+  daysLoggedPrevious: number;
+}
+
+/** Current 7-day averages compared with the previous 7-day window. */
+export function weeklyDeltas(logs: LogEntry[], today: string): WeeklyDeltas {
+  const current = macroAverages(logs, today, 7);
+  const previous = macroAverages(logs, addDaysKey(today, -7), 7);
+  const make = (c: number, p: number): MetricDelta => ({
+    current: c,
+    previous: p,
+    delta: previous.daysLogged > 0 ? c - p : 0,
+  });
+  return {
+    kcal: make(current.kcal, previous.kcal),
+    protein: make(current.protein, previous.protein),
+    carbs: make(current.carbs, previous.carbs),
+    fat: make(current.fat, previous.fat),
+    sugar: make(current.sugar, previous.sugar),
+    daysLoggedCurrent: current.daysLogged,
+    daysLoggedPrevious: previous.daysLogged,
+  };
+}
+
+export interface DailyKcalPoint {
+  date: string;
+  kcal: number;
+  logged: boolean;
+  avg7: number | null;
+}
+
+/** Daily calories with a trailing 7-day average over logged days. */
+export function dailyKcalTrend(logs: LogEntry[], today: string, days: number): DailyKcalPoint[] {
+  const keys = lastNDateKeys(today, days);
+  const byDate = new Map<string, { sum: number; count: number }>();
+  for (const l of logs) {
+    const entry = byDate.get(l.date) ?? { sum: 0, count: 0 };
+    entry.sum += l.nutrients.kcal ?? 0;
+    entry.count += 1;
+    byDate.set(l.date, entry);
+  }
+  return keys.map((key) => {
+    const day = byDate.get(key);
+    const windowDates = lastNDateKeys(key, 7);
+    const loggedDays = windowDates
+      .map((d) => byDate.get(d))
+      .filter((x): x is { sum: number; count: number } => !!x && x.count > 0);
+    const avg7 =
+      loggedDays.length > 0
+        ? loggedDays.reduce((sum, x) => sum + x.sum, 0) / loggedDays.length
+        : null;
+    return {
+      date: key,
+      kcal: day && day.count > 0 ? day.sum : 0,
+      logged: !!day && day.count > 0,
+      avg7,
+    };
+  });
+}
+
+export interface DaysOnTarget {
+  onTarget: number;
+  logged: number;
+}
+
+/** Days whose intake lands within ±tolerance of the kcal target. */
+export function daysOnTarget(points: DailyKcalPoint[], target: number, tolerance = 0.1): DaysOnTarget {
+  if (!target || target <= 0) return { onTarget: 0, logged: points.filter((p) => p.logged).length };
+  const low = target * (1 - tolerance);
+  const high = target * (1 + tolerance);
+  let onTarget = 0;
+  let logged = 0;
+  for (const p of points) {
+    if (!p.logged) continue;
+    logged += 1;
+    if (p.kcal >= low && p.kcal <= high) onTarget += 1;
+  }
+  return { onTarget, logged };
 }
 
 export interface MicroAverages {

@@ -101,6 +101,7 @@ export default function RecipeScreen() {
       });
       const savedName = draft.name.trim();
       clear();
+      haptics.confirm();
       showToast({ message: `Saved recipe ${savedName}` });
       if (router.canDismiss()) router.dismissAll();
       router.replace('/foods?tab=recipes' as never);
@@ -161,6 +162,7 @@ export default function RecipeScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Edit ${it.name} amount`}
                     onPress={() => {
+                      haptics.tap();
                       setEditingIndex(idx);
                       router.push({ pathname: '/log', params: { context: 'ingredient' } } as never);
                     }}
@@ -182,7 +184,10 @@ export default function RecipeScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${it.name}`}
-                    onPress={() => removeItem(idx)}
+                    onPress={() => {
+                      haptics.tap();
+                      removeItem(idx);
+                    }}
                     style={styles.removeBtn}
                   >
                     <Icon name="close" size={14} color={C.ink2} strokeWidth={2.2} />
@@ -196,6 +201,7 @@ export default function RecipeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Add ingredient (food or recipe)"
             onPress={() => {
+              haptics.tap();
               setEditingIndex(null);
               router.push({ pathname: '/search', params: { context: 'ingredient' } } as never);
             }}
@@ -255,7 +261,7 @@ export default function RecipeScreen() {
         </View>
       </ScrollView>
 
-      <PrimaryButton label="Save recipe" onPress={onSave} disabled={saving} />
+      <PrimaryButton label="Save recipe" onPress={onSave} disabled={saving} silent />
     </View>
   );
 }

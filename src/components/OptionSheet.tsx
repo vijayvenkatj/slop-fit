@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from './Buttons';
 import { Text } from './ui';
 import { C } from '@/theme';
+import * as haptics from '@/lib/haptics';
 
 export interface SheetOption {
   label: string;
@@ -52,6 +53,7 @@ export function OptionSheet({
                   accessibilityLabel={opt.label}
                   accessibilityState={{ selected: active }}
                   onPress={() => {
+                    if (!active) haptics.segmentTick();
                     onSelect(opt.value);
                     onClose();
                   }}

@@ -53,6 +53,7 @@ describe('weight and units (W1, W2, S1)', () => {
     expect(weightSeries(weights, '30', '2026-12-19').points.map((p) => p.date)).toEqual([
       '2026-11-25', '2026-12-15',
     ]);
+    expect(weightSeries(weights, '7', '2026-12-19').points.map((p) => p.date)).toEqual(['2026-12-15']);
     expect(weightSeries(weights, '90', '2026-12-19').points).toHaveLength(3);
     expect(weightSeries(weights, 'all', '2026-12-19').points).toHaveLength(4);
     expect(latestTrend(weights, '2026-12-19')).toBeCloseTo(78);

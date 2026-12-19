@@ -141,6 +141,7 @@ export default function TargetsScreen() {
       setMicroErrors((e) => ({ ...e, [key]: 'Must be more than 0' }));
       return;
     }
+    haptics.tap();
     setMicroTargets((m) => ({ ...m, [key]: formatNumber(n) }));
     setMicroErrors((e) => ({ ...e, [key]: null }));
     setEditingKey(null);
@@ -148,6 +149,7 @@ export default function TargetsScreen() {
   };
 
   const removeMicro = (key: string) => {
+    haptics.tap();
     setMicroTargets((m) => {
       const next = { ...m };
       delete next[key];
@@ -210,6 +212,7 @@ export default function TargetsScreen() {
     }
     try {
       await saveTargets({ kcal: kcalN!, protein: pN, carbs: cN, fat: fN, micros });
+      haptics.confirm();
       showToast({ message: 'Targets saved' });
       if (router.canGoBack()) router.back();
       else router.replace('/');
@@ -350,6 +353,7 @@ export default function TargetsScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Cancel ${nutrientName(key)} target`}
                       onPress={() => {
+                        haptics.tap();
                         setEditingKey(null);
                         setEditingValue('');
                         setMicroErrors((e) => ({ ...e, [key]: null }));
@@ -376,6 +380,7 @@ export default function TargetsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Add ${nutrientName(key)} target`}
                     onPress={() => {
+                      haptics.tap();
                       setEditingKey(key);
                       setEditingValue('');
                       setMicroErrors((e) => ({ ...e, [key]: null }));
@@ -396,7 +401,7 @@ export default function TargetsScreen() {
         </View>
       </ScrollView>
 
-      <PrimaryButton label="Save targets" onPress={onSave} />
+      <PrimaryButton label="Save targets" onPress={onSave} silent />
     </View>
   );
 }

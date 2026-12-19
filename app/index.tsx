@@ -4,6 +4,7 @@ import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dock } from '@/components/Dock';
 import { Gauge } from '@/components/Gauge';
+import { TickBar } from '@/components/TickBar';
 import { RoundButton } from '@/components/Buttons';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { TrendsCard } from '@/components/TrendsCard';
@@ -28,9 +29,10 @@ import {
   parseDateKey,
   type Meal,
 } from '@/lib/dates';
-import { formatAmount, formatKcal } from '@/lib/nutrition';
+import { formatAmount, formatKcal, nutrientName } from '@/lib/nutrition';
 import { formatDisplayWeight } from '@/lib/weight';
 import { microRowsForDay, sumLogs, targetProgress } from '@/lib/analytics';
+import { foodIcon } from '@/lib/foodIcons';
 import type { LogEntry, Targets } from '@/lib/logs';
 import { addLog, deleteLog, getTargets, listLogs, listWeights, logsByDate, restoreLog } from '@/db/repo';
 
@@ -51,6 +53,7 @@ export default function TodayScreen() {
   const [animLit, setAnimLit] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const animRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const longPressedRef = useRef(false);
   const reduceMotionRef = useRef(false);
   const prevLitRef = useRef<number | null>(null);
   const prevDateRef = useRef<string | null>(null);
@@ -92,11 +95,12 @@ export default function TodayScreen() {
       const animateTo = (from: number, to: number, withLogHaptic: boolean) => {
         if (reduceMotionRef.current || from === to) {
           setAnimLit(null);
-          if (withLogHaptic) haptics.todayGauge(to);
+          if (withLogHaptic) setTimeout(() => haptics.todayGauge(to), 170);
           return;
         }
         setAnimLit(from);
-        if (withLogHaptic) haptics.todayGauge(to);
+        // Let the H4 confirm click finish before the gauge tick burst starts.
+        if (withLogHaptic) setTimeout(() => haptics.todayGauge(to), 170);
         const step = to > from ? 1 : -1;
         let cur = from;
         animRef.current = setInterval(() => {
@@ -152,7 +156,13 @@ export default function TodayScreen() {
   const totals = sumLogs(logs);
   const progress = targetProgress(totals.kcal, targets?.kcal ?? null);
   const microRows = microRowsForDay(totals, targets?.micros);
-  const lowCount = microRows.targeted.filter((r) => r.low && r.amount > 0).length;
+  const lowRows = microRows.targeted.filter((r) => r.low && r.amount > 0);
+  const lowCount = lowRows.length;
+  const lowNames =
+    lowRows
+      .slice(0, 3)
+      .map((r) => nutrientName(r.key))
+      .join(' · ') + (lowCount > 3 ? ` +${lowCount - 3}` : '');
 
   const deleteEntry = async (entry: LogEntry) => {
     if (!entry.id) return;
@@ -221,9 +231,11 @@ export default function TodayScreen() {
   const macroTiles = [
     {
       name: 'Protein',
-      icon: 'protein' as const,
+      icon: 'meat' as const,
       val: String(Math.round(totals.protein)),
       unit: targets ? `/${Math.round(targets.protein)} g` : ' g',
+      fraction: targets && targets.protein > 0 ? totals.protein / targets.protein : 0,
+      showBar: true,
       onPress: () => router.push({ pathname: '/nutrition', params: { date } } as never),
     },
     {
@@ -231,13 +243,17 @@ export default function TodayScreen() {
       icon: 'carbs' as const,
       val: String(Math.round(totals.carbs)),
       unit: targets ? `/${Math.round(targets.carbs)} g` : ' g',
+      fraction: targets && targets.carbs > 0 ? totals.carbs / targets.carbs : 0,
+      showBar: true,
       onPress: () => router.push({ pathname: '/nutrition', params: { date } } as never),
     },
     {
       name: 'Fat',
-      icon: 'fat' as const,
+      icon: 'oil' as const,
       val: String(Math.round(totals.fat)),
       unit: targets ? `/${Math.round(targets.fat)} g` : ' g',
+      fraction: targets && targets.fat > 0 ? totals.fat / targets.fat : 0,
+      showBar: true,
       onPress: () => router.push({ pathname: '/nutrition', params: { date } } as never),
     },
     {
@@ -245,6 +261,8 @@ export default function TodayScreen() {
       icon: 'scale' as const,
       val: latestWeight ? formatDisplayWeight(latestWeight.kg, weightUnit) : '—',
       unit: latestWeight ? ` ${weightUnit}` : '',
+      fraction: 0,
+      showBar: false,
       onPress: () => router.replace('/progress' as never),
     },
   ];
@@ -281,8 +299,12 @@ export default function TodayScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Calories detail"
-              onPress={() => router.push({ pathname: '/nutrition', params: { date } } as never)}
-              style={styles.card}
+              android_ripple={{ color: C.rippleDark }}
+              onPress={() => {
+                haptics.tap();
+                router.push({ pathname: '/nutrition', params: { date } } as never);
+              }}
+              style={[styles.card, { overflow: 'hidden' }]}
             >
               <View style={styles.cardTitleRow}>
                 <Text style={styles.cardTitle}>Calories</Text>
@@ -294,7 +316,7 @@ export default function TodayScreen() {
                   <Text style={{ fontSize: 14 }}>
                     {progress.remaining !== null
                       ? `${formatKcal(progress.remaining)} kcal left`
-                      : `Over by ${formatKcal(progress.over ?? 0)} kcal`}
+                      : `Target ${formatKcal(targets.kcal)} kcal`}
                   </Text>
                   <View style={styles.pctPill}>
                     <Text style={{ fontSize: 13, fontWeight: '500' }}>{`${progress.pct}%`}</Text>
@@ -304,7 +326,10 @@ export default function TodayScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Set a target"
-                  onPress={() => router.push('/targets')}
+                  onPress={() => {
+                    haptics.tap();
+                    router.push('/targets');
+                  }}
                   style={styles.leftPill}
                 >
                   <Text style={{ fontSize: 14 }}>Set a target</Text>
@@ -319,11 +344,14 @@ export default function TodayScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${t.name} ${t.val}${t.unit}`}
                   android_ripple={{ color: C.rippleDark }}
-                  onPress={t.onPress}
+                  onPress={() => {
+                    haptics.tap();
+                    t.onPress();
+                  }}
                   style={styles.tile}
                 >
                   <View style={styles.tileTop}>
-                    <IconCircle name={t.icon} size={44} iconSize={20} />
+                    <IconCircle name={t.icon} size={40} iconSize={19} />
                     <Text
                       style={styles.tileVal}
                       numberOfLines={1}
@@ -334,9 +362,24 @@ export default function TodayScreen() {
                       <Text style={{ color: C.ink2 }}>{t.unit}</Text>
                     </Text>
                   </View>
-                  <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                    {t.name}
-                  </Text>
+                  <View style={{ gap: 6 }}>
+                    <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                      {t.name}
+                    </Text>
+                    {t.showBar ? (
+                      <TickBar
+                        n={20}
+                        fraction={t.fraction}
+                        color={C.ink1}
+                        width={100}
+                        height={8}
+                        strokeWidth={3}
+                        y1={1.5}
+                        y2={6.5}
+                        accessibilityLabel={`${t.name} progress ${t.val}${t.unit}`}
+                      />
+                    ) : null}
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -345,12 +388,22 @@ export default function TodayScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Micronutrients"
+              accessibilityLabel={lowCount > 0 ? `Micronutrients, ${lowCount} low: ${lowNames}` : 'Micronutrients'}
               android_ripple={{ color: C.rippleDark }}
-              onPress={() => router.push({ pathname: '/nutrition', params: { date } } as never)}
+              onPress={() => {
+                haptics.tap();
+                router.push({ pathname: '/nutrition', params: { date } } as never);
+              }}
               style={styles.microRow}
             >
-              <Text style={{ flex: 1, fontSize: 17 }}>Micronutrients</Text>
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 17 }}>Micronutrients</Text>
+                {lowCount > 0 ? (
+                  <Text style={{ fontSize: 12, color: C.ink2 }} numberOfLines={1}>
+                    {lowNames}
+                  </Text>
+                ) : null}
+              </View>
               {lowCount > 0 ? (
                 <View style={styles.lowChip}>
                   <Icon name="arrowDown" size={12} color={C.ink1} strokeWidth={2.4} />
@@ -366,7 +419,10 @@ export default function TodayScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Copy yesterday"
                 android_ripple={{ color: C.rippleDark }}
-                onPress={copyYesterdayAll}
+                onPress={() => {
+                  haptics.tap();
+                  copyYesterdayAll();
+                }}
                 style={styles.pillWhite}
               >
                 <Text style={{ fontSize: 14 }} numberOfLines={1}>
@@ -390,7 +446,10 @@ export default function TodayScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Add to ${MEAL_NAMES[meal]}`}
                         android_ripple={{ color: C.rippleLight }}
-                        onPress={() => router.push({ pathname: '/search', params: { date, meal } } as never)}
+                        onPress={() => {
+                          haptics.tap();
+                          router.push({ pathname: '/search', params: { date, meal } } as never);
+                        }}
                         style={[styles.mealBtn, { backgroundColor: C.ink1 }]}
                       >
                         <Text
@@ -406,7 +465,10 @@ export default function TodayScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Same as yesterday ${MEAL_NAMES[meal]}`}
                         android_ripple={{ color: C.rippleDark }}
-                        onPress={() => copyMeal(meal)}
+                        onPress={() => {
+                          haptics.tap();
+                          copyMeal(meal);
+                        }}
                         style={[styles.mealBtn, { backgroundColor: C.bgSunken }]}
                       >
                         <Text
@@ -441,7 +503,10 @@ export default function TodayScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Add to ${MEAL_NAMES[meal]}`}
                       android_ripple={{ color: C.rippleDark }}
-                      onPress={() => router.push({ pathname: '/search', params: { date, meal } } as never)}
+                      onPress={() => {
+                        haptics.tap();
+                        router.push({ pathname: '/search', params: { date, meal } } as never);
+                      }}
                       style={styles.addPill}
                     >
                       <Icon name="plus" size={14} color={C.ink1} strokeWidth={2.2} />
@@ -454,14 +519,26 @@ export default function TodayScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`${it.name} ${formatAmount(it.amount)} ${it.unit}, ${formatKcal(it.nutrients.kcal)} kcal`}
                         android_ripple={{ color: C.rippleDark }}
-                        onPress={() => router.push({ pathname: '/log', params: { logId: String(it.id) } } as never)}
+                        onPressIn={() => {
+                          longPressedRef.current = false;
+                        }}
+                        onPress={() => {
+                          if (longPressedRef.current) {
+                            longPressedRef.current = false;
+                            return;
+                          }
+                          haptics.tap();
+                          router.push({ pathname: '/log', params: { logId: String(it.id) } } as never);
+                        }}
                         onLongPress={() => {
+                          longPressedRef.current = true;
                           haptics.longPress();
                           router.push({ pathname: '/log', params: { logId: String(it.id) } } as never);
                         }}
                         delayLongPress={450}
                         style={styles.logRow}
                       >
+                        <IconCircle name={foodIcon(it.name)} size={28} iconSize={14} />
                         <Text style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
                           {it.name}{' '}
                           <Text style={{ color: C.ink2 }}>
@@ -566,10 +643,10 @@ const styles = StyleSheet.create({
   tile: {
     width: '48.5%',
     flexGrow: 1,
-    height: 130,
+    height: 118,
     backgroundColor: C.bgCard,
     borderRadius: 26,
-    paddingVertical: 14,
+    paddingVertical: 13,
     paddingHorizontal: 16,
     justifyContent: 'space-between',
     overflow: 'hidden',
@@ -577,17 +654,16 @@ const styles = StyleSheet.create({
   tileTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 8,
   },
   tileVal: {
     flexShrink: 1,
     fontSize: 15,
-    paddingTop: 12,
     textAlign: 'right',
   },
   tileName: {
-    fontSize: 22,
+    fontSize: 19,
   },
   microRow: {
     height: 60,
@@ -700,10 +776,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   logRow: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
     borderTopWidth: 1,
     borderTopColor: C.line,
   },

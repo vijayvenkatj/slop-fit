@@ -11,12 +11,14 @@ jest.mock('expo-haptics', () => ({
     Long_Press: 'long-press',
     Clock_Tick: 'clock-tick',
     Gesture_Start: 'gesture-start',
+    Virtual_Key: 'virtual-key',
   },
 }));
 
 jest.mock('expo-modules-core', () => {
   const native = {
     isSupported: jest.fn(() => true),
+    isSystemFeedbackEnabled: jest.fn(() => true),
     playGaugeTicks: jest.fn(() => true),
     playTargetCrossed: jest.fn(() => true),
   };
@@ -31,6 +33,7 @@ const hapticsMock = jest.requireMock('expo-haptics') as {
 const modulesMock = jest.requireMock('expo-modules-core') as {
   __mockNative: {
     isSupported: jest.Mock;
+    isSystemFeedbackEnabled: jest.Mock;
     playGaugeTicks: jest.Mock;
     playTargetCrossed: jest.Mock;
   };
@@ -59,6 +62,8 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
   });
 
   it('routes H1-H6 and H8 to the expected Android effects', () => {
+    haptics.tap();
+    expect(mockPerform).toHaveBeenLastCalledWith('virtual-key');
     haptics.numberPadKey();
     expect(mockPerform).toHaveBeenLastCalledWith('keyboard-tap');
     haptics.segmentTick();
@@ -106,8 +111,15 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
     expect(mockPerform).toHaveBeenLastCalledWith('confirm');
   });
 
+  it('reports the system touch feedback status from the native module', () => {
+    expect(haptics.systemFeedbackEnabled()).toBe(true);
+    mockNative.isSystemFeedbackEnabled.mockReturnValueOnce(false);
+    expect(haptics.systemFeedbackEnabled()).toBe(false);
+  });
+
   it('stays silent when muted', () => {
     haptics.setEnabled(false);
+    haptics.tap();
     haptics.numberPadKey();
     haptics.segmentTick();
     haptics.reject();

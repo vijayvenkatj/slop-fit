@@ -68,7 +68,21 @@ export type IconName =
   | 'user'
   | 'minus'
   | 'arrowDown'
-  | 'bin';
+  | 'arrowUp'
+  | 'bin'
+  | 'meat'
+  | 'oil'
+  | 'egg'
+  | 'bread'
+  | 'dal'
+  | 'rice'
+  | 'veg'
+  | 'dairy'
+  | 'sugar'
+  | 'spice'
+  | 'scoop'
+  | 'drink'
+  | 'fish';
 
 export function Icon({
   name,
@@ -193,6 +207,73 @@ export function Icon({
       break;
     case 'bin':
       body = <Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />;
+      break;
+    case 'arrowUp':
+      body = <Path d="M12 19V5M6 11l6-6 6 6" />;
+      break;
+    case 'meat':
+      body = (
+        <>
+          <Path d="M14.5 4a5.5 5.5 0 0 0-5.2 7.3L4.6 16A2.8 2.8 0 1 0 8 19.4l4.7-4.7A5.5 5.5 0 1 0 14.5 4z" />
+          <Path d="M6.8 17.2l-1-1" />
+        </>
+      );
+      break;
+    case 'oil':
+      body = (
+        <>
+          <Path d="M12 3c-3.2 4.4-6.5 7.6-6.5 11.5a6.5 6.5 0 0 0 13 0C18.5 10.6 15.2 7.4 12 3z" />
+          <Path d="M9.3 13.8c0 1.5.9 2.7 2.4 3.1" />
+        </>
+      );
+      break;
+    case 'egg':
+      body = (
+        <>
+          <Path d="M12 3c-3.5 0-6.5 5.5-6.5 10.5a6.5 6.5 0 0 0 13 0C18.5 8.5 15.5 3 12 3z" />
+          <Path d="M9.5 12.5c0 1.8.8 3 2.2 3.6" />
+        </>
+      );
+      break;
+    case 'bread':
+      body = (
+        <>
+          <Circle cx="12" cy="12" r="8" />
+          <Path d="M8 12c2.5-1.5 5.5-1.5 8 0M9 15.2c2-.8 4-.8 6 0" />
+        </>
+      );
+      break;
+    case 'dal':
+      body = (
+        <>
+          <Path d="M5 14c0-4 4-8 8-8s6 3 6 6-3 7-8 7-6-2-6-5z" />
+          <Path d="M9.5 11.5c1-1 2.5-1.5 4-1.2" />
+        </>
+      );
+      break;
+    case 'rice':
+      body = <Path d="M4 11h16a8 8 0 0 1-16 0zM8 7c0-1 1-2 1-3M12 7c0-1 1-2 1-3M16 7c0-1 1-2 1-3" />;
+      break;
+    case 'veg':
+      body = <Path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14zM5 19c3-4 6-7 10-9" />;
+      break;
+    case 'dairy':
+      body = <Path d="M8 4h8l1 4v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8l1-4zM8 9h9" />;
+      break;
+    case 'sugar':
+      body = <Path d="M5 8l7-4 7 4v8l-7 4-7-4V8zM5 8l7 4 7-4M12 12v8" />;
+      break;
+    case 'spice':
+      body = <Path d="M12 3l2.2 4.8L19 9l-3.5 3.6.8 5.4L12 15.6 7.7 18l.8-5.4L5 9l4.8-1.2z" />;
+      break;
+    case 'scoop':
+      body = <Path d="M8 4h8l2 6v9a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-9l2-6zM6 10h12M10 4V3h4v1" />;
+      break;
+    case 'drink':
+      body = <Path d="M6 5h12l-1.5 14h-9L6 5zM6 9h12M9 13h6" />;
+      break;
+    case 'fish':
+      body = <Path d="M4 12c3-4 7-5 11-3l4-3-1 6 1 6-4-3c-4 2-8 1-11-3zM8 11v2" />;
       break;
   }
   return (

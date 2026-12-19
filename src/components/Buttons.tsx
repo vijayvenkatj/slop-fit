@@ -15,6 +15,7 @@ export function RoundButton({
   iconSize = 20,
   strokeWidth = 1.6,
   style,
+  silent,
 }: {
   icon: IconName;
   label: string;
@@ -25,13 +26,17 @@ export function RoundButton({
   iconSize?: number;
   strokeWidth?: number;
   style?: StyleProp<ViewStyle>;
+  silent?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       android_ripple={{ color: bg === C.ink1 ? C.rippleLight : C.rippleDark, borderless: false }}
-      onPress={onPress}
+      onPress={() => {
+        if (!silent) haptics.tap();
+        if (onPress) onPress();
+      }}
       style={({ pressed }) => [
         styles.round,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: bg },
@@ -66,6 +71,7 @@ export function PrimaryButton({
   height = 56,
   style,
   accessibilityLabel,
+  silent,
 }: {
   label: string;
   onPress: () => void;
@@ -74,6 +80,7 @@ export function PrimaryButton({
   height?: number;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  silent?: boolean;
 }) {
   const bg = disabled
     ? C.bgTrack
@@ -90,7 +97,10 @@ export function PrimaryButton({
       accessibilityState={{ disabled: !!disabled }}
       android_ripple={{ color: variant === 'primary' ? C.rippleLight : C.rippleDark }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        if (!silent) haptics.tap();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.primary,
         { height, borderRadius: height / 2, backgroundColor: bg },
@@ -118,7 +128,10 @@ export function LinkText({
     <Text
       accessibilityRole="link"
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
       style={[{ textDecorationLine: 'underline', fontSize: 14, color }, style]}
     >
       {label}

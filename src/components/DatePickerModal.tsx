@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Text } from './ui';
 import { C } from '@/theme';
 import { dateKey, MONTHS_LONG, monthGrid, parseDateKey, todayKey } from '@/lib/dates';
+import * as haptics from '@/lib/haptics';
 
 const WEEKDAY_HEADS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -35,6 +36,7 @@ export function DatePickerModal({
   const today = todayKey();
 
   const shiftMonth = (delta: number) => {
+    haptics.tap();
     const d = new Date(year, month + delta, 1);
     setYear(d.getFullYear());
     setMonth(d.getMonth());
@@ -81,6 +83,7 @@ export function DatePickerModal({
                     accessibilityLabel={key}
                     accessibilityState={{ selected }}
                     onPress={() => {
+                      haptics.segmentTick();
                       onSelect(key);
                       onClose();
                     }}
@@ -101,6 +104,7 @@ export function DatePickerModal({
             accessibilityRole="button"
             accessibilityLabel="Today"
             onPress={() => {
+              haptics.segmentTick();
               onSelect(today);
               onClose();
             }}

@@ -12,6 +12,7 @@ import { useToast } from '@/state/Toast';
 import { onDataChanged } from '@/state/dataEvents';
 import { addDaysKey, formatShortDate, todayKey } from '@/lib/dates';
 import { formatNumber } from '@/lib/nutrition';
+import * as haptics from '@/lib/haptics';
 import {
   BODY_MEASUREMENT_FIELDS,
   cmToDisplay,
@@ -104,6 +105,7 @@ export default function BodyScreen() {
 
   const deleteWeightEntry = async (entry: { date: string; kg: number }) => {
     await deleteWeight(entry.date);
+    haptics.tap();
     await reload();
     showToast({
       message: `Deleted weight · ${formatShortDate(entry.date)}`,
@@ -117,6 +119,7 @@ export default function BodyScreen() {
 
   const deleteMeasurementEntry = async (entry: { date: string; values: Measurements }) => {
     await deleteMeasurements(entry.date);
+    haptics.tap();
     await reload();
     showToast({
       message: `Deleted measurements · ${formatShortDate(entry.date)}`,
@@ -137,11 +140,12 @@ export default function BodyScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tab === 'measurements' ? 'Log measurements' : 'Log weight'}
-            onPress={() =>
+            onPress={() => {
+              haptics.tap();
               router.push(
                 tab === 'measurements' ? ({ pathname: '/weight', params: { measurements: '1' } } as never) : '/weight',
-              )
-            }
+              );
+            }}
             style={styles.logBtn}
           >
             <Text style={{ fontSize: 14, color: C.inkInverse }}>+ Log</Text>
@@ -211,7 +215,10 @@ export default function BodyScreen() {
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Weight ${formatDisplayWeight(w.kg, weightUnit)} ${weightUnit} on ${formatShortDate(w.date)}`}
-                        onPress={() => router.push({ pathname: '/weight', params: { date: w.date } } as never)}
+                        onPress={() => {
+                          haptics.tap();
+                          router.push({ pathname: '/weight', params: { date: w.date } } as never);
+                        }}
                         style={[styles.histRow, i > 0 && styles.histLine]}
                       >
                         <Text style={{ width: 64, fontSize: 15 }}>{formatShortDate(w.date)}</Text>
@@ -284,9 +291,10 @@ export default function BodyScreen() {
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Measurements ${formatShortDate(m.date)}: ${measurementSummary(m.values, lengthUnit)}`}
-                        onPress={() =>
-                          router.push({ pathname: '/weight', params: { date: m.date, measurements: '1' } } as never)
-                        }
+                        onPress={() => {
+                          haptics.tap();
+                          router.push({ pathname: '/weight', params: { date: m.date, measurements: '1' } } as never);
+                        }}
                         style={[styles.histRow, i > 0 && styles.histLine]}
                       >
                         <Text style={{ width: 64, fontSize: 15 }}>{formatShortDate(m.date)}</Text>

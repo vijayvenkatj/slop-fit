@@ -4,11 +4,12 @@ import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/Buttons';
 import { MealChips } from '@/components/MealChips';
-import { Icon, Text } from '@/components/ui';
+import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useRecipeDraft } from '@/state/RecipeDraft';
 import { useOverlay } from '@/state/Overlay';
 import * as haptics from '@/lib/haptics';
+import { foodIcon } from '@/lib/foodIcons';
 import {
   kcalLabel,
   listUnitsLabel,
@@ -49,9 +50,13 @@ function ItemRow({
       accessibilityRole="button"
       accessibilityLabel={`${item.name}, ${item.source}, ${kcalLabel(item)}`}
       android_ripple={{ color: C.rippleDark }}
-      onPress={onPress}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
       style={[styles.row, !last && styles.rowLine]}
     >
+      <IconCircle name={foodIcon(item.name)} size={36} iconSize={17} />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text style={{ fontSize: 16 }} numberOfLines={1}>
           {item.name}
@@ -242,7 +247,10 @@ export default function SearchScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Clear search"
-            onPress={() => setQuery('')}
+            onPress={() => {
+              haptics.tap();
+              setQuery('');
+            }}
             style={styles.clearBtn}
           >
             <Icon name="close" size={14} color={C.ink1} strokeWidth={2.2} />
@@ -380,7 +388,10 @@ export default function SearchScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Create food"
                 android_ripple={{ color: C.rippleLight }}
-                onPress={() => router.push('/newfood')}
+                onPress={() => {
+                  haptics.tap();
+                  router.push('/newfood');
+                }}
                 style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
               >
                 <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
@@ -389,7 +400,10 @@ export default function SearchScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Import CSV"
                 android_ripple={{ color: C.rippleDark }}
-                onPress={() => router.push('/import')}
+                onPress={() => {
+                  haptics.tap();
+                  router.push('/import');
+                }}
                 style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
               >
                 <Text style={{ fontSize: 15, fontWeight: '500' }}>Import CSV</Text>
@@ -409,7 +423,10 @@ export default function SearchScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Create food"
                 android_ripple={{ color: C.rippleLight }}
-                onPress={createFood}
+                onPress={() => {
+                  haptics.tap();
+                  createFood();
+                }}
                 style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
               >
                 <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
@@ -418,7 +435,10 @@ export default function SearchScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Build recipe"
                 android_ripple={{ color: C.rippleDark }}
-                onPress={buildRecipe}
+                onPress={() => {
+                  haptics.tap();
+                  buildRecipe();
+                }}
                 style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
               >
                 <Text style={{ fontSize: 15, fontWeight: '500' }}>Build recipe</Text>

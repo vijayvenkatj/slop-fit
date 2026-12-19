@@ -3,6 +3,7 @@ import { requireNativeModule } from 'expo-modules-core';
 
 interface NativeHapticsPlus {
   isSupported(kind: string): boolean;
+  isSystemFeedbackEnabled(): boolean;
   playGaugeTicks(ticks: number): boolean;
   playTargetCrossed(): boolean;
 }
@@ -42,6 +43,23 @@ function play(type: AndroidHaptics): void {
   } catch {
     // Haptics must never throw.
   }
+}
+
+/** Light general tap for buttons, rows, tiles and navigation. */
+export function tap(): void {
+  play(AndroidHaptics.Virtual_Key);
+}
+
+/** Whether Android's system Touch feedback setting is enabled, if detectable. */
+export function systemFeedbackEnabled(): boolean | null {
+  try {
+    if (native && typeof native.isSystemFeedbackEnabled === 'function') {
+      return native.isSystemFeedbackEnabled();
+    }
+  } catch {
+    // fall through
+  }
+  return null;
 }
 
 /** H1: number-pad key. */
@@ -93,7 +111,7 @@ export function swipeThreshold(): void {
   play(AndroidHaptics.Gesture_Start);
 }
 
-/** H9: Today gauge animates after a log. Composition of one LOW_TICK per lit tick, 12 ms apart. */
+/** H9: Today gauge animates after a log. Crisp LOW_TICK composition ramped 0.3-0.5, capped at 8 ticks natively so it never cancels the confirm click. */
 export function todayGauge(ticks: number): void {
   if (!enabled || ticks <= 0) return;
   try {

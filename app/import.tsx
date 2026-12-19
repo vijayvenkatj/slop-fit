@@ -46,6 +46,7 @@ export default function ImportScreen() {
         setState(null);
         setError(result.error);
         setBusy(false);
+        haptics.reject();
         return;
       }
       setState({
@@ -59,12 +60,14 @@ export default function ImportScreen() {
       haptics.confirm();
     } catch {
       setError('Could not read that file.');
+      haptics.reject();
     } finally {
       setBusy(false);
     }
   };
 
   const saveTemplate = async () => {
+    haptics.tap();
     try {
       await shareTextFile('foods-template.csv', TEMPLATE_CSV, 'text/csv');
     } catch {
@@ -106,7 +109,10 @@ export default function ImportScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Choose file"
-            onPress={chooseFile}
+            onPress={() => {
+              haptics.tap();
+              chooseFile();
+            }}
             disabled={busy}
             style={styles.chooseBtn}
           >
@@ -155,9 +161,10 @@ export default function ImportScreen() {
                     <Pressable
                       accessibilityRole="link"
                       accessibilityLabel={`Add ${r.name} by hand`}
-                      onPress={() =>
-                        router.push({ pathname: '/newfood', params: { name: r.name === 'no name' ? '' : r.name } } as never)
-                      }
+                      onPress={() => {
+                        haptics.tap();
+                        router.push({ pathname: '/newfood', params: { name: r.name === 'no name' ? '' : r.name } } as never);
+                      }}
                     >
                       <Text style={{ fontSize: 14, textDecorationLine: 'underline', color: C.ink1 }}>Add by hand</Text>
                     </Pressable>

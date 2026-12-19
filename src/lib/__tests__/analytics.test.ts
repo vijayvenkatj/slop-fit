@@ -1,4 +1,6 @@
 import {
+  dailyKcalTrend,
+  daysOnTarget,
   macroAverages,
   microAverages,
   microGaps,
@@ -7,6 +9,7 @@ import {
   targetProgress,
   untargetedMicroKeys,
   weeklyCalories,
+  weeklyDeltas,
 } from '../analytics';
 import type { LogEntry } from '../logs';
 import type { Nutrients } from '../nutrition';
@@ -120,6 +123,47 @@ describe('analytics (A2, A3, A4, D3)', () => {
     expect(targeted[3].low).toBe(false); // 61%
     expect(untargeted.map((r) => r.key)).toEqual(['magnesium']);
     expect(untargeted[0].target).toBeNull();
+  });
+
+  it('computes daily kcal trend with trailing 7-day average over logged days', () => {
+    const logs = [
+      log('2026-12-13', 'lunch', nutrients(1700, 0, 0, 0)),
+      log('2026-12-15', 'lunch', nutrients(2000, 0, 0, 0)),
+      log('2026-12-19', 'breakfast', nutrients(1000, 0, 0, 0)),
+      log('2026-12-19', 'lunch', nutrients(1000, 0, 0, 0)),
+    ];
+    const points = dailyKcalTrend(logs, TODAY, 7);
+    expect(points).toHaveLength(7);
+    expect(points[0].date).toBe('2026-12-13');
+    expect(points[0].logged).toBe(true);
+    expect(points[0].kcal).toBeCloseTo(1700);
+    expect(points[1].logged).toBe(false);
+    expect(points[1].kcal).toBe(0);
+    expect(points[6].kcal).toBeCloseTo(2000);
+    // trailing window 13..19 has logged days: 13 (1700), 15 (2000), 19 (2000)
+    expect(points[6].avg7).toBeCloseTo((1700 + 2000 + 2000) / 3);
+    const target = daysOnTarget(points, 2000, 0.1);
+    expect(target.logged).toBe(3);
+    expect(target.onTarget).toBe(2);
+  });
+
+  it('computes week-over-week macro deltas', () => {
+    const logs = [
+      log('2026-12-18', 'lunch', nutrients(2000, 100, 200, 60)),
+      log('2026-12-19', 'lunch', nutrients(2000, 100, 200, 60)),
+      log('2026-12-11', 'lunch', nutrients(2200, 110, 220, 70)),
+      log('2026-12-12', 'lunch', nutrients(2200, 110, 220, 70)),
+    ];
+    const d = weeklyDeltas(logs, TODAY);
+    expect(d.kcal.current).toBeCloseTo(2000);
+    expect(d.kcal.previous).toBeCloseTo(2200);
+    expect(d.kcal.delta).toBeCloseTo(-200);
+    expect(d.protein.delta).toBeCloseTo(-10);
+    expect(d.carbs.delta).toBeCloseTo(-20);
+    expect(d.fat.delta).toBeCloseTo(-10);
+    expect(d.daysLoggedCurrent).toBe(2);
+    expect(d.daysLoggedPrevious).toBe(2);
+    expect(weeklyDeltas([], TODAY).kcal.delta).toBe(0);
   });
 
   it('computes gauge progress with over and no-target states (D1)', () => {
