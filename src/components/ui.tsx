@@ -67,7 +67,8 @@ export type IconName =
   | 'bars'
   | 'user'
   | 'minus'
-  | 'arrowDown';
+  | 'arrowDown'
+  | 'bin';
 
 export function Icon({
   name,
@@ -189,6 +190,9 @@ export function Icon({
       break;
     case 'arrowDown':
       body = <Path d="M12 5v14M6 13l6 6 6-6" />;
+      break;
+    case 'bin':
+      body = <Path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />;
       break;
   }
   return (

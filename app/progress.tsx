@@ -20,7 +20,7 @@ import {
 } from '@/lib/analytics';
 import { nutrientName, nutrientUnit, formatKcal, formatWeight } from '@/lib/nutrition';
 import { formatSigned, kgToDisplay, weightSeries, type WeightRange } from '@/lib/weight';
-import { todayKey, formatWeekLabel } from '@/lib/dates';
+import { todayKey, formatWeekLabel, formatShortDate } from '@/lib/dates';
 import type { LogEntry, Targets } from '@/lib/logs';
 import { getTargets, listLogs, listWeights } from '@/db/repo';
 
@@ -106,6 +106,11 @@ export default function ProgressScreen() {
   }
 
   const latest = series.latest;
+  const rawValues = series.points.map((p) => p.kg);
+  const rangeMin = rawValues.length ? Math.min(...rawValues) : null;
+  const rangeMax = rawValues.length ? Math.max(...rawValues) : null;
+  const firstDate = series.points.length ? series.points[0].date : null;
+  const lastDate = series.points.length ? series.points[series.points.length - 1].date : null;
   const changeDisplay = series.changeKg !== null ? kgToDisplay(series.changeKg, weightUnit) : null;
   const perWeekDisplay = series.perWeekKg !== null ? kgToDisplay(series.perWeekKg, weightUnit) : null;
   const trendStart = series.points.length > 0 ? series.points[0].trend : null;
@@ -183,28 +188,41 @@ export default function ProgressScreen() {
                   <Text style={{ fontSize: 14 }}>+ Log</Text>
                 </Pressable>
               </View>
-              <Text style={{ fontSize: 12, color: C.ink2, marginTop: 6 }}>Dots: daily weigh-ins · line: 7-day trend</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                <Text style={{ fontSize: 12, color: C.ink2 }}>Dots: daily · Line: 7-day trend</Text>
+                {rangeMin !== null && rangeMax !== null ? (
+                  <Text style={{ fontSize: 12, color: C.ink2 }}>
+                    {`${formatWeight(kgToDisplay(rangeMin, weightUnit))}–${formatWeight(kgToDisplay(rangeMax, weightUnit))} ${weightUnit}`}
+                  </Text>
+                ) : null}
+              </View>
               {series.points.length === 0 ? (
                 <View style={{ height: chartH, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: 14, color: C.ink2 }}>No weight entries for this range</Text>
                 </View>
               ) : (
-                <Svg
-                  width="100%"
-                  height={chartH}
-                  viewBox={`0 0 ${chartW} ${chartH}`}
-                  preserveAspectRatio="xMidYMid meet"
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={weightChartA11y}
-                >
-                  {dots.map((d, i) => (
-                    <Circle key={i} cx={d.x} cy={d.y} r={3} fill={C.dotIdle} />
-                  ))}
-                  {series.points.length > 1 ? (
-                    <Path d={trendPath} fill="none" stroke={C.ink1} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-                  ) : null}
-                </Svg>
+                <>
+                  <Svg
+                    width="100%"
+                    height={chartH}
+                    viewBox={`0 0 ${chartW} ${chartH}`}
+                    preserveAspectRatio="xMidYMid meet"
+                    accessible
+                    accessibilityRole="image"
+                    accessibilityLabel={weightChartA11y}
+                  >
+                    {dots.map((d, i) => (
+                      <Circle key={i} cx={d.x} cy={d.y} r={3} fill={C.dotIdle} />
+                    ))}
+                    {series.points.length > 1 ? (
+                      <Path d={trendPath} fill="none" stroke={C.ink1} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                    ) : null}
+                  </Svg>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -4 }}>
+                    <Text style={{ fontSize: 11, color: C.ink2 }}>{firstDate ? formatShortDate(firstDate) : ''}</Text>
+                    <Text style={{ fontSize: 11, color: C.ink2 }}>{lastDate ? formatShortDate(lastDate) : ''}</Text>
+                  </View>
+                </>
               )}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 4 }}>
                 <Text style={{ fontSize: 56, fontWeight: '300', letterSpacing: -2, lineHeight: 58 }}>
@@ -327,7 +345,7 @@ export default function ProgressScreen() {
                 </View>
               ) : (
                 <>
-                  {(showAllGaps ? gaps : gaps.slice(0, 6)).map((g) => (
+                  {(showAllGaps ? gaps : gaps.slice(0, 5)).map((g) => (
                     <View key={g.key} style={{ gap: 6 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
@@ -348,7 +366,7 @@ export default function ProgressScreen() {
                       />
                     </View>
                   ))}
-                  {gaps.length > 6 ? (
+                  {gaps.length > 5 ? (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={showAllGaps ? 'Show fewer micronutrient gaps' : 'Show all micronutrient gaps'}
@@ -387,7 +405,7 @@ export default function ProgressScreen() {
                 accessibilityLabel={`${streak.last30} of last 30 days logged, ${streak.last7} of last 7 days logged`}
               />
               <Text style={{ fontSize: 12, color: C.ink2 }}>
-                A day counts when at least one food is logged. Last 7 days and last 30 days shown.
+                A day counts when at least one food is logged.
               </Text>
             </View>
           </>

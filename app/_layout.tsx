@@ -15,6 +15,7 @@ import { initDb } from '@/db/database';
 import { SettingsProvider } from '@/state/Settings';
 import { ToastProvider } from '@/state/Toast';
 import { RecipeDraftProvider } from '@/state/RecipeDraft';
+import { OverlayProvider } from '@/state/Overlay';
 import { C } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -51,13 +52,24 @@ export default function RootLayout() {
         <SettingsProvider>
           <ToastProvider>
             <RecipeDraftProvider>
-              <Stack
+              <OverlayProvider>
+                <Stack
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: C.bgCanvas },
                   animation: 'default',
                 }}
-              />
+              >
+                <Stack.Screen
+                  name="log"
+                  options={{
+                    presentation: 'transparentModal',
+                    animation: 'slide_from_bottom',
+                    contentStyle: { backgroundColor: 'transparent' },
+                  }}
+                />
+                </Stack>
+              </OverlayProvider>
             </RecipeDraftProvider>
           </ToastProvider>
         </SettingsProvider>

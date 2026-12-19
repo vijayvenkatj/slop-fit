@@ -2,16 +2,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton, PrimaryButton } from '@/components/Buttons';
-import { OptionSheet } from '@/components/OptionSheet';
+import { PrimaryButton, RoundButton } from '@/components/Buttons';
+import { MealChips } from '@/components/MealChips';
 import { NumberPad } from '@/components/NumberPad';
 import { TickBar } from '@/components/TickBar';
-import { Icon, Text } from '@/components/ui';
+import { Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useToast } from '@/state/Toast';
 import { useRecipeDraft } from '@/state/RecipeDraft';
 import { setLogPulse } from '@/state/logPulse';
 import { notifyDataChanged } from '@/state/dataEvents';
+import { useOverlay } from '@/state/Overlay';
 import * as haptics from '@/lib/haptics';
 import {
   convertToGrams,
@@ -99,6 +100,13 @@ function defaultMeal(): Meal {
   return 'dinner';
 }
 
+function quickLabel(n: number, unit: string, isGrams: boolean): string {
+  if (isGrams) return `${n} g`;
+  if (n === 0.5) return '½';
+  if (n === 1.5) return '1½';
+  return String(n);
+}
+
 export default function LogScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -112,6 +120,11 @@ export default function LogScreen() {
   const ingredientMode = params.context === 'ingredient';
   const logId = params.logId ? Number(params.logId) : null;
   const { showToast } = useToast();
+  const { setSheetOpen } = useOverlay();
+  useEffect(() => {
+    setSheetOpen(true);
+    return () => setSheetOpen(false);
+  }, [setSheetOpen]);
   const { draft, addItem, updateItem, setEditingIndex } = useRecipeDraft();
   const editingIngredientIndex = ingredientMode && draft.editingIndex !== null ? draft.editingIndex : null;
   const editingIngredient: RecipeItem | null =
@@ -127,7 +140,6 @@ export default function LogScreen() {
   const [meal, setMeal] = useState<Meal>(
     MEAL_ORDER.includes(params.meal as Meal) ? (params.meal as Meal) : defaultMeal(),
   );
-  const [mealSheetOpen, setMealSheetOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState('g');
   const [blockedHint, setBlockedHint] = useState<string | null>(null);
@@ -135,7 +147,6 @@ export default function LogScreen() {
   const [targets, setTargets] = useState<Targets | null>(null);
   const [beforeKcal, setBeforeKcal] = useState(0);
 
-  // Load the item being logged/edited and the day total before this entry.
   useEffect(() => {
     let active = true;
     (async () => {
@@ -285,7 +296,6 @@ export default function LogScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logId, params.id, params.itemType]);
 
-  // While editing an existing log, refresh the base total when focused.
   useFocusEffect(
     useCallback(() => {
       if (!existingLog) return;
@@ -320,11 +330,25 @@ export default function LogScreen() {
   );
   const afterKcal = beforeKcal + nutrients.kcal;
 
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
   if (!loaded) {
     return (
-      <View style={[styles.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
-        <View style={styles.headerRow}>
-          <BackButton />
+      <View style={styles.overlay}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.handle} />
+          <View style={styles.headerRow}>
+            <RoundButton icon="close" label="Close" onPress={close} />
+          </View>
         </View>
       </View>
     );
@@ -332,12 +356,22 @@ export default function LogScreen() {
 
   if (loadError || !source) {
     return (
-      <View style={[styles.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
-        <View style={styles.headerRow}>
-          <BackButton />
-        </View>
-        <View style={styles.card}>
-          <Text style={{ fontSize: 16 }}>{loadError ?? 'Could not load this food.'}</Text>
+      <View style={styles.overlay}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.handle} />
+          <View style={styles.headerRow}>
+            <RoundButton icon="close" label="Close" onPress={close} />
+            <Text style={{ flex: 1, fontSize: 18, marginLeft: 10 }}>Log food</Text>
+          </View>
+          <View style={{ padding: 16 }}>
+            <Text style={{ fontSize: 15 }}>{loadError ?? 'Could not load this food.'}</Text>
+          </View>
         </View>
       </View>
     );
@@ -345,7 +379,9 @@ export default function LogScreen() {
 
   const per100Kcal = source.per100.kcal;
   const unitResolutions = source.unitNames.map((u) => ({ name: u, res: resolveUnit(source.unitSource, u) }));
-  const blockedUnit = unitResolutions.find((u) => !u.res.ok)?.name ?? null;
+  const isGrams = normalizeUnitName(unit) === 'g';
+  const quickValues = isGrams ? [50, 100, 150, 200] : [0.5, 1, 1.5, 2];
+  const isEditing = !!existingLog;
 
   const pressKey = (key: string) => {
     setError(null);
@@ -368,6 +404,21 @@ export default function LogScreen() {
 
   const clearAmount = () => setAmount('');
 
+  const stepAmount = (delta: number) => {
+    const step = isGrams ? 10 : 1;
+    const next = Math.max(0, Math.round((parsedAmount + delta * step) * 100) / 100);
+    setAmount(formatAmount(next));
+    setError(null);
+    setBlockedHint(null);
+  };
+
+  const pickAmount = (value: number) => {
+    haptics.segmentTick();
+    setAmount(formatAmount(value));
+    setError(null);
+    setBlockedHint(null);
+  };
+
   const selectUnit = (u: string) => {
     const res = resolveUnit(source.unitSource, u);
     if (!res.ok) {
@@ -378,6 +429,11 @@ export default function LogScreen() {
     setBlockedHint(null);
     setError(null);
     if (normalizeUnitName(u) !== normalizeUnitName(unit)) {
+      const previousGrams = convertToGrams(source.unitSource, parsedAmount, unit);
+      if (previousGrams.ok && parsedAmount > 0) {
+        const nextAmount = previousGrams.grams / res.gramsPerUnit;
+        setAmount(formatAmount(Math.round(nextAmount * 100) / 100));
+      }
       haptics.segmentTick();
       setUnit(u);
     }
@@ -405,9 +461,8 @@ export default function LogScreen() {
           : source.food
             ? itemFromFood(source.food, parsedAmount, unit, conv.grams)
             : null;
-      if (item) {
-        addItem(item);
-      } else {
+      if (item) addItem(item);
+      else
         addItem({
           itemType: source.itemType,
           itemId: source.itemId,
@@ -417,7 +472,6 @@ export default function LogScreen() {
           grams: conv.grams,
           per100: source.per100,
         });
-      }
     }
     setEditingIndex(null);
     showToast({ message: `Added ${source.name}` });
@@ -438,7 +492,6 @@ export default function LogScreen() {
     }
     const snapshot = scaleNutrients(source.per100, conv.grams);
 
-    // H10: crossing kcal target for the first time today (persisted once per day).
     if (targets && targets.kcal > 0) {
       const crosses = beforeKcal < targets.kcal && afterKcal >= targets.kcal;
       if (crosses) {
@@ -506,9 +559,11 @@ export default function LogScreen() {
   };
 
   const onDeleteLog = async () => {
-    if (!existingLog || !existingLog.id) return;
+    if (!existingLog) return;
     const old = existingLog;
-    await deleteLog(old.id!);
+    const oldId = old.id;
+    if (oldId === undefined) return;
+    await deleteLog(oldId);
     showToast({
       message: `Deleted ${old.name}`,
       actionLabel: 'Undo',
@@ -523,6 +578,11 @@ export default function LogScreen() {
 
   const fraction = targets && targets.kcal > 0 ? afterKcal / targets.kcal : 0;
   const pct = Math.round(fraction * 100);
+  const ctaLabel = ingredientMode
+    ? 'Add ingredient'
+    : isEditing
+      ? `Save to ${MEAL_NAMES[meal]}`
+      : `Add to ${MEAL_NAMES[meal]}`;
 
   const nutCells = [
     { v: formatKcal(nutrients.kcal), l: 'kcal' },
@@ -531,80 +591,135 @@ export default function LogScreen() {
     { v: formatGrams(nutrients.fat), l: 'Fat' },
   ];
 
-  const isEditing = !!existingLog;
-
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
-      <View style={styles.headerRow}>
-        <BackButton />
-        <View style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
-          <Text style={{ fontSize: 18 }} numberOfLines={1}>
-            {source.name}
-          </Text>
-          <Text style={{ fontSize: 12, color: C.ink2 }}>{`${formatKcal(per100Kcal)} kcal per 100 g`}</Text>
-        </View>
-        {!ingredientMode ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Meal ${MEAL_NAMES[meal]}, tap to change`}
-            onPress={() => setMealSheetOpen(true)}
-            style={styles.mealChip}
-          >
-            <Text style={{ fontSize: 14 }}>{MEAL_NAMES[meal]}</Text>
-            <Icon name="chevronDown" size={14} color={C.ink1} strokeWidth={2} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: 'center', gap: 4, paddingTop: 4 }}>
-          <View
-            style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={`Amount ${amount || '0'} ${unit}`}
-          >
-            <Text style={styles.bigNum}>{amount === '' ? '0' : amount}</Text>
-            <Text style={styles.bigUnit}>{unit}</Text>
+    <View style={styles.overlay}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={close}
+        accessible={false}
+        importantForAccessibility="no"
+      />
+      <View
+        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 10) + 8 }]}
+        accessibilityViewIsModal
+      >
+        <View style={styles.handle} />
+        <View style={styles.headerRow}>
+          <RoundButton icon="close" label="Close" onPress={close} />
+          <View style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
+            <Text style={{ fontSize: 18 }} numberOfLines={1}>
+              {source.name}
+            </Text>
+            <Text style={{ fontSize: 12, color: C.ink2 }}>{`${formatKcal(per100Kcal)} kcal per 100 g`}</Text>
           </View>
-          <Text style={{ fontSize: 14, color: C.ink2 }}>
-            {gramsPreview !== null ? `= ${formatGrams(gramsPreview)}` : '= — g'}
-          </Text>
-          {error ? <Text style={{ fontSize: 13, color: C.danger }}>{error}</Text> : null}
+          {isEditing ? (
+            <RoundButton icon="bin" label="Delete log entry" onPress={onDeleteLog} />
+          ) : null}
         </View>
 
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 4, flexGrow: 1, justifyContent: 'center' }}
-          accessibilityRole="tablist"
-          accessibilityLabel="Unit"
+          style={{ flexShrink: 1 }}
+          contentContainerStyle={{ gap: 10, paddingTop: 8, paddingBottom: 4 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          {unitResolutions.map(({ name: u, res }) => {
-            const active = normalizeUnitName(u) === normalizeUnitName(unit);
-            const blocked = !res.ok;
-            return (
-              <Pressable
-                key={u}
-                accessibilityRole="button"
-                accessibilityLabel={blocked ? `${u} blocked, ${(res as { reason: string }).reason}` : u}
-                accessibilityState={{ selected: active, disabled: blocked }}
-                onPress={() => selectUnit(u)}
-                style={[
-                  styles.unitPill,
-                  active && { backgroundColor: C.ink1 },
-                  !active && !blocked && { backgroundColor: C.bgCard },
-                  blocked && styles.unitPillBlocked,
-                ]}
-              >
-                <Text style={{ fontSize: 15, color: active ? C.inkInverse : blocked ? C.ink2 : C.ink1 }}>{u}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          {!ingredientMode ? (
+            <MealChips value={meal} onChange={setMeal} compact accessibilityLabel="Choose meal" />
+          ) : null}
 
-        {blockedHint ? (
-          <View style={{ alignItems: 'center', marginTop: -4 }}>
+          <View style={{ alignItems: 'center', gap: 2, paddingTop: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <RoundButton
+                icon="minus"
+                label="Decrease amount"
+                size={44}
+                bg={C.bgCard}
+                onPress={() => stepAmount(-1)}
+                iconSize={18}
+                strokeWidth={2}
+              />
+              <View
+                style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}
+                accessible
+                accessibilityRole="text"
+                accessibilityLabel={`Amount ${amount || '0'} ${unit}`}
+              >
+                <Text style={styles.bigNum}>{amount === '' ? '0' : amount}</Text>
+                <Text style={styles.bigUnit}>{unit}</Text>
+              </View>
+              <RoundButton
+                icon="plus"
+                label="Increase amount"
+                size={44}
+                bg={C.bgCard}
+                onPress={() => stepAmount(1)}
+                iconSize={18}
+                strokeWidth={2}
+              />
+            </View>
+            <Text style={{ fontSize: 13, color: C.ink2 }}>
+              {gramsPreview !== null ? `= ${formatGrams(gramsPreview)}` : '= — g'}
+            </Text>
+            {error ? <Text style={{ fontSize: 12, color: C.danger }}>{error}</Text> : null}
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }} accessibilityRole="group" accessibilityLabel="Quick amounts">
+            {quickValues.map((v) => {
+              const active = parsedAmount === v;
+              return (
+                <Pressable
+                  key={v}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set amount ${quickLabel(v, unit, isGrams)}`}
+                  accessibilityState={{ selected: active }}
+                  android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
+                  onPress={() => pickAmount(v)}
+                  style={[
+                    styles.quickChip,
+                    { backgroundColor: active ? C.ink1 : C.bgCard },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: active ? '500' : '400', color: active ? C.inkInverse : C.ink1 }}>
+                    {quickLabel(v, unit, isGrams)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 2 }}
+            accessibilityRole="tablist"
+            accessibilityLabel="Unit"
+            style={{ flexGrow: 0 }}
+          >
+            {unitResolutions.map(({ name: u, res }) => {
+              const active = normalizeUnitName(u) === normalizeUnitName(unit);
+              const blocked = !res.ok;
+              return (
+                <Pressable
+                  key={u}
+                  accessibilityRole="button"
+                  accessibilityLabel={blocked ? `${u} blocked, ${(res as { reason: string }).reason}` : u}
+                  accessibilityState={{ selected: active, disabled: blocked }}
+                  android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
+                  onPress={() => selectUnit(u)}
+                  style={[
+                    styles.unitPill,
+                    active && { backgroundColor: C.ink1 },
+                    !active && !blocked && { backgroundColor: C.bgCard },
+                    blocked && styles.unitPillBlocked,
+                  ]}
+                >
+                  <Text style={{ fontSize: 14, color: active ? C.inkInverse : blocked ? C.ink2 : C.ink1 }}>{u}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {blockedHint ? (
             <Text style={{ fontSize: 12, color: C.ink2, textAlign: 'center' }}>
               {blockedHint}
               {source.food?.id ? (
@@ -623,134 +738,119 @@ export default function LogScreen() {
                 </>
               ) : null}
             </Text>
-          </View>
-        ) : null}
+          ) : null}
 
-        <View style={styles.nutCard}>
-          {nutCells.map((n, i) => (
-            <View key={n.l} style={[styles.nutCell, i > 0 && { borderLeftWidth: 1, borderLeftColor: C.line }]}>
-              <Text style={{ fontSize: 20, fontWeight: '300', letterSpacing: -0.5 }}>{n.v}</Text>
-              <Text style={{ fontSize: 12, color: C.ink2 }}>{n.l}</Text>
+          <View style={styles.nutCard}>
+            {nutCells.map((n) => (
+              <View key={n.l} style={{ flex: 1, alignItems: 'center', gap: 1 }}>
+                <Text style={{ fontSize: 18, fontWeight: '300', letterSpacing: -0.4 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {n.v}
+                </Text>
+                <Text style={{ fontSize: 11, color: C.ink2 }}>{n.l}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.afterCard}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontSize: 12, color: C.ink2 }}>After this</Text>
+              {targets && targets.kcal > 0 ? (
+                <Text style={{ fontSize: 12 }}>
+                  {formatKcal(afterKcal)}{' '}
+                  <Text style={{ color: C.ink2 }}>of {formatKcal(targets.kcal)} kcal</Text>
+                </Text>
+              ) : (
+                <Text
+                  accessibilityRole="link"
+                  accessibilityLabel="Set a target"
+                  onPress={() => router.push('/targets')}
+                  style={{ fontSize: 12, textDecorationLine: 'underline' }}
+                >
+                  Set a target
+                </Text>
+              )}
             </View>
-          ))}
-        </View>
-
-        <View style={styles.afterCard}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ fontSize: 13, color: C.ink2 }}>After this</Text>
-            {targets && targets.kcal > 0 ? (
-              <Text style={{ fontSize: 13 }}>
-                {formatKcal(afterKcal)}{' '}
-                <Text style={{ color: C.ink2 }}>of {formatKcal(targets.kcal)} kcal</Text>
-              </Text>
-            ) : (
-              <Text
-                accessibilityRole="link"
-                accessibilityLabel="Set a target"
-                onPress={() => router.push('/targets')}
-                style={{ fontSize: 13, textDecorationLine: 'underline' }}
-              >
-                Set a target
-              </Text>
-            )}
+            <TickBar
+              n={44}
+              fraction={fraction}
+              color={C.ember}
+              width={318}
+              height={16}
+              strokeWidth={4.5}
+              y1={2}
+              y2={14}
+              accessibilityLabel={`${pct}% of daily calories after logging`}
+            />
           </View>
-          <TickBar
-            n={44}
-            fraction={fraction}
-            color={C.ember}
-            width={318}
-            height={22}
-            strokeWidth={4.5}
-            y1={4}
-            y2={18}
-            accessibilityLabel={`${pct}% of daily calories after logging`}
-          />
-        </View>
+        </ScrollView>
 
-        {isEditing ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Delete log entry"
-            onPress={onDeleteLog}
-            style={styles.deleteBtn}
-          >
-            <Icon name="trash" size={16} color={C.danger} strokeWidth={1.8} />
-            <Text style={{ fontSize: 15, fontWeight: '500', color: C.danger }}>Delete log entry</Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
+        <NumberPad onKey={pressKey} onDeleteLong={clearAmount} keyHeight={52} />
 
-      <NumberPad onKey={pressKey} onDeleteLong={clearAmount} />
-
-      <PrimaryButton
-        label={
-          ingredientMode
-            ? 'Add ingredient'
-            : isEditing
-              ? `Save to ${MEAL_NAMES[meal]}`
-              : `Add to ${MEAL_NAMES[meal]}`
-        }
-        onPress={ingredientMode ? onAddIngredient : saveLog}
-        style={{ marginTop: 4 }}
-      />
-      {!ingredientMode ? (
-        <OptionSheet
-          visible={mealSheetOpen}
-          title="Add to meal"
-          options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_NAMES[m] }))}
-          selected={meal}
-          onSelect={(v) => {
-            const next = v as Meal;
-            if (next !== meal) {
-              haptics.segmentTick();
-              setMeal(next);
-            }
-          }}
-          onClose={() => setMealSheetOpen(false)}
+        <PrimaryButton
+          label={ctaLabel}
+          onPress={ingredientMode ? onAddIngredient : saveLog}
+          height={54}
+          style={{ marginTop: 8 }}
         />
-      ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  overlay: {
     flex: 1,
+    backgroundColor: C.scrim,
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    maxHeight: '94%',
     backgroundColor: C.bgCanvas,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingTop: 8,
     paddingHorizontal: 16,
-    gap: 12,
-  },
-  headerRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  mealChip: {
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    backgroundColor: C.bgCard,
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
   },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: C.bgTrack,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  headerRow: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   bigNum: {
-    fontSize: 84,
+    fontSize: 68,
     fontWeight: '300',
-    letterSpacing: -4,
-    lineHeight: 86,
+    letterSpacing: -3,
+    lineHeight: 72,
   },
   bigUnit: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '300',
     color: C.ink2,
   },
-  unitPill: {
-    height: 44,
-    paddingHorizontal: 18,
-    borderRadius: 22,
+  quickChip: {
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  unitPill: {
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   unitPillBlocked: {
     borderWidth: 1.5,
@@ -760,34 +860,16 @@ const styles = StyleSheet.create({
   },
   nutCard: {
     backgroundColor: C.bgCard,
-    borderRadius: 26,
-    paddingVertical: 14,
-    paddingHorizontal: 6,
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     flexDirection: 'row',
-  },
-  nutCell: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
   },
   afterCard: {
     backgroundColor: C.bgCard,
-    borderRadius: 26,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    gap: 8,
-  },
-  deleteBtn: {
-    alignSelf: 'center',
-    height: 44,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  card: {
-    backgroundColor: C.bgCard,
-    borderRadius: 30,
-    padding: 20,
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 6,
   },
 });
