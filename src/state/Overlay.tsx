@@ -1,23 +1,30 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
-interface OverlayContextValue {
-  sheetOpen: boolean;
-  setSheetOpen: (open: boolean) => void;
+let sheetOpen = false;
+const listeners = new Set<() => void>();
+
+/** Lets modal sheets hide the screens underneath from accessibility focus. */
+export function setSheetOpen(open: boolean): void {
+  if (sheetOpen === open) return;
+  sheetOpen = open;
+  for (const listener of [...listeners]) listener();
 }
 
-const OverlayContext = createContext<OverlayContextValue>({
-  sheetOpen: false,
-  setSheetOpen: () => {},
-});
-
-export function useOverlay() {
-  return useContext(OverlayContext);
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
-/** Lets a modal sheet screen hide the screen underneath from accessibility focus. */
-export function OverlayProvider({ children }: { children: React.ReactNode }) {
-  const [sheetOpen, setSheetOpenState] = useState(false);
-  const setSheetOpen = useCallback((open: boolean) => setSheetOpenState(open), []);
-  const value = useMemo(() => ({ sheetOpen, setSheetOpen }), [sheetOpen, setSheetOpen]);
-  return <OverlayContext.Provider value={value}>{children}</OverlayContext.Provider>;
+/**
+ * Only re-renders the calling screen while it is focused and a sheet opens or
+ * closes, so background screens do not re-render when a modal is dismissed.
+ */
+export function useSheetHiding(active: boolean): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => (active ? sheetOpen : false),
+    () => false,
+  );
 }

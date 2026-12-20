@@ -1,10 +1,15 @@
-import { getDb, type Database } from './database';
+import { getDb, getDbSync, type Database } from './database';
 import { parseFoodsCSV, SAMPLE_FOODS_CSV, type ImportResult } from '@/lib/csv';
 import type { Food, FoodSource, LibraryItem, Recipe, RecipeItem } from '@/lib/foods';
 import { normalizeNameKey, foodToLibraryItem } from '@/lib/foods';
 import { rdaTargets } from '@/lib/rda';
 import { recipeToLibraryItem } from '@/lib/recipes';
-import type { LogEntry, Targets } from '@/lib/logs';
+import type { LogEntry, LogMealRef, Targets } from '@/lib/logs';
+import {
+  invalidateFoodsCache,
+  invalidateLibraryCache,
+  invalidateRecipesCache,
+} from '@/state/libraryCache';
 import type { Measurements } from '@/lib/weight';
 import type { WeightDisplayUnit, LengthDisplayUnit } from '@/lib/weight';
 import type { BackupData, BackupInput, SettingRow } from '@/lib/backup';
@@ -81,6 +86,52 @@ export async function listFoods(): Promise<Food[]> {
   return rows.map(rowToFood);
 }
 
+interface LibraryFoodRow {
+  id: number;
+  name: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  units_json: string;
+  source: string;
+}
+
+const LEAN_FOOD_SELECT =
+  'SELECT id, name, kcal, protein, carbs, fat, units_json, source FROM foods ORDER BY name COLLATE NOCASE';
+
+function rowToLibraryFood(row: LibraryFoodRow): LibraryItem {
+  return {
+    kind: 'food',
+    id: row.id,
+    name: row.name,
+    kcal: num(row.kcal),
+    protein: num(row.protein),
+    carbs: num(row.carbs),
+    fat: num(row.fat),
+    source: (row.source === 'CSV' ? 'CSV' : 'Custom') as FoodSource,
+    units: safeJson(row.units_json, []),
+    density: null,
+  };
+}
+
+/** Library rows without the 19-micro JSON blobs Search and Foods never show. */
+export async function listLibraryFoods(): Promise<LibraryItem[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<LibraryFoodRow>(LEAN_FOOD_SELECT);
+  return rows.map(rowToLibraryFood);
+}
+
+export function listLibraryFoodsSync(): LibraryItem[] {
+  const rows = getDbSync().getAllSync<LibraryFoodRow>(LEAN_FOOD_SELECT);
+  return rows.map(rowToLibraryFood);
+}
+
+export function getFoodSync(id: number): Food | null {
+  const row = getDbSync().getFirstSync<FoodRow>('SELECT * FROM foods WHERE id = ?', id);
+  return row ? rowToFood(row) : null;
+}
+
 export async function getFood(id: number): Promise<Food | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<FoodRow>('SELECT * FROM foods WHERE id = ?', id);
@@ -95,7 +146,9 @@ export async function findFoodByName(name: string): Promise<Food | null> {
 
 export async function upsertFood(food: Food): Promise<number> {
   const db = await getDb();
-  return upsertFoodWithDb(db, food);
+  const id = await upsertFoodWithDb(db, food);
+  invalidateFoodsCache();
+  return id;
 }
 
 async function upsertFoodWithDb(db: Database, food: Food): Promise<number> {
@@ -192,11 +245,13 @@ export async function restoreFood(food: Food): Promise<void> {
     food.createdAt ?? now,
     food.updatedAt ?? now,
   );
+  invalidateFoodsCache();
 }
 
 export async function deleteFood(id: number): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM foods WHERE id = ?', id);
+  invalidateFoodsCache();
 }
 
 export async function existingFoodNameMap(): Promise<Record<string, number>> {
@@ -218,6 +273,7 @@ export async function applyImportResult(result: ImportResult): Promise<ImportRes
       }
     }
   });
+  invalidateFoodsCache();
   return result;
 }
 
@@ -277,19 +333,48 @@ function rowToRecipeItem(row: RecipeItemRow): RecipeItem {
   };
 }
 
+function rowToRecipe(row: RecipeRow, itemRows: RecipeItemRow[]): Recipe {
+  return {
+    id: row.id,
+    name: row.name,
+    portions: row.portions === null ? null : num(row.portions),
+    cookedWeight: row.cooked_weight === null ? null : num(row.cooked_weight),
+    items: itemRows.map(rowToRecipeItem),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function recipesFromRows(rows: RecipeRow[], itemRows: RecipeItemRow[]): Recipe[] {
+  const byRecipe = new Map<number, RecipeItemRow[]>();
+  for (const item of itemRows) {
+    const list = byRecipe.get(item.recipe_id);
+    if (list) list.push(item);
+    else byRecipe.set(item.recipe_id, [item]);
+  }
+  return rows.map((row) => rowToRecipe(row, byRecipe.get(row.id) ?? []));
+}
+
 export async function listRecipes(): Promise<Recipe[]> {
   const db = await getDb();
   const recipes = await db.getAllAsync<RecipeRow>('SELECT * FROM recipes ORDER BY name COLLATE NOCASE');
   const items = await db.getAllAsync<RecipeItemRow>('SELECT * FROM recipe_items ORDER BY position ASC, id ASC');
-  return recipes.map((r) => ({
-    id: r.id,
-    name: r.name,
-    portions: r.portions === null ? null : num(r.portions),
-    cookedWeight: r.cooked_weight === null ? null : num(r.cooked_weight),
-    items: items.filter((it) => it.recipe_id === r.id).map(rowToRecipeItem),
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  }));
+  return recipesFromRows(recipes, items);
+}
+
+export function listRecipesSync(): Recipe[] {
+  const db = getDbSync();
+  const recipes = db.getAllSync<RecipeRow>('SELECT * FROM recipes ORDER BY name COLLATE NOCASE');
+  const items = db.getAllSync<RecipeItemRow>('SELECT * FROM recipe_items ORDER BY position ASC, id ASC');
+  return recipesFromRows(recipes, items);
+}
+
+export async function listLibraryRecipes(): Promise<LibraryItem[]> {
+  return (await listRecipes()).map(recipeToLibraryItem);
+}
+
+export function listLibraryRecipesSync(): LibraryItem[] {
+  return listRecipesSync().map(recipeToLibraryItem);
 }
 
 export async function getRecipe(id: number): Promise<Recipe | null> {
@@ -300,15 +385,18 @@ export async function getRecipe(id: number): Promise<Recipe | null> {
     'SELECT * FROM recipe_items WHERE recipe_id = ? ORDER BY position ASC, id ASC',
     id,
   );
-  return {
-    id: r.id,
-    name: r.name,
-    portions: r.portions === null ? null : num(r.portions),
-    cookedWeight: r.cooked_weight === null ? null : num(r.cooked_weight),
-    items: items.map(rowToRecipeItem),
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
+  return rowToRecipe(r, items);
+}
+
+export function getRecipeSync(id: number): Recipe | null {
+  const db = getDbSync();
+  const r = db.getFirstSync<RecipeRow>('SELECT * FROM recipes WHERE id = ?', id);
+  if (!r) return null;
+  const items = db.getAllSync<RecipeItemRow>(
+    'SELECT * FROM recipe_items WHERE recipe_id = ? ORDER BY position ASC, id ASC',
+    id,
+  );
+  return rowToRecipe(r, items);
 }
 
 export async function saveRecipe(recipe: Recipe): Promise<number> {
@@ -352,6 +440,7 @@ export async function saveRecipe(recipe: Recipe): Promise<number> {
       i,
     );
   }
+  invalidateRecipesCache();
   return recipeId!;
 }
 
@@ -359,6 +448,7 @@ export async function deleteRecipe(id: number): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM recipe_items WHERE recipe_id = ?', id);
   await db.runAsync('DELETE FROM recipes WHERE id = ?', id);
+  invalidateRecipesCache();
 }
 
 export async function listLibraryItems(): Promise<LibraryItem[]> {
@@ -421,17 +511,72 @@ export async function logsByDate(date: string): Promise<LogEntry[]> {
   return rows.map(rowToLog);
 }
 
+export function logsByDateSync(date: string): LogEntry[] {
+  const rows = getDbSync().getAllSync<LogRow>('SELECT * FROM food_log WHERE date = ? ORDER BY id ASC', date);
+  return rows.map(rowToLog);
+}
+
 export async function getLog(id: number): Promise<LogEntry | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<LogRow>('SELECT * FROM food_log WHERE id = ?', id);
   return row ? rowToLog(row) : null;
 }
 
+export function getLogSync(id: number): LogEntry | null {
+  const row = getDbSync().getFirstSync<LogRow>('SELECT * FROM food_log WHERE id = ?', id);
+  return row ? rowToLog(row) : null;
+}
+
+interface LogMealRefRow {
+  date: string;
+  meal: string;
+  item_type: string;
+  item_id: number;
+}
+
+/** Lean log index Search uses for Recent/Frequent ordering without parsing nutrient JSON. */
+export function listLogMealRefsSync(): LogMealRef[] {
+  const rows = getDbSync().getAllSync<LogMealRefRow>(
+    'SELECT date, meal, item_type, item_id FROM food_log WHERE item_id IS NOT NULL ORDER BY date ASC, id ASC',
+  );
+  return rows.map((row) => ({
+    date: row.date,
+    meal: (['breakfast', 'lunch', 'snacks', 'dinner'].includes(row.meal) ? row.meal : 'breakfast') as LogMealRef['meal'],
+    itemType: row.item_type === 'recipe' ? 'recipe' : 'food',
+    itemId: row.item_id,
+  }));
+}
+
+const INSERT_LOG_SQL = `INSERT INTO food_log (date, meal, item_type, item_id, name, amount, unit, grams, nutrients_json, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+const UPDATE_LOG_SQL = `UPDATE food_log SET date = ?, meal = ?, item_type = ?, item_id = ?, name = ?, amount = ?, unit = ?, grams = ?, nutrients_json = ?
+  WHERE id = ?`;
+
+const RESTORE_LOG_SQL = `INSERT OR REPLACE INTO food_log (id, date, meal, item_type, item_id, name, amount, unit, grams, nutrients_json, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
 export async function addLog(entry: LogEntry): Promise<number> {
   const db = await getDb();
   const res = await db.runAsync(
-    `INSERT INTO food_log (date, meal, item_type, item_id, name, amount, unit, grams, nutrients_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    INSERT_LOG_SQL,
+    entry.date,
+    entry.meal,
+    entry.itemType,
+    entry.itemId ?? null,
+    entry.name,
+    entry.amount,
+    entry.unit,
+    entry.grams,
+    JSON.stringify(entry.nutrients),
+    entry.createdAt ?? nowIso(),
+  );
+  return Number(res.lastInsertRowId);
+}
+
+export function addLogSync(entry: LogEntry): number {
+  const res = getDbSync().runSync(
+    INSERT_LOG_SQL,
     entry.date,
     entry.meal,
     entry.itemType,
@@ -449,8 +594,23 @@ export async function addLog(entry: LogEntry): Promise<number> {
 export async function updateLog(id: number, entry: LogEntry): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `UPDATE food_log SET date = ?, meal = ?, item_type = ?, item_id = ?, name = ?, amount = ?, unit = ?, grams = ?, nutrients_json = ?
-     WHERE id = ?`,
+    UPDATE_LOG_SQL,
+    entry.date,
+    entry.meal,
+    entry.itemType,
+    entry.itemId ?? null,
+    entry.name,
+    entry.amount,
+    entry.unit,
+    entry.grams,
+    JSON.stringify(entry.nutrients),
+    id,
+  );
+}
+
+export function updateLogSync(id: number, entry: LogEntry): void {
+  getDbSync().runSync(
+    UPDATE_LOG_SQL,
     entry.date,
     entry.meal,
     entry.itemType,
@@ -469,12 +629,15 @@ export async function deleteLog(id: number): Promise<void> {
   await db.runAsync('DELETE FROM food_log WHERE id = ?', id);
 }
 
+export function deleteLogSync(id: number): void {
+  getDbSync().runSync('DELETE FROM food_log WHERE id = ?', id);
+}
+
 export async function restoreLog(entry: LogEntry): Promise<number> {
   const db = await getDb();
   if (entry.id) {
     await db.runAsync(
-      `INSERT OR REPLACE INTO food_log (id, date, meal, item_type, item_id, name, amount, unit, grams, nutrients_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      RESTORE_LOG_SQL,
       entry.id,
       entry.date,
       entry.meal,
@@ -490,6 +653,27 @@ export async function restoreLog(entry: LogEntry): Promise<number> {
     return entry.id;
   }
   return addLog(entry);
+}
+
+export function restoreLogSync(entry: LogEntry): number {
+  if (entry.id) {
+    getDbSync().runSync(
+      RESTORE_LOG_SQL,
+      entry.id,
+      entry.date,
+      entry.meal,
+      entry.itemType,
+      entry.itemId ?? null,
+      entry.name,
+      entry.amount,
+      entry.unit,
+      entry.grams,
+      JSON.stringify(entry.nutrients),
+      entry.createdAt ?? nowIso(),
+    );
+    return entry.id;
+  }
+  return addLogSync(entry);
 }
 
 // ---------- weights ----------
@@ -586,15 +770,15 @@ export async function deleteMeasurements(date: string): Promise<void> {
 
 // ---------- targets ----------
 
-export async function getTargets(): Promise<Targets | null> {
-  const db = await getDb();
-  const row = await db.getFirstAsync<{
-    kcal: number;
-    protein: number;
-    carbs: number;
-    fat: number;
-    micros_json: string;
-  }>('SELECT kcal, protein, carbs, fat, micros_json FROM targets WHERE id = 1');
+interface TargetRow {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  micros_json: string;
+}
+
+function rowToTargets(row: TargetRow | null): Targets {
   if (!row) return rdaTargets();
   return {
     kcal: num(row.kcal),
@@ -603,6 +787,21 @@ export async function getTargets(): Promise<Targets | null> {
     fat: num(row.fat),
     micros: safeJson(row.micros_json, {}),
   };
+}
+
+export async function getTargets(): Promise<Targets | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<TargetRow>(
+    'SELECT kcal, protein, carbs, fat, micros_json FROM targets WHERE id = 1',
+  );
+  return rowToTargets(row);
+}
+
+export function getTargetsSync(): Targets {
+  const row = getDbSync().getFirstSync<TargetRow>(
+    'SELECT kcal, protein, carbs, fat, micros_json FROM targets WHERE id = 1',
+  );
+  return rowToTargets(row);
 }
 
 export async function saveTargets(targets: Targets): Promise<void> {
@@ -624,6 +823,11 @@ export async function saveTargets(targets: Targets): Promise<void> {
 export async function getSetting(key: string, fallback: string | null = null): Promise<string | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+  return row ? row.value : fallback;
+}
+
+export function getSettingSync(key: string, fallback: string | null = null): string | null {
+  const row = getDbSync().getFirstSync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
   return row ? row.value : fallback;
 }
 
@@ -792,6 +996,7 @@ export async function restoreBackupData(data: BackupData): Promise<void> {
       await txn.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', s.key, String(s.value));
     }
   });
+  invalidateLibraryCache();
 }
 
 export async function clearAllData(): Promise<void> {
@@ -799,4 +1004,5 @@ export async function clearAllData(): Promise<void> {
   await db.execAsync(
     'DELETE FROM recipe_items; DELETE FROM recipes; DELETE FROM foods; DELETE FROM food_log; DELETE FROM weights; DELETE FROM measurements; DELETE FROM targets; DELETE FROM settings;',
   );
+  invalidateLibraryCache();
 }

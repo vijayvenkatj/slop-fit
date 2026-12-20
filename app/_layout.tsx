@@ -16,7 +16,6 @@ import { initDb } from '@/db/database';
 import { SettingsProvider } from '@/state/Settings';
 import { ToastProvider } from '@/state/Toast';
 import { RecipeDraftProvider } from '@/state/RecipeDraft';
-import { OverlayProvider } from '@/state/Overlay';
 import { AutoBackupWatcher } from '@/state/AutoBackupWatcher';
 import { C } from '@/theme';
 
@@ -57,8 +56,7 @@ export default function RootLayout() {
           <ToastProvider>
             <AutoBackupWatcher />
             <RecipeDraftProvider>
-              <OverlayProvider>
-                <Stack
+              <Stack
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: C.bgCanvas },
@@ -73,8 +71,7 @@ export default function RootLayout() {
                     contentStyle: { backgroundColor: 'transparent' },
                   }}
                 />
-                </Stack>
-              </OverlayProvider>
+              </Stack>
             </RecipeDraftProvider>
           </ToastProvider>
         </SettingsProvider>

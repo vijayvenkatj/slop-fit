@@ -123,12 +123,15 @@ export function queryTokens(query: string): string[] {
     .filter(Boolean);
 }
 
+/** Matches prepared tokens against an already-normalized name. */
+export function matchesNormalized(haystack: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  return tokens.some((t) => haystack.includes(t));
+}
+
 /** F3: matches any word, ignores case and accents. Empty query matches all. */
 export function matchesQuery(name: string, query: string): boolean {
-  const tokens = queryTokens(query);
-  if (tokens.length === 0) return true;
-  const hay = searchNormalize(name);
-  return tokens.some((t) => hay.includes(t));
+  return matchesNormalized(searchNormalize(name), queryTokens(query));
 }
 
 export interface SearchEntry {

@@ -3,6 +3,7 @@ import { CURRENT_DB_VERSION, MIGRATIONS } from './migrations';
 import { rdaTargets } from '../lib/rda';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let dbInstance: SQLite.SQLiteDatabase | null = null;
 
 async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   // enableChangeListener powers automatic backups and live screen refreshes.
@@ -51,12 +52,19 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
       }
     }
   }
+  dbInstance = db;
   return db;
 }
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) dbPromise = openAndMigrate();
   return dbPromise;
+}
+
+/** Already-open database for tiny reads that must render in the same frame. */
+export function getDbSync(): SQLite.SQLiteDatabase {
+  if (!dbInstance) throw new Error('Database is not ready yet');
+  return dbInstance;
 }
 
 export async function initDb(): Promise<void> {

@@ -1,4 +1,11 @@
-import { matchesQuery, rankSearchResults, queryTokens, type SearchEntry } from '../foods';
+import {
+  matchesNormalized,
+  matchesQuery,
+  rankSearchResults,
+  queryTokens,
+  searchNormalize,
+  type SearchEntry,
+} from '../foods';
 
 describe('search rules (F3)', () => {
   it('matches any word, ignoring case and accents', () => {
@@ -9,6 +16,13 @@ describe('search rules (F3)', () => {
     expect(matchesQuery('Toor dal (raw)', 'TOOR')).toBe(true);
     expect(matchesQuery('Roti', 'dosa')).toBe(false);
     expect(matchesQuery('Anything', '   ')).toBe(true);
+  });
+
+  it('matches pre-normalized names with prepared tokens', () => {
+    const haystack = searchNormalize('Crème brûlée');
+    expect(matchesNormalized(haystack, queryTokens('CREME'))).toBe(true);
+    expect(matchesNormalized(haystack, queryTokens('toor'))).toBe(false);
+    expect(matchesNormalized(haystack, queryTokens('   '))).toBe(true);
   });
 
   it('puts recently logged items first, then name', () => {

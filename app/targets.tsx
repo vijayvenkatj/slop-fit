@@ -6,6 +6,7 @@ import { BackButton, PrimaryButton, RoundButton } from '@/components/Buttons';
 import { Text } from '@/components/ui';
 import { C, F } from '@/theme';
 import { useToast } from '@/state/Toast';
+import { notifyDataChanged } from '@/state/dataEvents';
 import * as haptics from '@/lib/haptics';
 import {
   formatKcal,
@@ -212,6 +213,7 @@ export default function TargetsScreen() {
     }
     try {
       await saveTargets({ kcal: kcalN!, protein: pN, carbs: cN, fat: fN, micros });
+      notifyDataChanged();
       haptics.confirm();
       showToast({ message: 'Targets saved' });
       if (router.canGoBack()) router.back();

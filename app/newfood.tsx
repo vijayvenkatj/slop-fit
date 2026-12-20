@@ -9,6 +9,7 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { C } from '@/theme';
 import { useToast } from '@/state/Toast';
 import { notifyDataChanged } from '@/state/dataEvents';
+import { setPendingLogItem } from '@/state/pendingLog';
 import * as haptics from '@/lib/haptics';
 import {
   convertMicro,
@@ -50,7 +51,15 @@ function microUnitOptions(key: string): MicroUnit[] {
 
 export default function NewFoodScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ id?: string; name?: string; log?: string; date?: string; meal?: string; focus?: string }>();
+  const params = useLocalSearchParams<{
+    id?: string;
+    name?: string;
+    log?: string;
+    date?: string;
+    meal?: string;
+    focus?: string;
+    origin?: string;
+  }>();
   const idParam = params.id ? Number(params.id) : null;
   const { showToast } = useToast();
 
@@ -341,10 +350,15 @@ export default function NewFoodScreen() {
       } else {
         const date = typeof params.date === 'string' && isValidDateKey(params.date) ? params.date : todayKey();
         const meal = MEAL_ORDER.includes(params.meal as Meal) ? (params.meal as Meal) : defaultMeal();
-        router.push({
-          pathname: '/log',
-          params: { itemType: 'food', id: String(savedId), date, meal },
-        } as never);
+        if (params.origin === 'search') {
+          setPendingLogItem({ kind: 'food', id: savedId, date, meal });
+          router.back();
+        } else {
+          router.push({
+            pathname: '/log',
+            params: { itemType: 'food', id: String(savedId), date, meal },
+          } as never);
+        }
       }
     } catch {
       showToast({ message: 'Could not save food' });

@@ -1,6 +1,13 @@
 import type { Meal } from './dates';
 import type { Nutrients } from './nutrition';
 
+export interface LogMealRef {
+  date: string;
+  meal: Meal;
+  itemType: 'food' | 'recipe';
+  itemId: number;
+}
+
 export interface LogEntry {
   id?: number;
   date: string;
@@ -21,4 +28,36 @@ export interface Targets {
   carbs: number;
   fat: number;
   micros: Record<string, number>;
+}
+
+function sortChronological(logs: LogEntry[]): LogEntry[] {
+  return [...logs].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return (a.id ?? Number.MAX_SAFE_INTEGER) - (b.id ?? Number.MAX_SAFE_INTEGER);
+  });
+}
+
+/** Keeps an in-memory log list in the same order as `ORDER BY date, id`. */
+export function addLogToList(logs: LogEntry[], entry: LogEntry): LogEntry[] {
+  const without = entry.id === undefined ? logs : logs.filter((l) => l.id !== entry.id);
+  return sortChronological([...without, entry]);
+}
+
+export function addLogsToList(logs: LogEntry[], entries: LogEntry[]): LogEntry[] {
+  if (entries.length === 0) return logs;
+  const ids = new Set(entries.map((e) => e.id).filter((id): id is number => id !== undefined));
+  const without = logs.filter((l) => l.id === undefined || !ids.has(l.id));
+  return sortChronological([...without, ...entries]);
+}
+
+export function replaceLogInList(logs: LogEntry[], before: LogEntry, after: LogEntry): LogEntry[] {
+  const removed =
+    before.id === undefined ? logs.filter((l) => l !== before) : logs.filter((l) => l.id !== before.id);
+  return sortChronological([...removed.filter((l) => l.id === undefined || l.id !== after.id), after]);
+}
+
+export function removeLogsFromList(logs: LogEntry[], entries: LogEntry[]): LogEntry[] {
+  const ids = new Set(entries.map((e) => e.id).filter((id): id is number => id !== undefined));
+  if (ids.size === 0) return logs.filter((l) => !entries.includes(l));
+  return logs.filter((l) => l.id === undefined || !ids.has(l.id));
 }

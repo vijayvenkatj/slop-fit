@@ -6,7 +6,7 @@ import * as haptics from '@/lib/haptics';
 
 export const NUMBER_PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
-export function NumberPad({
+export const NumberPad = React.memo(function NumberPad({
   onKey,
   onDeleteLong,
   keyHeight = 56,
@@ -67,7 +67,7 @@ export function NumberPad({
       ))}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   grid: {

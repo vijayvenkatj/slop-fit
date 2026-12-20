@@ -1,32 +1,61 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BackHandler,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type ListRenderItemInfo,
+} from 'react-native';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/Buttons';
+import { LogSheet } from '@/components/LogSheet';
 import { MealChips } from '@/components/MealChips';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useRecipeDraft } from '@/state/RecipeDraft';
-import { useOverlay } from '@/state/Overlay';
+import { useSheetHiding } from '@/state/Overlay';
+import { resolveFoodsSync, resolveRecipesSync } from '@/state/libraryCache';
 import * as haptics from '@/lib/haptics';
 import { foodIcon } from '@/lib/foodIcons';
 import {
   kcalLabel,
   listUnitsLabel,
-  matchesQuery,
+  matchesNormalized,
+  queryTokens,
+  searchNormalize,
   type LibraryItem,
 } from '@/lib/foods';
-import { foodToLibraryItem } from '@/lib/foods';
-import { recipeToLibraryItem } from '@/lib/recipes';
 import { MEAL_NAMES, MEAL_ORDER, todayKey, isValidDateKey, type Meal } from '@/lib/dates';
-import { listFoods, listLogs, listRecipes } from '@/db/repo';
-import type { LogEntry } from '@/lib/logs';
+import {
+  listLibraryFoodsSync,
+  listLibraryRecipesSync,
+  listLogMealRefsSync,
+} from '@/db/repo';
+import type { LogMealRef } from '@/lib/logs';
+import { consumePendingLogItem } from '@/state/pendingLog';
 
 type Filter = 'all' | 'foods' | 'recipes' | 'recent';
 
+interface SelectedLogItem {
+  kind: LibraryItem['kind'];
+  id: number;
+  date: string;
+  meal: Meal;
+}
+
 interface SearchItem extends LibraryItem {
   key: string;
+  searchName: string;
 }
+
+type Row =
+  | { type: 'label'; key: string; label: string }
+  | { type: 'item'; key: string; item: SearchItem; first: boolean; last: boolean }
+  | { type: 'card'; key: string; kind: 'empty-recent' | 'empty-library' | 'no-match' };
 
 function defaultMeal(): Meal {
   const h = new Date().getHours();
@@ -36,14 +65,35 @@ function defaultMeal(): Meal {
   return 'dinner';
 }
 
-function ItemRow({
+function safeResolveLibrary(): { foods: LibraryItem[]; recipes: LibraryItem[] } {
+  try {
+    return {
+      foods: resolveFoodsSync(listLibraryFoodsSync),
+      recipes: resolveRecipesSync(listLibraryRecipesSync),
+    };
+  } catch {
+    return { foods: [], recipes: [] };
+  }
+}
+
+function safeLogRefs(): LogMealRef[] {
+  try {
+    return listLogMealRefsSync();
+  } catch {
+    return [];
+  }
+}
+
+const ItemRow = React.memo(function ItemRow({
   item,
+  first,
   last,
   onPress,
 }: {
   item: SearchItem;
+  first: boolean;
   last: boolean;
-  onPress: () => void;
+  onPress: (item: LibraryItem) => void;
 }) {
   return (
     <Pressable
@@ -52,9 +102,15 @@ function ItemRow({
       android_ripple={{ color: C.rippleDark }}
       onPress={() => {
         haptics.tap();
-        onPress();
+        onPress(item);
       }}
-      style={[styles.row, !last && styles.rowLine]}
+      style={[
+        styles.row,
+        styles.rowCard,
+        first && styles.rowFirst,
+        last && styles.rowLast,
+        !last && styles.rowLine,
+      ]}
     >
       <IconCircle name={foodIcon(item.name)} size={36} iconSize={17} />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -76,12 +132,12 @@ function ItemRow({
       <Icon name="chevronRight" size={17} color={C.ink2} strokeWidth={1.8} />
     </Pressable>
   );
-}
+});
 
 export default function SearchScreen() {
   const isFocused = useIsFocused();
-  const { sheetOpen } = useOverlay();
-  const hideA11y = !isFocused || sheetOpen;
+  const hiddenBySheet = useSheetHiding(isFocused);
+  const hideA11y = !isFocused || hiddenBySheet;
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ date?: string; meal?: string; context?: string }>();
   const context = params.context === 'ingredient' ? 'ingredient' : 'log';
@@ -91,68 +147,75 @@ export default function SearchScreen() {
   );
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [foods, setFoods] = useState<LibraryItem[]>([]);
-  const [recipes, setRecipes] = useState<LibraryItem[]>([]);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [library, setLibrary] = useState(safeResolveLibrary);
+  const [logRefs] = useState(safeLogRefs);
+  const [selectedItem, setSelectedItem] = useState<SelectedLogItem | null>(null);
   const { startNew } = useRecipeDraft();
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      Promise.all([listFoods(), listRecipes(), listLogs()])
-        .then(([f, r, l]) => {
-          if (!active) return;
-          setFoods(f.map(foodToLibraryItem));
-          setRecipes(r.map(recipeToLibraryItem));
-          setLogs(l);
-        })
-        .catch(() => {});
-      return () => {
-        active = false;
-      };
+      const next = safeResolveLibrary();
+      setLibrary((prev) =>
+        prev.foods === next.foods && prev.recipes === next.recipes ? prev : next,
+      );
+      const pending = consumePendingLogItem();
+      if (pending) setSelectedItem(pending);
     }, []),
   );
 
-  const entries: SearchItem[] = useMemo(
-    () =>
-      [...foods, ...recipes].map((it) => ({
-        ...it,
-        key: `${it.kind}:${it.id}`,
-      })),
-    [foods, recipes],
-  );
+  useEffect(() => {
+    if (!selectedItem || !isFocused) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelectedItem(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selectedItem, isFocused]);
+
+  const entries: SearchItem[] = useMemo(() => {
+    const list = [...library.foods, ...library.recipes].map((it) => ({
+      ...it,
+      key: `${it.kind}:${it.id}`,
+      searchName: searchNormalize(it.name),
+    }));
+    return list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }, [library]);
 
   const mealStats = useMemo(() => {
     const last: Record<string, number> = {};
     const count: Record<string, number> = {};
-    logs.forEach((l, idx) => {
-      if (l.itemId === null || l.itemId === undefined) return;
+    for (let i = 0; i < logRefs.length; i++) {
+      const l = logRefs[i];
       const key = `${l.itemType}:${l.itemId}`;
-      if (l.meal === meal) last[key] = idx + 1;
+      if (l.meal === meal) last[key] = i + 1;
       count[key] = (count[key] ?? 0) + 1;
-    });
+    }
     return { last, count };
-  }, [logs, meal]);
+  }, [logRefs, meal]);
 
   const filterPool = useMemo(() => {
-    let pool = entries;
-    if (filter === 'foods') pool = pool.filter((e) => e.kind === 'food');
-    if (filter === 'recipes') pool = pool.filter((e) => e.kind === 'recipe');
-    return pool;
+    if (filter === 'foods') return entries.filter((e) => e.kind === 'food');
+    if (filter === 'recipes') return entries.filter((e) => e.kind === 'recipe');
+    return entries;
   }, [entries, filter]);
+
+  const tokens = useMemo(() => queryTokens(query), [query]);
 
   const results = useMemo(() => {
     const matches = filterPool.filter(
-      (e) => matchesQuery(e.name, query) && (filter !== 'recent' || (mealStats.last[e.key] ?? 0) > 0),
+      (e) =>
+        matchesNormalized(e.searchName, tokens) &&
+        (filter !== 'recent' || (mealStats.last[e.key] ?? 0) > 0),
     );
-    return matches.sort((a, b) => {
-      if (filter === 'recent') {
-        const diff = (mealStats.last[b.key] ?? 0) - (mealStats.last[a.key] ?? 0);
-        if (diff !== 0) return diff;
-      }
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-    });
-  }, [filterPool, query, filter, mealStats]);
+    if (filter === 'recent') {
+      return matches.sort(
+        (a, b) =>
+          (mealStats.last[b.key] ?? 0) - (mealStats.last[a.key] ?? 0) ||
+          a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+      );
+    }
+    return matches;
+  }, [filterPool, tokens, filter, mealStats]);
 
   const hasQuery = query.trim().length > 0;
   const showNoMatchCard = hasQuery && results.length === 0;
@@ -167,34 +230,107 @@ export default function SearchScreen() {
   }, [filterPool, mealStats, hasQuery, filter, emptyLibrary]);
 
   const frequentItems = useMemo(() => {
-    if (hasQuery || emptyLibrary) return [];
+    if (hasQuery || emptyLibrary || filter === 'recent') return [];
     const recentKeys = new Set(recentItems.map((r) => r.key));
     return filterPool
       .filter((e) => (mealStats.count[e.key] ?? 0) > 0 && !recentKeys.has(e.key))
-      .sort((a, b) => (mealStats.count[b.key] ?? 0) - (mealStats.count[a.key] ?? 0) || a.name.localeCompare(b.name))
+      .sort(
+        (a, b) =>
+          (mealStats.count[b.key] ?? 0) - (mealStats.count[a.key] ?? 0) ||
+          a.name.localeCompare(b.name),
+      )
       .slice(0, 4);
-  }, [filterPool, mealStats, recentItems, hasQuery, emptyLibrary]);
+  }, [filterPool, mealStats, recentItems, hasQuery, emptyLibrary, filter]);
 
   const allItems = useMemo(() => {
-    if (hasQuery || filter === 'recent') return [];
+    if (hasQuery || filter === 'recent' || emptyLibrary) return [];
     const shown = new Set([...recentItems, ...frequentItems].map((e) => e.key));
-    return filterPool
-      .filter((e) => !shown.has(e.key))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-  }, [filterPool, hasQuery, filter, recentItems, frequentItems]);
+    return filterPool.filter((e) => !shown.has(e.key));
+  }, [filterPool, hasQuery, filter, recentItems, frequentItems, emptyLibrary]);
 
-  const openItem = (item: LibraryItem) => {
-    const base = context === 'ingredient' ? { context: 'ingredient' as const } : { date, meal };
-    router.push({
-      pathname: '/log',
-      params: { itemType: item.kind, id: String(item.id), ...base },
-    } as never);
-  };
+  const rows: Row[] = useMemo(() => {
+    const out: Row[] = [];
+    const addGroup = (group: string, label: string, items: SearchItem[]) => {
+      if (items.length === 0) return;
+      out.push({ type: 'label', key: `label-${group}`, label });
+      items.forEach((item, index) => {
+        out.push({
+          type: 'item',
+          key: `${group}:${item.key}`,
+          item,
+          first: index === 0,
+          last: index === items.length - 1,
+        });
+      });
+    };
+
+    if (hasQuery) {
+      if (!showNoMatchCard) {
+        addGroup(
+          'results',
+          `${results.length} match${results.length === 1 ? '' : 'es'}`,
+          results,
+        );
+      }
+    } else if (!emptyLibrary && filter === 'recent') {
+      if (results.length > 0) {
+        addGroup('recent-filter', 'Recent · logged before', results);
+      } else {
+        out.push({ type: 'card', key: 'card-empty-recent', kind: 'empty-recent' });
+      }
+    } else if (!emptyLibrary && filter !== 'recent') {
+      addGroup('recent', `Recent${context === 'log' ? ` for ${MEAL_NAMES[meal]}` : ''}`, recentItems);
+      addGroup('frequent', `Frequent${context === 'log' ? ` for ${MEAL_NAMES[meal]}` : ''}`, frequentItems);
+      if (allItems.length > 0) {
+        addGroup(
+          'all',
+          recentItems.length > 0 || frequentItems.length > 0 ? 'All foods & recipes' : 'Foods & recipes',
+          allItems,
+        );
+      }
+    }
+
+    if (emptyLibrary) {
+      out.push({ type: 'card', key: 'card-empty-library', kind: 'empty-library' });
+    }
+    if (showNoMatchCard) {
+      out.push({ type: 'card', key: 'card-no-match', kind: 'no-match' });
+    }
+    return out;
+  }, [
+    hasQuery,
+    showNoMatchCard,
+    results,
+    emptyLibrary,
+    filter,
+    context,
+    meal,
+    recentItems,
+    frequentItems,
+    allItems,
+  ]);
+
+  const openItem = useCallback(
+    (item: LibraryItem) => {
+      setSelectedItem({ kind: item.kind, id: item.id, date, meal });
+    },
+    [date, meal],
+  );
+
+  const closeLogSheet = useCallback(() => {
+    setSelectedItem(null);
+  }, []);
+
+  const finishLogSheet = useCallback(() => {
+    setSelectedItem(null);
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, []);
 
   const createFood = () => {
     router.push({
       pathname: '/newfood',
-      params: { name: query.trim(), log: '1', date, meal },
+      params: { name: query.trim(), log: '1', date, meal, origin: 'search' },
     } as never);
   };
 
@@ -210,12 +346,106 @@ export default function SearchScreen() {
     { value: 'recent', label: 'Recent' },
   ];
 
+  const renderRow = ({ item: row }: ListRenderItemInfo<Row>) => {
+    if (row.type === 'label') {
+      return (
+        <View style={styles.sectionLabelWrap}>
+          <Text style={styles.sectionLabel}>{row.label}</Text>
+        </View>
+      );
+    }
+    if (row.type === 'item') {
+      return <ItemRow item={row.item} first={row.first} last={row.last} onPress={openItem} />;
+    }
+    if (row.kind === 'empty-recent') {
+      return (
+        <View style={[styles.card, styles.standaloneCard]}>
+          <Text style={{ fontSize: 15 }}>Nothing logged yet</Text>
+          <Text style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>
+            Log a food once and it will appear here first next time.
+          </Text>
+        </View>
+      );
+    }
+    if (row.kind === 'empty-library') {
+      return (
+        <View style={[styles.card, styles.standaloneCard, { gap: 8 }]}>
+          <Text style={{ fontSize: 19 }}>Your food library is empty</Text>
+          <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
+            Add a food you eat, or import a CSV to get started.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create food"
+              android_ripple={{ color: C.rippleLight }}
+              onPress={() => {
+                haptics.tap();
+                router.push({ pathname: '/newfood', params: { origin: 'search' } } as never);
+              }}
+              style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Import CSV"
+              android_ripple={{ color: C.rippleDark }}
+              onPress={() => {
+                haptics.tap();
+                router.push('/import');
+              }}
+              style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '500' }}>Import CSV</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.card, styles.standaloneCard, { gap: 6 }]}>
+        <Text style={{ fontSize: 20 }}>{`No “${query.trim()}” yet`}</Text>
+        <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
+          Add it once and it will show up here every time. You will come straight back to log it.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create food"
+            android_ripple={{ color: C.rippleLight }}
+            onPress={() => {
+              haptics.tap();
+              createFood();
+            }}
+            style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Build recipe"
+            android_ripple={{ color: C.rippleDark }}
+            onPress={() => {
+              haptics.tap();
+              buildRecipe();
+            }}
+            style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '500' }}>Build recipe</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
+
   return (
-    <View
-      style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}
-      accessibilityElementsHidden={hideA11y}
-      importantForAccessibility={hideA11y ? 'no-hide-descendants' : 'auto'}
-    >
+    <View style={styles.screen}>
+      <View
+        style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}
+        accessibilityElementsHidden={hideA11y}
+        importantForAccessibility={hideA11y ? 'no-hide-descendants' : 'auto'}
+      >
       <View style={styles.headerRow}>
         <BackButton label="Close" />
         <Text style={{ flex: 1, fontSize: 18, marginLeft: 10 }}>
@@ -258,200 +488,79 @@ export default function SearchScreen() {
         ) : null}
       </View>
 
-      <ScrollView
-        contentContainerStyle={{ gap: 12, paddingTop: 12, paddingBottom: 24 }}
+      <FlatList
+        data={rows}
+        renderItem={renderRow}
+        keyExtractor={(row) => row.key}
+        ListHeaderComponent={
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingRight: 8 }}
+            accessibilityRole="tablist"
+            accessibilityLabel="Show"
+            style={{ flexGrow: 0 }}
+          >
+            {filterOptions.map((opt) => {
+              const active = filter === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.label}
+                  accessibilityState={{ selected: active }}
+                  android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
+                  onPress={() => {
+                    if (!active) {
+                      haptics.segmentTick();
+                      setFilter(opt.value);
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.filterPill,
+                    { backgroundColor: active ? C.ink1 : C.bgCard },
+                    pressed && !active && { opacity: 0.75 },
+                  ]}
+                >
+                  <Text style={{ fontSize: 14, color: active ? C.inkInverse : C.ink1 }}>{opt.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        }
+        contentContainerStyle={{ paddingTop: 12, paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        style={{ marginTop: 0 }}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingRight: 8 }}
-          accessibilityRole="tablist"
-          accessibilityLabel="Show"
-          style={{ flexGrow: 0 }}
-        >
-          {filterOptions.map((opt) => {
-            const active = filter === opt.value;
-            return (
-              <Pressable
-                key={opt.value}
-                accessibilityRole="button"
-                accessibilityLabel={opt.label}
-                accessibilityState={{ selected: active }}
-                android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
-                onPress={() => {
-                  if (!active) {
-                    haptics.segmentTick();
-                    setFilter(opt.value);
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.filterPill,
-                  { backgroundColor: active ? C.ink1 : C.bgCard },
-                  pressed && !active && { opacity: 0.75 },
-                ]}
-              >
-                <Text style={{ fontSize: 14, color: active ? C.inkInverse : C.ink1 }}>{opt.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        style={{ marginTop: 0, flex: 1 }}
+      />
 
-        {hasQuery && !showNoMatchCard ? (
-          <>
-            <Text style={styles.sectionLabel}>
-              {`${results.length} match${results.length === 1 ? '' : 'es'}`}
-            </Text>
-            <View style={styles.listCard}>
-              {results.map((item, i) => (
-                <ItemRow key={item.key} item={item} last={i === results.length - 1} onPress={() => openItem(item)} />
-              ))}
-            </View>
-          </>
-        ) : null}
+      </View>
 
-        {!hasQuery && !emptyLibrary && filter === 'recent' ? (
-          <>
-            <Text style={styles.sectionLabel}>
-              {`Recent${results.length > 0 ? ' · logged before' : ''}`}
-            </Text>
-            {results.length > 0 ? (
-              <View style={styles.listCard}>
-                {results.map((item, i) => (
-                  <ItemRow key={item.key} item={item} last={i === results.length - 1} onPress={() => openItem(item)} />
-                ))}
-              </View>
-            ) : (
-              <View style={styles.card}>
-                <Text style={{ fontSize: 15 }}>Nothing logged yet</Text>
-                <Text style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>
-                  Log a food once and it will appear here first next time.
-                </Text>
-              </View>
-            )}
-          </>
-        ) : null}
-
-        {!hasQuery && !emptyLibrary && filter !== 'recent' ? (
-          <>
-            {recentItems.length > 0 ? (
-              <>
-                <Text style={styles.sectionLabel}>
-                  {`Recent${context === 'log' ? ` for ${MEAL_NAMES[meal]}` : ''}`}
-                </Text>
-                <View style={styles.listCard}>
-                  {recentItems.map((item, i) => (
-                    <ItemRow key={item.key} item={item} last={i === recentItems.length - 1} onPress={() => openItem(item)} />
-                  ))}
-                </View>
-              </>
-            ) : null}
-
-            {frequentItems.length > 0 ? (
-              <>
-                <Text style={styles.sectionLabel}>
-                  {`Frequent${context === 'log' ? ` for ${MEAL_NAMES[meal]}` : ''}`}
-                </Text>
-                <View style={styles.listCard}>
-                  {frequentItems.map((item, i) => (
-                    <ItemRow key={item.key} item={item} last={i === frequentItems.length - 1} onPress={() => openItem(item)} />
-                  ))}
-                </View>
-              </>
-            ) : null}
-
-            {allItems.length > 0 ? (
-              <>
-                <Text style={styles.sectionLabel}>
-                  {recentItems.length > 0 || frequentItems.length > 0 ? 'All foods & recipes' : 'Foods & recipes'}
-                </Text>
-                <View style={styles.listCard}>
-                  {allItems.map((item, i) => (
-                    <ItemRow key={item.key} item={item} last={i === allItems.length - 1} onPress={() => openItem(item)} />
-                  ))}
-                </View>
-              </>
-            ) : null}
-          </>
-        ) : null}
-
-        {emptyLibrary ? (
-          <View style={[styles.card, { gap: 8 }]}>
-            <Text style={{ fontSize: 19 }}>Your food library is empty</Text>
-            <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
-              Add a food you eat, or import a CSV to get started.
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create food"
-                android_ripple={{ color: C.rippleLight }}
-                onPress={() => {
-                  haptics.tap();
-                  router.push('/newfood');
-                }}
-                style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Import CSV"
-                android_ripple={{ color: C.rippleDark }}
-                onPress={() => {
-                  haptics.tap();
-                  router.push('/import');
-                }}
-                style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '500' }}>Import CSV</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {showNoMatchCard ? (
-          <View style={[styles.card, { gap: 6 }]}>
-            <Text style={{ fontSize: 20 }}>{`No “${query.trim()}” yet`}</Text>
-            <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
-              Add it once and it will show up here every time. You will come straight back to log it.
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create food"
-                android_ripple={{ color: C.rippleLight }}
-                onPress={() => {
-                  haptics.tap();
-                  createFood();
-                }}
-                style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Build recipe"
-                android_ripple={{ color: C.rippleDark }}
-                onPress={() => {
-                  haptics.tap();
-                  buildRecipe();
-                }}
-                style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '500' }}>Build recipe</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-      </ScrollView>
+      {selectedItem ? (
+        <LogSheet
+          key={`${selectedItem.kind}:${selectedItem.id}`}
+          itemType={selectedItem.kind}
+          itemId={selectedItem.id}
+          date={selectedItem.date}
+          meal={selectedItem.meal}
+          ingredientMode={context === 'ingredient'}
+          animateIn
+          onClose={closeLogSheet}
+          onDone={finishLogSheet}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: C.bgCanvas,
+  },
   root: {
     flex: 1,
     backgroundColor: C.bgCanvas,
@@ -496,24 +605,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  sectionLabelWrap: {
+    marginLeft: 4,
+    marginTop: 12,
+    marginBottom: 8,
+  },
   sectionLabel: {
     fontSize: 12,
     color: C.ink2,
-    marginLeft: 4,
-    marginBottom: -4,
-  },
-  listCard: {
-    backgroundColor: C.bgCard,
-    borderRadius: 26,
-    paddingLeft: 18,
-    paddingRight: 8,
-    overflow: 'hidden',
   },
   row: {
     minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingLeft: 18,
+    paddingRight: 8,
+  },
+  rowCard: {
+    backgroundColor: C.bgCard,
+  },
+  rowFirst: {
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+  },
+  rowLast: {
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
   },
   rowLine: {
     borderBottomWidth: 1,
@@ -531,6 +649,9 @@ const styles = StyleSheet.create({
     backgroundColor: C.bgCard,
     borderRadius: 30,
     padding: 20,
+  },
+  standaloneCard: {
+    marginTop: 12,
   },
   smallBtn: {
     flex: 1,

@@ -9,7 +9,7 @@ import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { useToast } from '@/state/Toast';
-import { onDataChanged } from '@/state/dataEvents';
+import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
 import { addDaysKey, formatShortDate, todayKey } from '@/lib/dates';
 import { formatNumber } from '@/lib/nutrition';
 import * as haptics from '@/lib/haptics';
@@ -105,6 +105,7 @@ export default function BodyScreen() {
 
   const deleteWeightEntry = async (entry: { date: string; kg: number }) => {
     await deleteWeight(entry.date);
+    notifyDataChanged();
     haptics.tap();
     await reload();
     showToast({
@@ -112,6 +113,7 @@ export default function BodyScreen() {
       actionLabel: 'Undo',
       onAction: async () => {
         await upsertWeight(entry.date, entry.kg);
+        notifyDataChanged();
         await reload();
       },
     });
@@ -119,6 +121,7 @@ export default function BodyScreen() {
 
   const deleteMeasurementEntry = async (entry: { date: string; values: Measurements }) => {
     await deleteMeasurements(entry.date);
+    notifyDataChanged();
     haptics.tap();
     await reload();
     showToast({
@@ -126,6 +129,7 @@ export default function BodyScreen() {
       actionLabel: 'Undo',
       onAction: async () => {
         await saveMeasurements(entry.date, entry.values);
+        notifyDataChanged();
         await reload();
       },
     });

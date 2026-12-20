@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,10 +14,11 @@ import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { useToast } from '@/state/Toast';
-import { consumeLogPulse } from '@/state/logPulse';
+import { consumeLogPulse, peekLogPulse } from '@/state/logPulse';
 import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
+import { prefetchLibraryCache } from '@/state/libraryCache';
 import { setViewedDate } from '@/state/viewedDate';
-import { useOverlay } from '@/state/Overlay';
+import { useSheetHiding } from '@/state/Overlay';
 import * as haptics from '@/lib/haptics';
 import {
   formatLongDate,
@@ -35,17 +36,28 @@ import { formatDisplayWeight } from '@/lib/weight';
 import { microRowsForDay, sumLogs, targetProgress } from '@/lib/analytics';
 import { foodIcon } from '@/lib/foodIcons';
 import type { LogEntry, Targets } from '@/lib/logs';
-import { addLog, deleteLog, getTargets, listLogs, listWeights, logsByDate, restoreLog } from '@/db/repo';
+import { addLogsToList, addLogToList, removeLogsFromList, replaceLogInList } from '@/lib/logs';
+import {
+  addLog,
+  deleteLog,
+  deleteLogSync,
+  getTargets,
+  listLibraryFoods,
+  listLibraryRecipes,
+  listLogs,
+  listWeights,
+  logsByDate,
+  restoreLogSync,
+} from '@/db/repo';
 
 export default function TodayScreen() {
   const isFocused = useIsFocused();
-  const { sheetOpen } = useOverlay();
-  const hideA11y = !isFocused || sheetOpen;
+  const hiddenBySheet = useSheetHiding(isFocused);
+  const hideA11y = !isFocused || hiddenBySheet;
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ date?: string }>();
   const initialDate = typeof params.date === 'string' && params.date ? params.date : todayKey();
   const [date, setDate] = useState(initialDate);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
   const [allLogs, setAllLogs] = useState<LogEntry[]>([]);
   const [targets, setTargets] = useState<Targets | null>(null);
   const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
@@ -59,6 +71,8 @@ export default function TodayScreen() {
   const reduceMotionRef = useRef(false);
   const prevLitRef = useRef<number | null>(null);
   const prevDateRef = useRef<string | null>(null);
+  const hasLoadedRef = useRef(false);
+  const loadedDateRef = useRef<string | null>(null);
   const { weightUnit } = useSettings();
   const { showToast } = useToast();
 
@@ -70,111 +84,162 @@ export default function TodayScreen() {
       .catch(() => {});
   }, []);
 
+  const clearGaugeAnimation = useCallback(() => {
+    if (animRef.current) {
+      clearInterval(animRef.current);
+      animRef.current = null;
+    }
+    if (animTimeoutRef.current) {
+      clearTimeout(animTimeoutRef.current);
+      animTimeoutRef.current = null;
+    }
+  }, []);
+
+  const animateGaugeTo = useCallback((from: number, to: number, withLogHaptic: boolean) => {
+    if (reduceMotionRef.current || from === to) {
+      setAnimLit(null);
+      if (withLogHaptic) {
+        animTimeoutRef.current = setTimeout(() => {
+          animTimeoutRef.current = null;
+          haptics.todayGauge(to);
+        }, 170);
+      }
+      return;
+    }
+    // Match the native H9 composition: up to 8 ticks beat ~100 ms each,
+    // while longer gauges spread across the ~900 ms 8-tick burst. Both
+    // start 170 ms after the log so the H4 confirm click finishes first.
+    const tickMs = withLogHaptic ? (to <= 8 ? 100 : Math.max(12, Math.round(900 / Math.max(to, 1)))) : 12;
+    const startTicks = () => {
+      setAnimLit(from);
+      const step = to > from ? 1 : -1;
+      let cur = from;
+      animRef.current = setInterval(() => {
+        cur += step;
+        if (cur === to) {
+          if (animRef.current) clearInterval(animRef.current);
+          animRef.current = null;
+          setAnimLit(null);
+        } else {
+          setAnimLit(cur);
+        }
+      }, tickMs);
+    };
+    if (withLogHaptic) {
+      animTimeoutRef.current = setTimeout(() => {
+        animTimeoutRef.current = null;
+        startTicks();
+        haptics.todayGauge(to);
+      }, 170);
+    } else {
+      startTicks();
+    }
+  }, []);
+
   const load = useCallback(
     async (active: () => boolean) => {
-      const [dayLogs, t, weights, everyLog] = await Promise.all([
-        logsByDate(date),
-        getTargets(),
-        listWeights(),
-        listLogs(),
-      ]);
+      const [t, weights, everyLog] = await Promise.all([getTargets(), listWeights(), listLogs()]);
       if (!active()) return;
-      setLogs(dayLogs);
       setAllLogs(everyLog);
       setTargets(t);
       setWeights(weights);
       const upToDate = weights.filter((w) => w.date <= date);
       setLatestWeight(upToDate.length ? upToDate[upToDate.length - 1] : null);
       setLoaded(true);
+      hasLoadedRef.current = true;
+      loadedDateRef.current = date;
 
-      const dayKcal = sumLogs(dayLogs).kcal;
+      const dayKcal = sumLogs(everyLog.filter((l) => l.date === date)).kcal;
       const newLit = t && t.kcal > 0 ? targetProgress(dayKcal, t.kcal).lit : 0;
       const pulse = consumeLogPulse(date);
-      if (animRef.current) {
-        clearInterval(animRef.current);
-        animRef.current = null;
-      }
-      if (animTimeoutRef.current) {
-        clearTimeout(animTimeoutRef.current);
-        animTimeoutRef.current = null;
-      }
-      const animateTo = (from: number, to: number, withLogHaptic: boolean) => {
-        if (reduceMotionRef.current || from === to) {
-          setAnimLit(null);
-          if (withLogHaptic) {
-            animTimeoutRef.current = setTimeout(() => {
-              animTimeoutRef.current = null;
-              haptics.todayGauge(to);
-            }, 170);
-          }
-          return;
-        }
-        const startTicks = () => {
-          setAnimLit(from);
-          const step = to > from ? 1 : -1;
-          let cur = from;
-          animRef.current = setInterval(() => {
-            cur += step;
-            if (cur === to) {
-              if (animRef.current) clearInterval(animRef.current);
-              animRef.current = null;
-              setAnimLit(null);
-            } else {
-              setAnimLit(cur);
-            }
-          }, tickMs);
-        };
-        // Match the native H9 composition: up to 8 ticks beat ~100 ms each,
-        // while longer gauges spread across the ~900 ms 8-tick burst. Both
-        // start 170 ms after the log so the H4 confirm click finishes first.
-        const tickMs = withLogHaptic ? (to <= 8 ? 100 : Math.max(12, Math.round(900 / Math.max(to, 1)))) : 12;
-        if (withLogHaptic) {
-          animTimeoutRef.current = setTimeout(() => {
-            animTimeoutRef.current = null;
-            startTicks();
-            haptics.todayGauge(to);
-          }, 170);
-        } else {
-          startTicks();
-        }
-      };
+      clearGaugeAnimation();
       if (pulse !== null && t && t.kcal > 0) {
-        animateTo(0, pulse, true);
-      } else if (!reduceMotionRef.current) {
+        // Hold the gauge at the old level until the H9 tick burst starts.
+        if (!reduceMotionRef.current) setAnimLit(0);
+        animateGaugeTo(0, pulse, true);
+        prevLitRef.current = pulse;
+        prevDateRef.current = date;
+        return;
+      }
+      if (!reduceMotionRef.current) {
         const from = prevDateRef.current === date && prevLitRef.current !== null ? prevLitRef.current : 0;
-        animateTo(from, newLit, false);
+        animateGaugeTo(from, newLit, false);
       } else {
         setAnimLit(null);
       }
       prevLitRef.current = newLit;
       prevDateRef.current = date;
     },
-    [date],
+    [animateGaugeTo, clearGaugeAnimation, date],
   );
 
   useEffect(() => {
     setViewedDate(date);
   }, [date]);
 
-  useEffect(() => onDataChanged(() => load(() => true).catch(() => {})), [load]);
+  useEffect(
+    () =>
+      onDataChanged((change) => {
+        if (change.type === 'logAdded') {
+          if (peekLogPulse(date) !== null && !reduceMotionRef.current) setAnimLit(0);
+          setAllLogs((cur) => addLogToList(cur, change.entry));
+          return;
+        }
+        if (change.type === 'logsAdded') {
+          setAllLogs((cur) => addLogsToList(cur, change.entries));
+          return;
+        }
+        if (change.type === 'logUpdated') {
+          if (peekLogPulse(date) !== null && !reduceMotionRef.current) setAnimLit(0);
+          setAllLogs((cur) => replaceLogInList(cur, change.before, change.after));
+          return;
+        }
+        if (change.type === 'logDeleted') {
+          setAllLogs((cur) => removeLogsFromList(cur, [change.entry]));
+          return;
+        }
+        if (change.type === 'logsDeleted') {
+          setAllLogs((cur) => removeLogsFromList(cur, change.entries));
+          return;
+        }
+        load(() => true).catch(() => {});
+      }),
+    [load, date],
+  );
 
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
-      load(() => isActive).catch(() => {});
+      if (!hasLoadedRef.current || loadedDateRef.current !== date) {
+        load(() => isActive).catch(() => {});
+      } else {
+        clearGaugeAnimation();
+        const pulse = consumeLogPulse(date);
+        if (pulse !== null) {
+          if (!reduceMotionRef.current) setAnimLit(0);
+          animateGaugeTo(0, pulse, true);
+          prevLitRef.current = pulse;
+          prevDateRef.current = date;
+        } else {
+          setAnimLit((current) => (current === null ? current : null));
+        }
+      }
       return () => {
         isActive = false;
-        if (animRef.current) {
-          clearInterval(animRef.current);
-          animRef.current = null;
-        }
-        if (animTimeoutRef.current) {
-          clearTimeout(animTimeoutRef.current);
-          animTimeoutRef.current = null;
-        }
+        clearGaugeAnimation();
       };
-    }, [load]),
+    }, [load, date, animateGaugeTo, clearGaugeAnimation]),
   );
+
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = setTimeout(() => {
+      prefetchLibraryCache(listLibraryFoods, listLibraryRecipes);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [loaded]);
+
+  const logs = useMemo(() => allLogs.filter((l) => l.date === date), [allLogs, date]);
 
   const today = todayKey();
   const yesterday = addDaysKey(today, -1);
@@ -192,16 +257,16 @@ export default function TodayScreen() {
       .map((r) => nutrientName(r.key))
       .join(' · ') + (lowCount > 3 ? ` +${lowCount - 3}` : '');
 
-  const deleteEntry = async (entry: LogEntry) => {
+  const deleteEntry = (entry: LogEntry) => {
     if (!entry.id) return;
-    await deleteLog(entry.id);
-    notifyDataChanged();
+    deleteLogSync(entry.id);
+    notifyDataChanged({ type: 'logDeleted', entry });
     showToast({
       message: `Deleted ${entry.name}`,
       actionLabel: 'Undo',
-      onAction: async () => {
-        await restoreLog(entry);
-        notifyDataChanged();
+      onAction: () => {
+        const restoredId = restoreLogSync(entry);
+        notifyDataChanged({ type: 'logAdded', entry: { ...entry, id: restoredId } });
       },
     });
   };
@@ -211,9 +276,9 @@ export default function TodayScreen() {
       showToast({ message: `Nothing logged to copy for ${label}` });
       return;
     }
-    const newIds: number[] = [];
+    const saved: LogEntry[] = [];
     for (const l of source) {
-      const id = await addLog({
+      const entry: LogEntry = {
         date,
         meal: l.meal,
         itemType: l.itemType,
@@ -223,16 +288,17 @@ export default function TodayScreen() {
         unit: l.unit,
         grams: l.grams,
         nutrients: l.nutrients,
-      });
-      newIds.push(id);
+      };
+      const id = await addLog(entry);
+      saved.push({ ...entry, id });
     }
-    await load(() => true);
+    notifyDataChanged({ type: 'logsAdded', entries: saved });
     showToast({
       message: `Copied ${source.length} item${source.length === 1 ? '' : 's'} from yesterday`,
       actionLabel: 'Undo',
       onAction: async () => {
-        for (const id of newIds) await deleteLog(id);
-        await load(() => true);
+        for (const e of saved) if (e.id) await deleteLog(e.id);
+        notifyDataChanged({ type: 'logsDeleted', entries: saved });
       },
     });
   };

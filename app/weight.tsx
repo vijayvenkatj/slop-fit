@@ -200,6 +200,7 @@ export default function WeightScreen() {
     if (measurementsOpen && hasMeasurement) {
       await saveMeasurements(date, values);
     }
+    notifyDataChanged();
     haptics.confirm();
     showToast({
       message: `${prevWeight ? 'Updated' : 'Saved'} weight · ${formatDisplayWeight(kg, weightUnit)} ${weightUnit}`,
