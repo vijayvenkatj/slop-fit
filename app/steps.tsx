@@ -10,26 +10,31 @@ import { onDataChanged, notifyDataChanged } from '@/state/dataEvents';
 import * as haptics from '@/lib/haptics';
 import { addDaysKey, formatShortDate, todayKey } from '@/lib/dates';
 import { deleteSteps, listSteps, setManualSteps } from '@/db/coach';
-import { hasHealthConnectPermission, syncHealthConnectSteps } from '@/lib/healthConnect';
-import { formatNumberGroup } from '@/lib/coach/words';
+import { getStepSource, hasHealthConnectPermission, syncHealthConnectSteps } from '@/lib/healthConnect';
+import type { StepSource } from '@/lib/stepSource';
+
+type StepRowView = { date: string; count: number | null; source: 'manual' | 'health_connect' | null };
 
 export default function StepsScreen() {
   const insets = useSafeAreaInsets();
-  const [rows, setRows] = useState<{ date: string; count: number | null; source: 'manual' | 'health_connect' | null }[]>([]);
+  const [rows, setRows] = useState<StepRowView[]>([]);
+  const [source, setSource] = useState<StepSource>('on');
   const [syncNote, setSyncNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const selected = await getStepSource();
+    setSource(selected);
     const steps = await listSteps();
     const byDate = new Map(steps.map((s) => [s.date, s]));
     const today = todayKey();
-    const list: { date: string; count: number | null; source: 'manual' | 'health_connect' | null }[] = [];
+    const list: StepRowView[] = [];
     for (let i = 0; i < 28; i++) {
       const date = addDaysKey(today, -i);
       const e = byDate.get(date);
       list.push({ date, count: e ? e.count : null, source: e ? e.source : null });
     }
     setRows(list);
-    const perm = await hasHealthConnectPermission();
+    const perm = selected === 'off' || (await hasHealthConnectPermission());
     setSyncNote(perm ? null : 'Health Connect steps read only when access is allowed.');
   }, []);
 
@@ -57,6 +62,13 @@ export default function StepsScreen() {
     await load();
   };
 
+  const today = todayKey();
+  const autoSourceLabel = source === 'samsung' ? 'Samsung Health' : 'Health Connect';
+  const hint =
+    source === 'off'
+      ? 'Manual entry. Type or correct any day.'
+      : `Type or correct any day. A number you type wins over ${autoSourceLabel}.`;
+
   return (
     <View style={[styles.root, { paddingTop: insets.top + 16 }]}>
       <View style={styles.headerRow}>
@@ -65,18 +77,19 @@ export default function StepsScreen() {
       </View>
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <Text style={{ fontSize: 13, color: C.ink2, paddingHorizontal: 4, lineHeight: 18 }}>
-          Type or correct any day. A number you type wins over Health Connect.
+          {hint}
           {syncNote ? ` ${syncNote}` : ''}
         </Text>
         <View style={[styles.card, { paddingVertical: 4, paddingHorizontal: 20 }]}>
           {rows.map((row, idx) => {
-            const today = todayKey();
             const label =
               row.date === today
                 ? 'Today'
                 : row.date === addDaysKey(today, -1)
                   ? 'Yesterday'
                   : formatShortDate(row.date);
+            const sourceLabel =
+              row.source === 'manual' ? 'Typed' : row.source === 'health_connect' ? autoSourceLabel : 'No steps';
             return (
               <View
                 key={row.date}
@@ -84,13 +97,7 @@ export default function StepsScreen() {
               >
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ fontSize: 16 }}>{label}</Text>
-                  <Text style={{ fontSize: 12, color: C.ink2 }}>
-                    {row.source === 'manual'
-                      ? 'Typed'
-                      : row.source === 'health_connect'
-                        ? 'Health Connect'
-                        : 'No steps'}
-                  </Text>
+                  <Text style={{ fontSize: 12, color: C.ink2 }}>{sourceLabel}</Text>
                 </View>
                 <NumberField
                   title={`Steps for ${label}`}

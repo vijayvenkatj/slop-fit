@@ -1,14 +1,22 @@
 import { requireNativeModule } from 'expo-modules-core';
 import { addDaysKey, todayKey } from './dates';
+import {
+  SAMSUNG_CACHE_KEY,
+  STEP_SOURCE_KEY,
+  parseDailyCounts,
+  stepSource,
+  type DailyCount,
+  type StepSource,
+} from './stepSource';
 import { getSetting, setSetting } from '@/db/repo';
-import { listSteps, upsertHealthSteps } from '@/db/coach';
+import { deleteSteps, listSteps, upsertHealthSteps } from '@/db/coach';
 import { notifyDataChanged } from '@/state/dataEvents';
 
 interface NativeHealthConnect {
   isAvailable(): boolean;
   hasStepsPermission(): Promise<boolean>;
   requestStepsPermission(): Promise<boolean>;
-  readDailySteps(startDate: string, endDate: string): Promise<string>;
+  readDailySteps(startDate: string, endDate: string, samsungOnly: boolean): Promise<string>;
   seedTestSteps(entriesJson: string): Promise<boolean>;
 }
 
@@ -19,19 +27,15 @@ try {
   native = null;
 }
 
-export const HEALTH_CONNECT_SETTING_KEY = 'healthConnectSteps';
-export const HEALTH_CONNECT_LAST_READ_KEY = 'healthConnectLastRead';
+const HEALTH_CONNECT_LAST_READ_KEY = 'healthConnectLastRead';
+const SAMSUNG_LAST_READ_KEY = 'samsungLastRead';
 
-function enabledSettingValue(raw: string | null): boolean {
-  return raw !== 'off';
+function lastReadKey(samsung: boolean): string {
+  return samsung ? SAMSUNG_LAST_READ_KEY : HEALTH_CONNECT_LAST_READ_KEY;
 }
 
-export async function isHealthConnectEnabled(): Promise<boolean> {
-  return enabledSettingValue(await getSetting(HEALTH_CONNECT_SETTING_KEY, 'on'));
-}
-
-export async function setHealthConnectEnabled(enabled: boolean): Promise<void> {
-  await setSetting(HEALTH_CONNECT_SETTING_KEY, enabled ? 'on' : 'off');
+export async function getStepSource(): Promise<StepSource> {
+  return stepSource(await getSetting(STEP_SOURCE_KEY));
 }
 
 export function healthConnectAvailable(): boolean {
@@ -61,44 +65,76 @@ export async function requestHealthConnectPermission(): Promise<boolean> {
 }
 
 export interface StepSyncResult {
-  status: 'off' | 'unavailable' | 'permission' | 'ok';
+  status: 'ok' | 'off' | 'unavailable' | 'permission' | 'error' | 'stale';
   days: number;
   changed: boolean;
 }
 
-/** Reads the last 35 days of steps from Health Connect and merges them (manual wins). */
+/**
+ * Reads the last 35 days of deduplicated daily steps from Health Connect.
+ * Health Connect applies source priorities; Samsung-only asks for that origin
+ * alone and keeps its own cache, so the automatic history is never overwritten.
+ */
 export async function syncHealthConnectSteps(): Promise<StepSyncResult> {
-  if (!(await isHealthConnectEnabled())) return { status: 'off', days: 0, changed: false };
+  const source = await getStepSource();
+  if (source === 'off') return { status: 'off', days: 0, changed: false };
   if (!native || !healthConnectAvailable()) return { status: 'unavailable', days: 0, changed: false };
   if (!(await hasHealthConnectPermission())) return { status: 'permission', days: 0, changed: false };
+
   const today = todayKey();
   const start = addDaysKey(today, -34);
-  const raw = await native.readDailySteps(start, today);
-  let entries: { date: string; count: number }[] = [];
+  const samsung = source === 'samsung';
+  let entries: DailyCount[];
   try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) entries = parsed as { date: string; count: number }[];
+    entries = parseDailyCounts(await native.readDailySteps(start, today, samsung));
   } catch {
-    entries = [];
+    return { status: 'error', days: 0, changed: false };
   }
-  await setSetting(HEALTH_CONNECT_LAST_READ_KEY, new Date().toISOString());
+  if ((await getStepSource()) !== source) return { status: 'stale', days: 0, changed: false };
+  await setSetting(lastReadKey(samsung), new Date().toISOString());
+  const days = entries.filter((entry) => entry.count > 0).length;
+
+  if (samsung) {
+    const cache = JSON.stringify(entries);
+    const changed = cache !== (await getSetting(SAMSUNG_CACHE_KEY));
+    if (changed) {
+      await setSetting(SAMSUNG_CACHE_KEY, cache);
+      notifyDataChanged();
+    }
+    return { status: 'ok', days, changed };
+  }
+
   const existing = await listSteps();
-  const byDate = new Map(existing.map((e) => [e.date, e]));
-  const changedEntries = entries.filter((e) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return false;
-    const cur = byDate.get(e.date);
-    if (cur && cur.source === 'manual') return false;
-    return !cur || cur.count !== Math.max(0, Math.round(e.count)) || cur.source !== 'health_connect';
+  const byDate = new Map(existing.map((entry) => [entry.date, entry]));
+  const changedEntries = entries.filter((entry) => {
+    const current = byDate.get(entry.date);
+    if (current && current.source === 'manual') return false;
+    return (
+      !current ||
+      current.count !== Math.max(0, Math.round(entry.count)) ||
+      current.source !== 'health_connect'
+    );
   });
-  if (changedEntries.length > 0) {
-    await upsertHealthSteps(changedEntries);
-    notifyDataChanged();
-  }
-  return { status: 'ok', days: entries.length, changed: changedEntries.length > 0 };
+  const entryDates = new Set(entries.map((entry) => entry.date));
+  const staleDates = existing
+    .filter(
+      (entry) =>
+        entry.source === 'health_connect' &&
+        entry.date >= start &&
+        entry.date <= today &&
+        !entryDates.has(entry.date),
+    )
+    .map((entry) => entry.date);
+  if (changedEntries.length > 0) await upsertHealthSteps(changedEntries);
+  for (const date of staleDates) await deleteSteps(date);
+  const changed = changedEntries.length > 0 || staleDates.length > 0;
+  if (changed) notifyDataChanged();
+  return { status: 'ok', days, changed };
 }
 
 export async function getHealthConnectLastRead(): Promise<string | null> {
-  return getSetting(HEALTH_CONNECT_LAST_READ_KEY, null);
+  const source = await getStepSource();
+  return source === 'off' ? null : getSetting(lastReadKey(source === 'samsung'));
 }
 
 export function formatLastRead(iso: string | null): string {

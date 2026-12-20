@@ -1,5 +1,6 @@
-import { readDayLabels, type DayLabels } from '../lib/coach/weekView';
 import { getDb, getDbSync } from './database';
+import { readDayLabels, type DayLabels } from '../lib/coach/weekView';
+import { SAMSUNG_CACHE_KEY, STEP_SOURCE_KEY, selectedSteps, stepSource } from '../lib/stepSource';
 import {
   listLogs,
   listMeasurements,
@@ -562,11 +563,13 @@ interface StepRow {
 export async function listSteps(): Promise<StepEntry[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<StepRow>('SELECT date, count, source FROM steps ORDER BY date ASC');
-  return rows.map((r) => ({
+  const source = stepSource(await getSetting(STEP_SOURCE_KEY));
+  const samsung = source === 'samsung' ? await getSetting(SAMSUNG_CACHE_KEY) : null;
+  return selectedSteps(rows.map((r): StepEntry => ({
     date: r.date,
     count: Number(r.count) || 0,
     source: r.source === 'health_connect' ? 'health_connect' : 'manual',
-  }));
+  })), source, samsung);
 }
 
 export async function setManualSteps(date: string, count: number): Promise<void> {
@@ -918,16 +921,15 @@ function phaseNewsText(
 }
 
 export async function loadCoachSnapshot(today: string = todayKey()): Promise<CoachSnapshot> {
-  const [tables, logs, weights, measurements, hcSetting, labels] = await Promise.all([
+  const [tables, logs, weights, measurements, labels] = await Promise.all([
     loadCoachTables(),
     listLogs(),
     listWeights(),
     listMeasurements(),
-    getSetting('healthConnectSteps', 'on'),
     getSetting('trainingDayLabels'),
   ]);
   const { profile, plans, checkins, dayFlags, v1Targets } = tables;
-  const steps = hcSetting === 'off' ? tables.steps.filter((s) => s.source === 'manual') : tables.steps;
+  const steps = tables.steps;
   const dayTypeSwaps: DaySwap[] = tables.dayTypes;
   const dayTypesRecord = Object.fromEntries(dayTypeSwaps.map(({ date, type }) => [date, type]));
   const activePlan = plans.find((p) => p.active) ?? null;
@@ -1212,15 +1214,27 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   const bodies = bodyRows(sortedMeasurements);
   const history = timeline ? phaseHistoryRows(timeline, trendSeries, logs) : [];
 
-  // Goal snapshot
+  // Goal snapshot. Explicit Maintain phases use the plan summary card instead.
   let goal: GoalSnapshot | null = null;
-  const targetWeightForGoal =
-    currentPhase && !currentPhase.implicit && currentPhase.phase.endWeightKg !== null
-      ? currentPhase.phase.endWeightKg
-      : currentPhase?.phase.params?.goalWeightKg != null
-        ? currentPhase.phase.params.goalWeightKg
-        : timeline?.goalReached?.weightKg ?? null;
-  if (activePlan && timeline && currentPhase && targetWeightForGoal !== null && todayTrend !== null) {
+  const showGoalProgress = !!currentPhase && !(currentPhase.phase.mode === 'maintain' && !currentPhase.implicit);
+  // A completed phase only carries its target into automatic maintenance.
+  const reachedGoal =
+    currentPhase?.implicit || timeline?.goalReached?.phase === currentPhase?.phase
+      ? timeline?.goalReached
+      : null;
+  const targetWeightForGoal = showGoalProgress
+    ? currentPhase?.phase.endWeightKg ??
+      currentPhase?.phase.params.goalWeightKg ??
+      (currentPhase?.implicit ? reachedGoal?.weightKg ?? null : null)
+    : null;
+  if (
+    activePlan &&
+    timeline &&
+    currentPhase &&
+    showGoalProgress &&
+    targetWeightForGoal !== null &&
+    todayTrend !== null
+  ) {
     const startTrendAtStart = firstPhaseStart
       ? trendOnDate(trendSeries, firstPhaseStart) ??
         trendOnDate(trendSeries, addDaysKey(firstPhaseStart, -1)) ??
@@ -1234,7 +1248,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     const reached =
       currentPhase.implicit ||
       (isGain ? todayTrend >= targetWeightForGoal : todayTrend <= targetWeightForGoal) ||
-      (timeline.goalReached?.date != null && timeline.goalReached.date <= today);
+      (reachedGoal != null && reachedGoal.date <= today);
     const fraction = reached
       ? 1
       : Math.abs(totalSpan) > 0.05
@@ -1261,7 +1275,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
       toGoKg: isGain ? Math.max(0, targetWeightForGoal - todayTrend) : Math.max(0, todayTrend - targetWeightForGoal),
       fraction,
       reached,
-      reachedDate: timeline.goalReached?.date ?? null,
+      reachedDate: reachedGoal?.date ?? null,
       rateText: rateSentence(rate, currentPhase.phase, todayTrend, bodyFatPct),
       goalDate,
       aimRateKg: aimSignedRate,
@@ -1422,20 +1436,12 @@ export function resolveTargetsForDateSync(date: string): Targets {
     if (eUsed === null) {
       eUsed = startingEstimate(profile, trendKg, bodyFatPct, today, null).estimate;
     }
-    const hcSetting = db.getFirstSync<{ value: string }>(
-      "SELECT value FROM settings WHERE key = 'healthConnectSteps'",
+    const source = stepSource(getSettingSync(STEP_SOURCE_KEY));
+    const steps = selectedSteps(
+      db.getAllSync<StepEntry>('SELECT date, count, source FROM steps ORDER BY date ASC'),
+      source,
+      source === 'samsung' ? getSettingSync(SAMSUNG_CACHE_KEY) : null,
     );
-    const hcOff = hcSetting?.value === 'off';
-    const steps = db
-      .getAllSync<{ date: string; count: number; source: string }>(
-        'SELECT date, count, source FROM steps ORDER BY date ASC',
-      )
-      .filter((s) => !hcOff || s.source !== 'health_connect')
-      .map((s) => ({
-        date: s.date,
-        count: Number(s.count) || 0,
-        source: (s.source === 'health_connect' ? 'health_connect' : 'manual') as StepEntry['source'],
-      }));
     const windowDates: string[] = [];
     for (let i = 27; i >= 0; i--) windowDates.push(addDaysKey(today, -i));
     const avg = averageStepsForDates(steps, windowDates);

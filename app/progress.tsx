@@ -29,6 +29,7 @@ import { addDaysKey, daysBetween, todayKey, formatWeekLabel, formatShortDate } f
 import type { LogEntry, Targets } from '@/lib/logs';
 import { loadCoachSnapshot, type CoachSnapshot, type GoalSnapshot } from '@/db/coach';
 import type { AdherenceWeek, BodyRow, StepChartData } from '@/lib/coach/metrics';
+import { goalSummary } from '@/lib/coach/goalSummary';
 import { formatNumberGroup } from '@/lib/coach/words';
 
 function kgText(kg: number, unit: 'kg' | 'lb', decimals = 1): string {
@@ -48,10 +49,16 @@ function GoalCard({
 }) {
   const percent = goal ? Math.round(goal.fraction * 100) : 0;
   if (!goal) {
+    const { title, detail } = goalSummary(snapshot.timeline, (kg) => `${kgText(kg, weightUnit)} ${weightUnit}`);
+    const trend = snapshot.trendRate.weightKg;
+    const caption =
+      snapshot.currentPhase && trend !== null
+        ? `${detail} · ${kgText(trend, weightUnit)} ${weightUnit} now`
+        : detail;
     return (
       <ScalePressable
         accessibilityRole="button"
-        accessibilityLabel="Set a goal"
+        accessibilityLabel={`${title}. ${caption}`}
         android_ripple={{ color: C.rippleDark }}
         scaleTo={0.985}
         onPress={onPress}
@@ -61,10 +68,8 @@ function GoalCard({
           <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>Goal</Text>
           <Icon name="chevronRight" size={18} color={C.ink1} />
         </View>
-        <Text style={{ fontSize: 26, letterSpacing: -0.6 }}>Set a goal</Text>
-        <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
-          Lose, maintain or gain with a weekly check-in and a daily burn that learns from your own data.
-        </Text>
+        <Text style={{ fontSize: 26, letterSpacing: -0.6 }}>{title}</Text>
+        <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>{caption}</Text>
       </ScalePressable>
     );
   }

@@ -15,12 +15,13 @@ import { listMeasurements, getSetting, setSetting } from '@/db/repo';
 import type { Profile, StepMode } from '@/lib/coach/types';
 import { ACTIVITY_WORD } from '@/lib/coach/words';
 import { trainingSummary } from '@/lib/coach/training';
+import { STEP_SOURCES, STEP_SOURCE_KEY, stepSource, stepSourceLabel, type StepSource } from '@/lib/stepSource';
 import {
   formatLastRead,
   getHealthConnectLastRead,
-  isHealthConnectEnabled,
+  getStepSource,
+  hasHealthConnectPermission,
   requestHealthConnectPermission,
-  setHealthConnectEnabled,
   syncHealthConnectSteps,
 } from '@/lib/healthConnect';
 
@@ -37,17 +38,20 @@ export default function CoachSettingsScreen() {
   const [bodyFatText, setBodyFatText] = useState('');
   const [latestBodyFat, setLatestBodyFat] = useState<string | null>(null);
   const [stepDefault, setStepDefault] = useState<StepMode>('live');
-  const [hcEnabled, setHcEnabled] = useState(true);
+  const [source, setSource] = useState<StepSource>('on');
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [hcLastRead, setHcLastRead] = useState<string | null>(null);
+  const sourceLabel = stepSourceLabel(source);
   const [activityOpen, setActivityOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, ms, stepModeRaw, enabled, lastRead] = await Promise.all([
+    const [p, ms, stepModeRaw, selectedSource, lastRead] = await Promise.all([
       getProfile(),
       listMeasurements(),
       getSetting(STEP_DEFAULT_KEY, 'live'),
-      isHealthConnectEnabled(),
+      getStepSource(),
       getHealthConnectLastRead(),
     ]);
     setProfile(p);
@@ -64,7 +68,7 @@ export default function CoachSettingsScreen() {
           : '',
     );
     setStepDefault(validStepMode(stepModeRaw));
-    setHcEnabled(enabled);
+    setSource(selectedSource);
     setHcLastRead(lastRead);
   }, []);
 
@@ -91,26 +95,33 @@ export default function CoachSettingsScreen() {
     }
   };
 
-  const onToggleHc = async (next: boolean) => {
-    if (next) {
-      haptics.toggleOn();
-      await setHealthConnectEnabled(true);
-      setHcEnabled(true);
-      const granted = await requestHealthConnectPermission();
-      if (granted) {
-        await syncHealthConnectSteps().catch(() => {});
-        setHcLastRead(await getHealthConnectLastRead());
-        notifyDataChanged();
-        showToast({ message: 'Steps connected' });
-      } else {
-        notifyDataChanged();
+  const selectSource = async (next: StepSource) => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      if (next !== 'off' && !(await hasHealthConnectPermission()) && !(await requestHealthConnectPermission())) {
         showToast({ message: 'Allow Steps in Health Connect to sync' });
+        return;
       }
-    } else {
-      haptics.toggleOff();
-      await setHealthConnectEnabled(false);
-      setHcEnabled(false);
+      await setSetting(STEP_SOURCE_KEY, next);
+      setSource(next);
+      setHcLastRead(null);
       notifyDataChanged();
+      if (next === 'off') return;
+      const result = await syncHealthConnectSteps();
+      setHcLastRead(await getHealthConnectLastRead());
+      if (result.status === 'stale') return;
+      if (result.status !== 'ok') {
+        showToast({ message: 'Could not sync steps' });
+        return;
+      }
+      if (result.days === 0) {
+        showToast({ message: next === 'samsung' ? 'No Samsung Health steps shared yet' : 'No steps shared yet' });
+      }
+    } catch {
+      showToast({ message: 'Could not sync steps' });
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -210,23 +221,27 @@ export default function CoachSettingsScreen() {
         <View>
           <SectionEyebrow>Steps</SectionEyebrow>
           <View style={[styles.card, { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, gap: 0 }]}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontSize: 16 }}>Read steps from Health Connect</Text>
-                <Text style={{ fontSize: 12, color: C.ink2 }}>
-                  {formatLastRead(hcLastRead)}
-                </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Step source, ${sourceLabel}`}
+              disabled={syncing}
+              onPress={() => {
+                haptics.tap();
+                setSourceOpen(true);
+              }}
+              style={[styles.switchRow, { paddingVertical: 12 }]}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={{ fontSize: 16 }}>Step source</Text>
+                <Text style={{ fontSize: 13, color: C.ink2 }}>{sourceLabel}</Text>
+                {syncing ? (
+                  <Text style={{ fontSize: 12, color: C.ink2 }}>Syncing…</Text>
+                ) : source !== 'off' ? (
+                  <Text style={{ fontSize: 12, color: C.ink2 }}>{formatLastRead(hcLastRead)}</Text>
+                ) : null}
               </View>
-              <Switch
-                accessibilityLabel="Read steps from Health Connect"
-                accessibilityRole="switch"
-                accessibilityState={{ checked: hcEnabled }}
-                value={hcEnabled}
-                onValueChange={(v) => onToggleHc(v).catch(() => {})}
-                trackColor={{ false: C.quiet, true: C.ink1 }}
-                thumbColor={C.bgCard}
-              />
-            </View>
+              <Icon name="chevronRight" size={18} color={C.ink1} />
+            </Pressable>
             <View style={[styles.fieldRow, { borderTopWidth: 1, borderTopColor: C.line }]}>
               <Text style={{ flex: 1, fontSize: 16 }}>Daily step goal</Text>
               <NumberField
@@ -417,6 +432,14 @@ export default function CoachSettingsScreen() {
         ) : null}
       </ScrollView>
 
+      <OptionSheet
+        visible={sourceOpen}
+        title="Step source"
+        selected={source}
+        options={[...STEP_SOURCES]}
+        onSelect={(value) => void selectSource(stepSource(value))}
+        onClose={() => setSourceOpen(false)}
+      />
       <OptionSheet
         visible={activityOpen}
         title="Activity level"

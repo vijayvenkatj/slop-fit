@@ -7,8 +7,9 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.metadata.Metadata
-import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import java.util.UUID
 
@@ -98,29 +100,30 @@ class HealthConnectPlusModule : Module() {
       }
     }
 
-    AsyncFunction("readDailySteps") Coroutine { startDate: String, endDate: String ->
+    AsyncFunction("readDailySteps") Coroutine { startDate: String, endDate: String, samsungOnly: Boolean ->
+      // Aggregate on Health Connect so overlapping phone/watch records are deduplicated
+      // using the user's source priorities. Daily buckets stay on local calendar dates.
       val result = JSONArray()
       try {
-        val health = client()
         val zone = ZoneId.systemDefault()
-        val start = LocalDate.parse(startDate)
-        val end = LocalDate.parse(endDate)
-        var day = start
-        while (!day.isAfter(end)) {
-          val dayStart = day.atStartOfDay(zone).toInstant()
-          val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
-          val response = health.readRecords(
-            ReadRecordsRequest(
-              recordType = StepsRecord::class,
-              timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd),
-            )
+        val origins = if (samsungOnly) setOf(DataOrigin("com.sec.android.app.shealth")) else emptySet()
+        val start = LocalDate.parse(startDate).atStartOfDay(zone).toInstant()
+        val end = LocalDate.parse(endDate).plusDays(1).atStartOfDay(zone).toInstant()
+        val buckets = client().aggregateGroupByPeriod(
+          AggregateGroupByPeriodRequest(
+            metrics = setOf(StepsRecord.COUNT_TOTAL),
+            timeRangeFilter = TimeRangeFilter.between(start, end),
+            timeRangeSlicer = Period.ofDays(1),
+            dataOriginFilter = origins
           )
-          val total = response.records.sumOf { it.count }
-          result.put(JSONObject().put("date", day.toString()).put("count", total))
-          day = day.plusDays(1)
+        )
+        for (bucket in buckets) {
+          val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: continue
+          val date = bucket.startTime.atZone(zone).toLocalDate().toString()
+          result.put(JSONObject().put("date", date).put("count", total))
         }
       } catch (e: Exception) {
-        // Return whatever was read; JS treats an empty list as no step data.
+        // Return an empty list; JS treats it as no readings for this window.
       }
       result.toString()
     }

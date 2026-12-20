@@ -19,6 +19,7 @@ import {
 } from '@/lib/coach/targets';
 import { goalDateForWeight, phaseActionWord, phaseWord } from '@/lib/coach/plans';
 import { formatKgChange, formatPhaseDates } from '@/lib/coach/metrics';
+import { goalSummary } from '@/lib/coach/goalSummary';
 import { formatNumberGroup } from '@/lib/coach/words';
 import { trainingSummary } from '@/lib/coach/training';
 
@@ -140,6 +141,7 @@ export default function PlanScreen() {
   const next = timeline?.next ?? null;
 
   if (!plan || !current) {
+    const summary = goalSummary(timeline, kg => `${kg.toFixed(1)} kg`);
     return (
       <View style={[styles.root, { paddingTop: insets.top + 16 }]}>
         <View style={styles.headerRow}>
@@ -147,9 +149,9 @@ export default function PlanScreen() {
           <Text style={{ flex: 1, fontSize: 18, marginLeft: 10 }}>Your plan</Text>
         </View>
         <View style={[styles.card, { gap: 12, marginTop: 16 }]}>
-          <Text style={{ fontSize: 20 }}>{plan ? 'No phase is active' : 'No plan yet'}</Text>
+          <Text style={{ fontSize: 20 }}>{plan ? summary.title : 'No plan yet'}</Text>
           <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
-            Set a goal to create a plan with calorie and macro targets that update each week.
+            {plan ? summary.detail : 'Set a goal to create a plan with calorie and macro targets that update each week.'}
           </Text>
           <PrimaryButton
             label={plan ? 'Add a phase' : 'Set a goal'}

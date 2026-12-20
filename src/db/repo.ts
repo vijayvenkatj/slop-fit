@@ -835,7 +835,7 @@ export async function setSetting(key: string, value: string): Promise<void> {
 export async function getAllSettings(): Promise<SettingRow[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<SettingRow>('SELECT key, value FROM settings ORDER BY key');
-  return rows.filter((r) => !r.key.startsWith('healthConnectLastRead'));
+  return rows.filter((r) => !r.key.startsWith('healthConnectLastRead') && r.key !== 'samsungLastRead');
 }
 
 export async function getUnitSettings(): Promise<{

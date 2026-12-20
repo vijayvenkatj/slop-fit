@@ -1,5 +1,7 @@
 # SlopFit — summary
 
+Step sources and Progress goal card (2026-12-20): Health Connect steps now come from one deduplicated `aggregateGroupByPeriod` query (`StepsRecord.COUNT_TOTAL`, local calendar-day buckets) instead of summing raw records, so overlapping phone/watch data follows the user's Health Connect source priorities. Coach settings has a Step source selector persisted in the existing `healthConnectSteps` key: Health Connect (automatic), Samsung Health only (`com.sec.android.app.shealth` origin, separate cache) or Manual entry; manual corrections win in every mode, switching sources never destroys automatic history, and stale automatic rows are cleared. The Progress Goal card now shows a saved plan summary (`goalSummary`) whenever a goal-progress snapshot is not available (before the first weigh-in, explicit Maintain, or a plan without an active phase), and only offers Set a goal when no plan exists. Verified on fitness_pixel10: seeded Health Connect days read back on the correct dates (21 Dec 12,500 etc.), Samsung-only and manual sources show/hide steps correctly, a manual value overlays automatic data and clears back to automatic, and Progress shows the saved Maintain summary instead of Set a goal. 146 Jest tests pass; strict TypeScript and release build are clean; `scripts/done.sh` exits 0.
+
 2026-12-20 — Today, food search, recipe logging and week history were updated and checked on fitness_pixel10. The production release passed scripts/done.sh (exit 0, strict TypeScript, 18 suites and 135 tests). The installed APK matched the final build byte for byte. The emulator is back on Today's original data. The past-day labeling question is resolved below. Timing of a subsecond cold start remains unmeasured.
 
 The clean-install sweep used the same release code with a temporary .sweep package suffix to preserve the main install and its local snapshots. Imported 20 rows with zero skips, built Curd with banana, logged all four meals in different units and saved a weigh-in. Saved a folder backup, cleared the temporary app, checked the empty log and restored. The 20 foods, both recipe ingredients and their quantities, one portion, all four log entries, daily total and weigh-in matched. Removed the temporary app. Evidence is in .verify/sweep-{import,recipe,logged,progress,backup,cleared,restored}.png and .verify/final-gate.log.
@@ -23,7 +25,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Done. scripts/done.sh exited 0 after the three improvements. The isolated restore sweep passed and com.fitnesshealth.app is open on fitness_pixel10.
+Done. Step-source aggregation/selector and the Progress goal card are fixed and verified on fitness_pixel10; scripts/done.sh exits 0 and no further work is queued.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
