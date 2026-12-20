@@ -1,5 +1,5 @@
 import type { LogEntry } from '../logs';
-import { addLogsToList, addLogToList, removeLogsFromList, replaceLogInList } from '../logs';
+import { logsForDate, addLogsToList, addLogToList, removeLogsFromList, replaceLogInList } from '../logs';
 
 function entry(id: number, date: string, kcal = 100): LogEntry {
   return {
@@ -55,5 +55,23 @@ describe('in-memory log list updates', () => {
     const logs = [entry(1, '2026-12-20'), entry(2, '2026-12-20'), entry(3, '2026-12-20')];
     expect(sorted(removeLogsFromList(logs, [logs[1]]))).toEqual([1, 3]);
     expect(sorted(removeLogsFromList(logs, [logs[0], logs[2]]))).toEqual([2]);
+  });
+});
+
+describe('logsForDate', () => {
+  const history = [entry(1, '2026-12-01'), entry(2, '2026-12-03'), entry(4, '2026-12-03'), entry(3, '2027-01-01')];
+
+  it('returns only the selected day in display order, including the first and last day', () => {
+    expect(sorted(logsForDate(history, '2026-12-01'))).toEqual([1]);
+    expect(sorted(logsForDate(history, '2026-12-03'))).toEqual([2, 4]);
+    expect(sorted(logsForDate(history, '2027-01-01'))).toEqual([3]);
+  });
+
+  it('leaves gaps empty and reflects an edit moved between dates', () => {
+    const updated = replaceLogInList(history, history[1], { ...history[1], date: '2026-12-02' });
+    expect(logsForDate([], '2026-12-02')).toEqual([]);
+    expect(logsForDate(history, '2026-12-02')).toEqual([]);
+    expect(sorted(logsForDate(updated, '2026-12-02'))).toEqual([2]);
+    expect(sorted(logsForDate(updated, '2026-12-03'))).toEqual([4]);
   });
 });

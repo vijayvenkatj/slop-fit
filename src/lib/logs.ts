@@ -30,6 +30,19 @@ export interface Targets {
   micros: Record<string, number>;
 }
 
+/** SQLite and the optimistic updates both keep (date, id) order. */
+export function logsForDate(logs: readonly LogEntry[], date: string): LogEntry[] {
+  let first = 0;
+  let end = logs.length;
+  while (first < end) {
+    const mid = Math.floor((first + end) / 2);
+    if (logs[mid].date < date) first = mid + 1;
+    else end = mid;
+  }
+  while (end < logs.length && logs[end].date === date) end++;
+  return logs.slice(first, end);
+}
+
 function sortChronological(logs: LogEntry[]): LogEntry[] {
   return [...logs].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;

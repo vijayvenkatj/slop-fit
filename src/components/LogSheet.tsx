@@ -49,6 +49,7 @@ import {
   setSetting,
   updateLogSync,
 } from '@/db/repo';
+import { getViewedDay } from '@/state/viewedDate';
 import { resolveTargetsForDateSync } from '@/db/coach';
 
 interface SourceInfo {
@@ -107,14 +108,6 @@ function quickLabel(n: number, unit: string, isGrams: boolean): string {
   if (n === 0.5) return '½';
   if (n === 1.5) return '1½';
   return String(n);
-}
-
-function targetsEqual(a: Targets, b: Targets): boolean {
-  if (a.kcal !== b.kcal || a.protein !== b.protein || a.carbs !== b.carbs || a.fat !== b.fat) return false;
-  const aKeys = Object.keys(a.micros ?? {});
-  const bMicros = b.micros ?? {};
-  if (aKeys.length !== Object.keys(bMicros).length) return false;
-  return aKeys.every((key) => (a.micros ?? {})[key] === bMicros[key]);
 }
 
 interface InitialState {
@@ -260,9 +253,9 @@ function buildInitialState(input: {
       }
     }
 
-    const targets = resolveTargetsForDateSync(effectiveDate);
-    const dayLogs = logsByDateSync(effectiveDate);
-    const totalNow = sumLogs(dayLogs).kcal;
+    const day = getViewedDay(effectiveDate);
+    const targets = ingredientMode ? null : day?.targets ?? resolveTargetsForDateSync(effectiveDate);
+    const totalNow = ingredientMode ? 0 : day?.kcal ?? sumLogs(logsByDateSync(effectiveDate)).kcal;
     const beforeKcal =
       oldLog && oldLog.date === effectiveDate ? totalNow - oldLog.nutrients.kcal : totalNow;
     return {
@@ -274,7 +267,7 @@ function buildInitialState(input: {
       existingLog: oldLog,
       targets,
       beforeKcal,
-      crossed: getSettingSync(`crossed_${effectiveDate}`, '0') === '1',
+      crossed: !ingredientMode && getSettingSync(`crossed_${effectiveDate}`, '0') === '1',
       error: null,
     };
   } catch {
@@ -373,14 +366,18 @@ export function LogSheet({
     return () => anim.stop();
   }, [animateIn, enter, reduceMotion]);
 
+  const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
-      const nextTargets = resolveTargetsForDateSync(existingLog?.date ?? date);
-      setTargets((prev) => (prev && targetsEqual(prev, nextTargets) ? prev : nextTargets));
-      if (!existingLog) return;
-      const next = sumLogs(logsByDateSync(existingLog.date)).kcal - existingLog.nutrients.kcal;
-      setBeforeKcal((prev) => (prev === next ? prev : next));
-    }, [existingLog]),
+      if (firstFocus.current || ingredientMode) {
+        firstFocus.current = false;
+        return;
+      }
+      const day = getViewedDay(date);
+      setTargets(day?.targets ?? resolveTargetsForDateSync(date));
+      const total = day?.kcal ?? sumLogs(logsByDateSync(date)).kcal;
+      setBeforeKcal(total - (existingLog?.nutrients.kcal ?? 0));
+    }, [date, existingLog, ingredientMode]),
   );
 
   const parsedAmount = useMemo(() => {
@@ -546,7 +543,7 @@ export function LogSheet({
     }
     const snapshot = scaleNutrients(source.per100, conv.grams);
     savingRef.current = true;
-    try {
+    const markSaved = () => {
       let crossedTarget = false;
       if (targets && targets.kcal > 0) {
         const crosses = beforeKcal < targets.kcal && afterKcal >= targets.kcal;
@@ -563,7 +560,10 @@ export function LogSheet({
         const lit = targets ? targetProgress(afterKcal, targets.kcal).lit : 0;
         setLogPulse(date, lit);
       }
+      return crossedTarget;
+    };
 
+    try {
       if (existingLog && existingLog.id) {
         const updated: LogEntry = {
           ...existingLog,
@@ -574,6 +574,7 @@ export function LogSheet({
           nutrients: snapshot,
         };
         updateLogSync(existingLog.id, updated);
+        const crossedTarget = markSaved();
         notifyDataChanged({ type: 'logUpdated', before: existingLog, after: updated });
         if (!crossedTarget) haptics.confirm();
         showToast({
@@ -601,6 +602,7 @@ export function LogSheet({
         nutrients: snapshot,
       };
       const newId = addLogSync(entry);
+      const crossedTarget = markSaved();
       const savedEntry: LogEntry = { ...entry, id: newId };
       notifyDataChanged({ type: 'logAdded', entry: savedEntry });
       if (!crossedTarget) haptics.confirm();
@@ -831,7 +833,7 @@ export function LogSheet({
             ))}
           </View>
 
-          <View style={styles.afterCard}>
+          {!ingredientMode && <View style={styles.afterCard}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ fontSize: 12, color: C.ink2 }}>After this</Text>
               {targets && targets.kcal > 0 ? (
@@ -864,7 +866,7 @@ export function LogSheet({
               y2={14}
               accessibilityLabel={`${pct}% of daily calories after logging`}
             />
-          </View>
+          </View>}
         </ScrollView>
 
         <NumberPad onKey={pressKey} onDeleteLong={clearAmount} keyHeight={52} />

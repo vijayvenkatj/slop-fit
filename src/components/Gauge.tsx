@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './ui';
@@ -6,23 +6,56 @@ import { C } from '@/theme';
 import { formatKcal } from '@/lib/nutrition';
 import { targetProgress } from '@/lib/analytics';
 import { useReduceMotion } from './motion';
+import { consumeLogPulse } from '@/state/logPulse';
+import { todayGauge } from '@/lib/haptics';
 
 const N = 29;
 
-export function gaugeTickPaths(litCount: number): { on: string; off: string } {
-  let on = '';
-  let off = '';
-  for (let i = 0; i < N; i++) {
-    const a = Math.PI + (Math.PI * i) / (N - 1);
-    const x1 = (150 + 104 * Math.cos(a)).toFixed(1);
-    const y1 = (150 + 104 * Math.sin(a)).toFixed(1);
-    const x2 = (150 + 138 * Math.cos(a)).toFixed(1);
-    const y2 = (150 + 138 * Math.sin(a)).toFixed(1);
-    const seg = `M${x1} ${y1}L${x2} ${y2}`;
-    if (i < litCount) on += seg;
-    else off += seg;
-  }
-  return { on, off };
+const segments = Array.from({ length: N }, (_, i) => {
+  const angle = Math.PI + (Math.PI * i) / (N - 1);
+  const point = (radius: number) =>
+    `${(150 + radius * Math.cos(angle)).toFixed(1)} ${(150 + radius * Math.sin(angle)).toFixed(1)}`;
+  return `M${point(104)}L${point(138)}`;
+});
+
+function GaugeTicks({ date, focused, lit }: { date: string; focused: boolean; lit: number }) {
+  const reduce = useReduceMotion();
+  const [shown, setShown] = useState(0);
+  const previousDate = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (!focused) return;
+    const pulse = consumeLogPulse(date);
+    const entering = previousDate.current !== date;
+    previousDate.current = date;
+    const animate = !reduce && lit > 0 && (entering || pulse !== null);
+    setShown(animate ? 0 : lit);
+    if (!animate && pulse === null) return;
+
+    // Give the save confirmation time to finish before starting the tick composition.
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const start = setTimeout(() => {
+      if (pulse !== null) todayGauge(lit);
+      if (!animate) return;
+      const tickMs = pulse === null ? 12 : Math.min(100, Math.round(900 / lit));
+      let count = 0;
+      interval = setInterval(() => {
+        setShown(++count);
+        if (count === lit) clearInterval(interval);
+      }, tickMs);
+    }, pulse === null ? 0 : 170);
+    return () => {
+      clearTimeout(start);
+      clearInterval(interval);
+    };
+  }, [date, focused, lit, reduce]);
+
+  return (
+    <Svg width={300} height={160} viewBox="0 0 300 160">
+      <Path d={segments.slice(shown).join('')} stroke={C.line} strokeWidth={8} strokeLinecap="round" />
+      <Path d={segments.slice(0, shown).join('')} stroke={C.ember} strokeWidth={8} strokeLinecap="round" />
+    </Svg>
+  );
 }
 
 export type GaugeState = 'normal' | 'over' | 'none' | 'firstrun';
@@ -30,14 +63,16 @@ export type GaugeState = 'normal' | 'over' | 'none' | 'firstrun';
 export function Gauge({
   eaten,
   target,
-  litOverride,
+  date,
+  focused,
   state,
   bigOverride,
   smallOverride,
 }: {
   eaten: number;
   target: number | null;
-  litOverride?: number;
+  date: string;
+  focused: boolean;
   state?: GaugeState;
   bigOverride?: string;
   smallOverride?: string;
@@ -45,8 +80,6 @@ export function Gauge({
   const progress = targetProgress(eaten, target);
   const derivedState: GaugeState = !target || target <= 0 ? (state === 'firstrun' ? 'firstrun' : 'none') : eaten > target ? 'over' : 'normal';
   const gaugeState = state === 'firstrun' ? 'firstrun' : derivedState;
-  const lit = litOverride !== undefined ? Math.max(0, Math.min(N, litOverride)) : progress.lit;
-  const { on, off } = gaugeTickPaths(lit);
   const big = bigOverride ?? formatKcal(eaten);
   const small =
     smallOverride ??
@@ -100,10 +133,7 @@ export function Gauge({
   const numberScale = numberAnim.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] });
   return (
     <View style={styles.wrap} accessible accessibilityRole="image" accessibilityLabel={a11y}>
-      <Svg width={300} height={160} viewBox="0 0 300 160">
-        <Path d={off} stroke={C.line} strokeWidth={8} strokeLinecap="round" />
-        <Path d={on} stroke={C.ember} strokeWidth={8} strokeLinecap="round" />
-      </Svg>
+      <GaugeTicks date={date} focused={focused} lit={progress.lit} />
       <Animated.View
         style={[
           styles.center,

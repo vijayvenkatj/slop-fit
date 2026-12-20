@@ -1,5 +1,7 @@
 # SlopFit — summary
 
+Today and logging (L1, L3, L5, D1, H9) now share the selected day's totals. Date navigation uses the sorted log in memory and an explicit Today button. Tick animation updates only the gauge. Recipe ingredients no longer preview a meal. Verified on fitness_pixel10 in .verify/L5-previous.png, L1-warm-log.png and L1-saved.png. Logging Chai changed 195 to 260 and Undo returned to 195. H4 at 10:14:07.308 preceded four LOW_TICK primitives at 10:14:07.701. Scroll and reopen added no effects. TypeScript, 129 Jest tests and both Android builds passed.
+
 v3 training and rest days (2026-12-20): added migration 4 (profile training weekdays/shift, `day_types`, per-phase cycling history), pure `weekTargets()` in `src/lib/coach/training.ts` with 13 Jest tests covering the AGENTS sample numbers (Lose 4 days 2,300/1,810 week 14,630; 3 days rest 1,930; Maintain 2,640 → 2,900/2,290; last week 2,050 → 2,260/1,770; Tue 22 Dec swap [2,300,1,810,1,910,2,400,2,400,1,910,1,900] week 14,630; refeeds outside the balance; 0/7 days; last-day swap; carbs→fat→protein fallback; carb override moving fat; fixed kcal/40% no caps; steps on top; cycling defaults/tomorrow). Added Training days screen (weekday chips, 5/10/15/20%/Other percent or kcal, live targets/macros, Save starts tomorrow), Training days rows in Coach settings and Your plan, Today's ink Training day / outline Rest day pill, other day-type + week-average line, 7-day week strip with phase pill moved to the This week card, day-options swap sheet with effect row and Undo toast, This week screen (week total, legend, 7 day rows with target/delta/eaten/ember ticks, swapped marker), Edit phase More options Training and rest days On/Off switch (hidden until training days are set), v3 check-in Next week split (week average, Training/Rest tiles old→new, Protein/Carbs training/Carbs rest/Fat rows, Use new targets/Keep old/Change plan, history split), and backups round-trip `dayTypes` + training profile/history (pulled JSON and `pm clear` → restore returned the swapped Rest day at 2,101 kcal). H15 routes Confirm on swap and Undo; 126 Jest tests pass; `scripts/done.sh` exits 0. Known gaps/spec readings: past-day relabel from This week (edge note "moves nothing") is not exposed because the model only stores a `day_types` row and not a per-day target snapshot; PSMF cycling switched on uses the same B3 macro shift without an extra cap beyond the no-guardrails rule; see Spec questions.
 
 Earlier work summary and v1/v2 evidence follow below.
@@ -13,7 +15,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Done. `scripts/done.sh` exits 0 with all v1, v2 and v3 requirement IDs and H1–H15 ticked. No further work is queued.
+Reconcile Today and This week for the same dates, verify non-Monday weeks and finish past-day relabeling.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)

@@ -987,13 +987,13 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     return value;
   };
 
+  const stepMap = stepsMap(steps);
   const targetCache = new Map<string, ResolvedTargets>();
   const targetsForDate = (date: string): ResolvedTargets => {
     const cached = targetCache.get(date);
     if (cached) return cached;
     const phaseItem = timeline ? timelinePhaseForDate(timeline, date) : null;
     const phase = phaseItem?.phase ?? null;
-    const stepMapNow = stepsMap(steps);
     const trendForDate = trendOnDate(trendSeries, date) ?? trendKg;
     const resolved = resolveTargetsForDate({
       phase,
@@ -1006,8 +1006,8 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
       steps: {
         hasStepData: burn.hasStepData,
         averageSteps: burn.averageSteps,
-        todaySteps: stepMapNow.get(date)?.count ?? null,
-        yesterdaySteps: stepMapNow.get(addDaysKey(date, -1))?.count ?? null,
+        todaySteps: stepMap.get(date)?.count ?? null,
+        yesterdaySteps: stepMap.get(addDaysKey(date, -1))?.count ?? null,
       },
       swaps: dayTypeSwaps,
     });
@@ -1326,7 +1326,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     waterShiftDates: shifts,
     dayFlags,
     steps,
-    stepMap: stepsMap(steps),
+    stepMap,
     burn,
     burnValues: split,
     currentE,
@@ -1343,7 +1343,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     dayTypes: dayTypesRecord,
     trainingBase,
     todayIncomplete: dayFlags.some((f) => f.date === today && f.incomplete),
-    todaySteps: stepsMap(steps).get(today)?.count ?? null,
+    todaySteps: stepMap.get(today)?.count ?? null,
     stepGoal: profile.stepGoal,
     hasStepData: burn.hasStepData,
     averageSteps: burn.averageSteps,

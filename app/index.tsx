@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dock } from '@/components/Dock';
 import { Gauge } from '@/components/Gauge';
@@ -13,10 +13,9 @@ import { SwipeRow } from '@/components/SwipeRow';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useToast } from '@/state/Toast';
-import { consumeLogPulse, peekLogPulse } from '@/state/logPulse';
 import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
 import { prefetchLibraryCache } from '@/state/libraryCache';
-import { setViewedDate } from '@/state/viewedDate';
+import { setViewedDate, clearViewedDay } from '@/state/viewedDate';
 import { useSheetHiding } from '@/state/Overlay';
 import * as haptics from '@/lib/haptics';
 import {
@@ -34,7 +33,7 @@ import { formatAmount, formatKcal, nutrientName } from '@/lib/nutrition';
 import { microRowsForDay, sumLogs, targetProgress } from '@/lib/analytics';
 import { foodIcon } from '@/lib/foodIcons';
 import type { LogEntry } from '@/lib/logs';
-import { addLogsToList, addLogToList, removeLogsFromList, replaceLogInList } from '@/lib/logs';
+import { logsForDate, addLogsToList, addLogToList, removeLogsFromList, replaceLogInList } from '@/lib/logs';
 import {
   addLog,
   deleteLog,
@@ -73,170 +72,66 @@ export default function TodayScreen() {
   const [date, setDate] = useState(initialDate);
   const [allLogs, setAllLogs] = useState<LogEntry[]>([]);
   const [snapshot, setSnapshot] = useState<CoachSnapshot | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [animLit, setAnimLit] = useState<number | null>(null);
+  const loaded = snapshot !== null;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [dayOptionsOpen, setDayOptionsOpen] = useState(false);
-  const animRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const animTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
-  const reduceMotionRef = useRef(false);
-  const prevLitRef = useRef<number | null>(null);
-  const prevDateRef = useRef<string | null>(null);
-  const hasLoadedRef = useRef(false);
-  const loadedDateRef = useRef<string | null>(null);
   const { showToast } = useToast();
 
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        reduceMotionRef.current = enabled;
-      })
-      .catch(() => {});
-  }, []);
-
-  const clearGaugeAnimation = useCallback(() => {
-    if (animRef.current) {
-      clearInterval(animRef.current);
-      animRef.current = null;
-    }
-    if (animTimeoutRef.current) {
-      clearTimeout(animTimeoutRef.current);
-      animTimeoutRef.current = null;
-    }
-  }, []);
-
-  const animateGaugeTo = useCallback((from: number, to: number, withLogHaptic: boolean) => {
-    if (reduceMotionRef.current || from === to) {
-      setAnimLit(null);
-      if (withLogHaptic) {
-        animTimeoutRef.current = setTimeout(() => {
-          animTimeoutRef.current = null;
-          haptics.todayGauge(to);
-        }, 170);
+    let revision = 0;
+    let logRevision = 0;
+    let currentDay = todayKey();
+    const reload = async () => {
+      const request = ++revision;
+      const logsAtStart = logRevision;
+      clearViewedDay();
+      try {
+        const next = await loadCoachSnapshot(currentDay);
+        if (request !== revision) return;
+        setSnapshot(next);
+        if (logsAtStart === logRevision) setAllLogs(next.logs);
+        setLoadFailed(false);
+      } catch {
+        if (request === revision) setLoadFailed(true);
       }
-      return;
-    }
-    // Match the native H9 composition: up to 8 ticks beat ~100 ms each,
-    // while longer gauges spread across the ~900 ms 8-tick burst. Both
-    // start 170 ms after the log so the H4 confirm click finishes first.
-    const tickMs = withLogHaptic ? (to <= 8 ? 100 : Math.max(12, Math.round(900 / Math.max(to, 1)))) : 12;
-    const startTicks = () => {
-      setAnimLit(from);
-      const step = to > from ? 1 : -1;
-      let cur = from;
-      animRef.current = setInterval(() => {
-        cur += step;
-        if (cur === to) {
-          if (animRef.current) clearInterval(animRef.current);
-          animRef.current = null;
-          setAnimLit(null);
-        } else {
-          setAnimLit(cur);
-        }
-      }, tickMs);
     };
-    if (withLogHaptic) {
-      animTimeoutRef.current = setTimeout(() => {
-        animTimeoutRef.current = null;
-        startTicks();
-        haptics.todayGauge(to);
-      }, 170);
-    } else {
-      startTicks();
-    }
-  }, []);
 
-  const load = useCallback(
-    async (active: () => boolean) => {
-      const snap = await loadCoachSnapshot(todayKey());
-      if (!active()) return;
-      setSnapshot(snap);
-      setAllLogs(snap.logs);
-      setLoaded(true);
-      hasLoadedRef.current = true;
-      loadedDateRef.current = date;
-      const dayTargets = snap.targetsForDate(date).targets;
-      const dayKcal = sumLogs(snap.logs.filter((l) => l.date === date)).kcal;
-      const newLit = dayTargets.kcal > 0 ? targetProgress(dayKcal, dayTargets.kcal).lit : 0;
-      const pulse = consumeLogPulse(date);
-      clearGaugeAnimation();
-      if (pulse !== null && dayTargets.kcal > 0) {
-        if (!reduceMotionRef.current) setAnimLit(0);
-        animateGaugeTo(0, pulse, true);
-        prevLitRef.current = pulse;
-        prevDateRef.current = date;
+    void reload();
+    const unsubscribe = onDataChanged((change) => {
+      if (change.type === 'default') {
+        void reload();
         return;
       }
-      if (!reduceMotionRef.current) {
-        const from = prevDateRef.current === date && prevLitRef.current !== null ? prevLitRef.current : 0;
-        animateGaugeTo(from, newLit, false);
-      } else {
-        setAnimLit(null);
-      }
-      prevLitRef.current = newLit;
-      prevDateRef.current = date;
-    },
-    [animateGaugeTo, clearGaugeAnimation, date],
-  );
+      logRevision++;
+      setAllLogs((logs) => {
+        switch (change.type) {
+          case 'logAdded': return addLogToList(logs, change.entry);
+          case 'logsAdded': return addLogsToList(logs, change.entries);
+          case 'logUpdated': return replaceLogInList(logs, change.before, change.after);
+          case 'logDeleted': return removeLogsFromList(logs, [change.entry]);
+          case 'logsDeleted': return removeLogsFromList(logs, change.entries);
+        }
+      });
+    });
 
-  useEffect(() => {
-    setViewedDate(date);
-  }, [date]);
-
-  useEffect(
-    () =>
-      onDataChanged((change) => {
-        if (change.type === 'logAdded') {
-          if (peekLogPulse(date) !== null && !reduceMotionRef.current) setAnimLit(0);
-          setAllLogs((cur) => addLogToList(cur, change.entry));
-          return;
-        }
-        if (change.type === 'logsAdded') {
-          setAllLogs((cur) => addLogsToList(cur, change.entries));
-          return;
-        }
-        if (change.type === 'logUpdated') {
-          if (peekLogPulse(date) !== null && !reduceMotionRef.current) setAnimLit(0);
-          setAllLogs((cur) => replaceLogInList(cur, change.before, change.after));
-          return;
-        }
-        if (change.type === 'logDeleted') {
-          setAllLogs((cur) => removeLogsFromList(cur, [change.entry]));
-          return;
-        }
-        if (change.type === 'logsDeleted') {
-          setAllLogs((cur) => removeLogsFromList(cur, change.entries));
-          return;
-        }
-        load(() => true).catch(() => {});
-      }),
-    [load, date],
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      let isActive = true;
-      if (!hasLoadedRef.current || loadedDateRef.current !== date) {
-        load(() => isActive).catch(() => {});
-      } else {
-        clearGaugeAnimation();
-        const pulse = consumeLogPulse(date);
-        if (pulse !== null) {
-          if (!reduceMotionRef.current) setAnimLit(0);
-          animateGaugeTo(0, pulse, true);
-          prevLitRef.current = pulse;
-          prevDateRef.current = date;
-        } else {
-          setAnimLit((current) => (current === null ? current : null));
-        }
-      }
-      return () => {
-        isActive = false;
-        clearGaugeAnimation();
-      };
-    }, [load, date, animateGaugeTo, clearGaugeAnimation]),
-  );
+    const foreground = AppState.addEventListener('change', (state) => {
+      const now = todayKey();
+      if (state !== 'active' || currentDay === now) return;
+      const previous = currentDay;
+      currentDay = now;
+      setDate((selected) => selected === previous ? now : selected);
+      void reload();
+    });
+    return () => {
+      revision++;
+      foreground.remove();
+      unsubscribe();
+      clearViewedDay();
+    };
+  }, [retry]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -251,7 +146,7 @@ export default function TodayScreen() {
     handleCoachOpenHaptics(snapshot).catch(() => {});
   }, [snapshot, isFocused]);
 
-  const logs = useMemo(() => allLogs.filter((l) => l.date === date), [allLogs, date]);
+  const logs = useMemo(() => logsForDate(allLogs, date), [allLogs, date]);
 
   const today = todayKey();
   const yesterday = addDaysKey(today, -1);
@@ -303,7 +198,10 @@ export default function TodayScreen() {
     stepMode === 'live' && snapshot ? Math.round(snapshot.profile.kcalPerStepKg * stepTrendKg * extraSteps) : 0;
   const stepsGoalReached = stepPlannedGoal > 0 && todayStepsCount >= stepPlannedGoal;
   const showCheckinPrompt = date === today && !!snapshot?.checkinDue;
-  const totals = sumLogs(logs);
+  const totals = useMemo(() => sumLogs(logs), [logs]);
+  useLayoutEffect(() => {
+    setViewedDate(date, targets, totals.kcal);
+  }, [date, targets, totals.kcal]);
   const progress = targetProgress(totals.kcal, targets?.kcal ?? null);
   const microRows = microRowsForDay(totals, targets?.micros);
   const lowRows = microRows.targeted.filter((r) => r.low && r.amount > 0);
@@ -537,11 +435,35 @@ export default function TodayScreen() {
           <RoundButton
             icon="back"
             label="Previous day"
-            onPress={() => setDate(addDaysKey(date, -1))}
+            onPress={() => setDate((selected) => addDaysKey(selected, -1))}
           />
+          {date !== today && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Jump to today"
+              android_ripple={{ color: C.rippleDark }}
+              style={styles.todayButton}
+              onPress={() => {
+                haptics.tap();
+                setDate(today);
+              }}
+            >
+              <Text style={{ fontSize: 14 }}>Today</Text>
+            </Pressable>
+          )}
           <RoundButton icon="dots" label="Day options" onPress={() => setDayOptionsOpen(true)} />
         </View>
 
+        {loadFailed && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading this day"
+            onPress={() => setRetry((n) => n + 1)}
+            style={styles.card}
+          >
+            <Text>Couldn’t refresh this day. Tap to retry.</Text>
+          </Pressable>
+        )}
         {!loaded ? null : (
           <>
             {showCheckinPrompt ? (
@@ -608,7 +530,7 @@ export default function TodayScreen() {
                   <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
                 )}
               </View>
-              <Gauge eaten={totals.kcal} target={targets?.kcal ?? null} litOverride={animLit ?? undefined} />
+              <Gauge eaten={totals.kcal} target={targets?.kcal ?? null} date={date} focused={isFocused} />
               {targets && targets.kcal > 0 ? (
                 <View style={styles.leftPill}>
                   <Text style={{ fontSize: 14 }}>
@@ -1071,8 +993,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 12,
   },
+  todayButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    backgroundColor: C.bgCard,
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    overflow: 'hidden',
+  },
   headerRow: {
-    height: 56,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

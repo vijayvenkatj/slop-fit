@@ -19,12 +19,3 @@ export function consumeLogPulse(date: string): number | null {
   pulse = null;
   return lit;
 }
-
-export function peekLogPulse(date: string): number | null {
-  if (!pulse || pulse.date !== date) return null;
-  if (Date.now() - pulse.ts > 8000) {
-    pulse = null;
-    return null;
-  }
-  return pulse.lit;
-}
