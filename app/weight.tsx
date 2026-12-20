@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoundButton, PrimaryButton } from '@/components/Buttons';
 import { NumberPad } from '@/components/NumberPad';
+import { PopValue } from '@/components/motion';
 import { Segmented } from '@/components/Segmented';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { FieldInput, Icon, Text } from '@/components/ui';
@@ -260,7 +261,8 @@ export default function WeightScreen() {
               silent
               onPress={() => stepWeight(-0.1)}
             />
-            <View
+            <PopValue
+              value={input}
               accessible
               accessibilityRole="text"
               accessibilityLabel={`${input || '0'} ${weightUnit === 'kg' ? 'kilograms' : 'pounds'}`}
@@ -268,7 +270,7 @@ export default function WeightScreen() {
             >
               <Text style={styles.bigNum}>{input === '' ? '0' : input}</Text>
               <Text style={styles.bigUnit}>{weightUnit}</Text>
-            </View>
+            </PopValue>
             <RoundButton
               icon="plus"
               label={`Increase weight by 0.1 ${stepperLabel}`}

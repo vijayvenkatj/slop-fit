@@ -8,6 +8,7 @@ import { TickBar } from '@/components/TickBar';
 import { RoundButton } from '@/components/Buttons';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { TrendsCard } from '@/components/TrendsCard';
+import { Reveal, ScalePressable } from '@/components/motion';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -53,6 +54,7 @@ export default function TodayScreen() {
   const [animLit, setAnimLit] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const animRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const animTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
   const reduceMotionRef = useRef(false);
   const prevLitRef = useRef<number | null>(null);
@@ -92,27 +94,49 @@ export default function TodayScreen() {
         clearInterval(animRef.current);
         animRef.current = null;
       }
+      if (animTimeoutRef.current) {
+        clearTimeout(animTimeoutRef.current);
+        animTimeoutRef.current = null;
+      }
       const animateTo = (from: number, to: number, withLogHaptic: boolean) => {
         if (reduceMotionRef.current || from === to) {
           setAnimLit(null);
-          if (withLogHaptic) setTimeout(() => haptics.todayGauge(to), 170);
+          if (withLogHaptic) {
+            animTimeoutRef.current = setTimeout(() => {
+              animTimeoutRef.current = null;
+              haptics.todayGauge(to);
+            }, 170);
+          }
           return;
         }
-        setAnimLit(from);
-        // Let the H4 confirm click finish before the gauge tick burst starts.
-        if (withLogHaptic) setTimeout(() => haptics.todayGauge(to), 170);
-        const step = to > from ? 1 : -1;
-        let cur = from;
-        animRef.current = setInterval(() => {
-          cur += step;
-          if (cur === to) {
-            if (animRef.current) clearInterval(animRef.current);
-            animRef.current = null;
-            setAnimLit(null);
-          } else {
-            setAnimLit(cur);
-          }
-        }, 12);
+        const startTicks = () => {
+          setAnimLit(from);
+          const step = to > from ? 1 : -1;
+          let cur = from;
+          animRef.current = setInterval(() => {
+            cur += step;
+            if (cur === to) {
+              if (animRef.current) clearInterval(animRef.current);
+              animRef.current = null;
+              setAnimLit(null);
+            } else {
+              setAnimLit(cur);
+            }
+          }, tickMs);
+        };
+        // Match the native H9 composition: up to 8 ticks beat ~100 ms each,
+        // while longer gauges spread across the ~900 ms 8-tick burst. Both
+        // start 170 ms after the log so the H4 confirm click finishes first.
+        const tickMs = withLogHaptic ? (to <= 8 ? 100 : Math.max(12, Math.round(900 / Math.max(to, 1)))) : 12;
+        if (withLogHaptic) {
+          animTimeoutRef.current = setTimeout(() => {
+            animTimeoutRef.current = null;
+            startTicks();
+            haptics.todayGauge(to);
+          }, 170);
+        } else {
+          startTicks();
+        }
       };
       if (pulse !== null && t && t.kcal > 0) {
         animateTo(0, pulse, true);
@@ -143,6 +167,10 @@ export default function TodayScreen() {
         if (animRef.current) {
           clearInterval(animRef.current);
           animRef.current = null;
+        }
+        if (animTimeoutRef.current) {
+          clearTimeout(animTimeoutRef.current);
+          animTimeoutRef.current = null;
         }
       };
     }, [load]),
@@ -296,10 +324,12 @@ export default function TodayScreen() {
 
         {!loaded ? null : (
           <>
-            <Pressable
+            <Reveal delay={0}>
+            <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Calories detail"
               android_ripple={{ color: C.rippleDark }}
+              scaleTo={0.985}
               onPress={() => {
                 haptics.tap();
                 router.push({ pathname: '/nutrition', params: { date } } as never);
@@ -335,15 +365,17 @@ export default function TodayScreen() {
                   <Text style={{ fontSize: 14 }}>Set a target</Text>
                 </Pressable>
               )}
-            </Pressable>
+            </ScalePressable>
+            </Reveal>
 
-            <View style={styles.tileGrid}>
+            <Reveal delay={45} style={styles.tileGrid}>
               {macroTiles.map((t) => (
-                <Pressable
+                <ScalePressable
                   key={t.name}
                   accessibilityRole="button"
                   accessibilityLabel={`${t.name} ${t.val}${t.unit}`}
                   android_ripple={{ color: C.rippleDark }}
+                  scaleTo={0.96}
                   onPress={() => {
                     haptics.tap();
                     t.onPress();
@@ -380,16 +412,20 @@ export default function TodayScreen() {
                       />
                     ) : null}
                   </View>
-                </Pressable>
+                </ScalePressable>
               ))}
-            </View>
+            </Reveal>
 
-            <TrendsCard logs={allLogs} weights={weights} targets={targets} weightUnit={weightUnit} />
+            <Reveal delay={90}>
+              <TrendsCard logs={allLogs} weights={weights} targets={targets} weightUnit={weightUnit} />
+            </Reveal>
 
-            <Pressable
+            <Reveal delay={130}>
+            <ScalePressable
               accessibilityRole="button"
               accessibilityLabel={lowCount > 0 ? `Micronutrients, ${lowCount} low: ${lowNames}` : 'Micronutrients'}
               android_ripple={{ color: C.rippleDark }}
+              scaleTo={0.98}
               onPress={() => {
                 haptics.tap();
                 router.push({ pathname: '/nutrition', params: { date } } as never);
@@ -411,14 +447,17 @@ export default function TodayScreen() {
                 </View>
               ) : null}
               <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
-            </Pressable>
+            </ScalePressable>
+            </Reveal>
 
+            <Reveal delay={160}>
             <View style={styles.mealsHeader}>
               <Text style={{ fontSize: 26, letterSpacing: -0.5 }}>Meals</Text>
-              <Pressable
+              <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel="Copy yesterday"
                 android_ripple={{ color: C.rippleDark }}
+                scaleTo={0.95}
                 onPress={() => {
                   haptics.tap();
                   copyYesterdayAll();
@@ -428,24 +467,27 @@ export default function TodayScreen() {
                 <Text style={{ fontSize: 14 }} numberOfLines={1}>
                   Copy yesterday
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </View>
+            </Reveal>
 
-            {MEAL_ORDER.map((meal) => {
+            {MEAL_ORDER.map((meal, mealIdx) => {
               const items = logs.filter((l) => l.meal === meal);
               const sub = sumLogs(items);
               if (items.length === 0) {
                 return (
-                  <View key={meal} style={styles.emptyMeal}>
+                  <Reveal key={meal} delay={190 + mealIdx * 35}>
+                  <View style={styles.emptyMeal}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <Text style={{ fontSize: 18 }}>{MEAL_NAMES[meal]}</Text>
                       <Text style={{ fontSize: 13, color: C.ink2 }}>Nothing logged</Text>
                     </View>
                     <View style={styles.twoCol}>
-                      <Pressable
+                      <ScalePressable
                         accessibilityRole="button"
                         accessibilityLabel={`Add to ${MEAL_NAMES[meal]}`}
                         android_ripple={{ color: C.rippleLight }}
+                        scaleTo={0.96}
                         onPress={() => {
                           haptics.tap();
                           router.push({ pathname: '/search', params: { date, meal } } as never);
@@ -460,11 +502,12 @@ export default function TodayScreen() {
                         >
                           + Add food
                         </Text>
-                      </Pressable>
-                      <Pressable
+                      </ScalePressable>
+                      <ScalePressable
                         accessibilityRole="button"
                         accessibilityLabel={`Same as yesterday ${MEAL_NAMES[meal]}`}
                         android_ripple={{ color: C.rippleDark }}
+                        scaleTo={0.96}
                         onPress={() => {
                           haptics.tap();
                           copyMeal(meal);
@@ -479,13 +522,15 @@ export default function TodayScreen() {
                         >
                           Same as yesterday
                         </Text>
-                      </Pressable>
+                      </ScalePressable>
                     </View>
                   </View>
+                  </Reveal>
                 );
               }
               return (
-                <View key={meal} style={styles.card}>
+                <Reveal key={meal} delay={190 + mealIdx * 35}>
+                <View style={styles.card}>
                   <View style={styles.mealHeader}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ fontSize: 20 }} numberOfLines={1}>
@@ -499,10 +544,11 @@ export default function TodayScreen() {
                       {formatKcal(sub.kcal)}{' '}
                       <Text style={{ color: C.ink2, fontSize: 13 }}>kcal</Text>
                     </Text>
-                    <Pressable
+                    <ScalePressable
                       accessibilityRole="button"
                       accessibilityLabel={`Add to ${MEAL_NAMES[meal]}`}
                       android_ripple={{ color: C.rippleDark }}
+                      scaleTo={0.94}
                       onPress={() => {
                         haptics.tap();
                         router.push({ pathname: '/search', params: { date, meal } } as never);
@@ -511,7 +557,7 @@ export default function TodayScreen() {
                     >
                       <Icon name="plus" size={14} color={C.ink1} strokeWidth={2.2} />
                       <Text style={{ fontSize: 14, fontWeight: '500' }}>Add</Text>
-                    </Pressable>
+                    </ScalePressable>
                   </View>
                   {items.map((it) => (
                     <SwipeRow key={it.id} onDelete={() => deleteEntry(it)}>
@@ -551,6 +597,7 @@ export default function TodayScreen() {
                     </SwipeRow>
                   ))}
                 </View>
+                </Reveal>
               );
             })}
           </>

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { ScalePressable } from './motion';
 import { Text, Icon } from './ui';
 import { TickBar } from './TickBar';
 import { Sparkline } from './Sparkline';
@@ -51,10 +52,11 @@ export function TrendsCard({
     `Days logged ${streak.last7} of 7 and ${streak.last30} of 30.`;
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
       android_ripple={{ color: C.rippleDark }}
+      scaleTo={0.985}
       onPress={() => {
         haptics.tap();
         router.replace('/progress' as never);
@@ -156,7 +158,7 @@ export function TrendsCard({
           <Text style={styles.sub} numberOfLines={1}>{streak.last30}/30 · 30d</Text>
         </View>
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

@@ -1,8 +1,9 @@
-import React from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './ui';
 import { C } from '@/theme';
 import * as haptics from '@/lib/haptics';
+import { useReduceMotion } from './motion';
 
 export interface SegmentOption<T extends string> {
   label: string;
@@ -31,10 +32,54 @@ export function Segmented<T extends string>({
   const radius = height / 2;
   const padding = 4;
   const itemRadius = radius - padding;
+  const reduce = useReduceMotion();
+  const [trackWidth, setTrackWidth] = useState(width ?? 0);
+  const thumbX = useRef(new Animated.Value(0)).current;
+  const laidOut = useRef(false);
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((opt) => opt.value === value),
+  );
+  const contentWidth = Math.max(0, trackWidth - padding * 2);
+  const itemWidth = contentWidth > 0 ? contentWidth / options.length : 0;
+  const targetX = activeIndex * itemWidth;
+
+  useEffect(() => {
+    if (itemWidth <= 0) return;
+    if (!laidOut.current) {
+      laidOut.current = true;
+      thumbX.setValue(targetX);
+      return;
+    }
+    if (reduce) {
+      thumbX.setValue(targetX);
+      return;
+    }
+    const anim = Animated.spring(thumbX, {
+      toValue: targetX,
+      useNativeDriver: true,
+      speed: 22,
+      bounciness: 3,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [itemWidth, reduce, targetX, thumbX]);
+
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0 && Math.abs(w - trackWidth) > 0.5) {
+          if (!laidOut.current) {
+            const initialItemWidth = (w - padding * 2) / options.length;
+            thumbX.setValue(activeIndex * Math.max(0, initialItemWidth));
+            laidOut.current = true;
+          }
+          setTrackWidth(w);
+        }
+      }}
       style={[
         styles.track,
         {
@@ -46,6 +91,22 @@ export function Segmented<T extends string>({
         style,
       ]}
     >
+      {itemWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.thumb,
+            {
+              left: padding,
+              top: padding,
+              width: itemWidth,
+              height: height - padding * 2,
+              borderRadius: itemRadius,
+              transform: [{ translateX: thumbX }],
+            },
+          ]}
+        />
+      ) : null}
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -54,7 +115,7 @@ export function Segmented<T extends string>({
             accessibilityRole="button"
             accessibilityLabel={opt.label}
             accessibilityState={{ selected: active }}
-            android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
+            android_ripple={{ color: active ? C.rippleLight : C.rippleDark, borderless: false }}
             onPress={() => {
               if (!active) {
                 haptics.segmentTick();
@@ -63,11 +124,7 @@ export function Segmented<T extends string>({
             }}
             style={({ pressed }) => [
               styles.item,
-              {
-                borderRadius: itemRadius,
-                backgroundColor: active ? C.ink1 : 'transparent',
-                overflow: 'hidden',
-              },
+              { borderRadius: itemRadius, overflow: 'hidden' },
               pressed && !active && { opacity: 0.7 },
             ]}
           >
@@ -85,6 +142,11 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
     backgroundColor: C.bgTrack,
+    overflow: 'hidden',
+  },
+  thumb: {
+    position: 'absolute',
+    backgroundColor: C.ink1,
   },
   item: {
     flex: 1,

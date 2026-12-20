@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, RoundButton } from '@/components/Buttons';
 import { MealChips } from '@/components/MealChips';
+import { PopValue } from '@/components/motion';
 import { NumberPad } from '@/components/NumberPad';
 import { TickBar } from '@/components/TickBar';
 import { Text } from '@/components/ui';
@@ -642,7 +643,8 @@ export default function LogScreen() {
                 iconSize={18}
                 strokeWidth={2}
               />
-              <View
+              <PopValue
+                value={amount}
                 style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}
                 accessible
                 accessibilityRole="text"
@@ -650,7 +652,7 @@ export default function LogScreen() {
               >
                 <Text style={styles.bigNum}>{amount === '' ? '0' : amount}</Text>
                 <Text style={styles.bigUnit}>{unit}</Text>
-              </View>
+              </PopValue>
               <RoundButton
                 icon="plus"
                 label="Increase amount"

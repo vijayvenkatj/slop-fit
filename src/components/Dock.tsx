@@ -1,8 +1,9 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, Text, type IconName } from './ui';
+import { Icon, type IconName } from './ui';
+import { ScalePressable, useReduceMotion } from './motion';
 import * as haptics from '@/lib/haptics';
 import { C } from '@/theme';
 import { todayKey } from '@/lib/dates';
@@ -41,24 +42,61 @@ function defaultMealParam(): string {
   return 'dinner';
 }
 
-function DockTabButton({ tab, active }: { tab: { id: DockTab; label: string; route: string }; active: boolean }) {
+function DockTabButton({
+  tab,
+  active,
+}: {
+  tab: { id: DockTab; label: string; route: string };
+  active: boolean;
+}) {
+  const reduce = useReduceMotion();
+  const dotScale = useRef(new Animated.Value(active ? 0.4 : 0)).current;
+  const iconScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (reduce) {
+      dotScale.setValue(active ? 1 : 0);
+      iconScale.setValue(active ? 1.06 : 1);
+      return;
+    }
+    if (active) {
+      Animated.parallel([
+        Animated.spring(dotScale, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 9 }),
+        Animated.spring(iconScale, { toValue: 1.06, useNativeDriver: true, speed: 20, bounciness: 5 }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(dotScale, { toValue: 0, duration: 130, useNativeDriver: true }),
+        Animated.spring(iconScale, { toValue: 1, useNativeDriver: true, speed: 24, bounciness: 2 }),
+      ]).start();
+    }
+  }, [active, dotScale, iconScale, reduce]);
+
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={tab.label}
       accessibilityState={{ selected: active }}
       android_ripple={{ color: C.rippleLight, borderless: true }}
+      scaleTo={0.9}
       onPress={() => {
         if (!active) {
           haptics.tap();
           router.replace(tab.route as never);
         }
       }}
-      style={({ pressed }) => [styles.tab, pressed && { opacity: 0.75 }]}
+      style={styles.tab}
     >
-      <Icon name={dockIcon(tab.id)} size={22} color={active ? C.inkInverse : C.dockIdle} strokeWidth={1.8} />
-      <View style={[styles.dot, { backgroundColor: active ? C.inkInverse : 'transparent' }]} />
-    </Pressable>
+      <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+        <Icon name={dockIcon(tab.id)} size={22} color={active ? C.inkInverse : C.dockIdle} strokeWidth={1.8} />
+      </Animated.View>
+      <Animated.View
+        style={[
+          styles.dot,
+          { backgroundColor: active ? C.inkInverse : 'transparent', transform: [{ scale: dotScale }] },
+        ]}
+      />
+    </ScalePressable>
   );
 }
 
@@ -69,10 +107,11 @@ export function Dock({ active }: { active: DockTab }) {
       {LEFT.map((t) => (
         <DockTabButton key={t.id} tab={t} active={active === t.id} />
       ))}
-      <Pressable
+      <ScalePressable
         accessibilityRole="button"
         accessibilityLabel="Log food"
         android_ripple={{ color: C.rippleDark, borderless: true }}
+        scaleTo={0.9}
         onPress={() => {
           haptics.tap();
           router.push({
@@ -86,7 +125,7 @@ export function Dock({ active }: { active: DockTab }) {
         style={styles.plus}
       >
         <Icon name="plus" size={22} color={C.ink1} strokeWidth={2.4} />
-      </Pressable>
+      </ScalePressable>
       {RIGHT.map((t) => (
         <DockTabButton key={t.id} tab={t} active={active === t.id} />
       ))}

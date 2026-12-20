@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui';
+import { useReduceMotion } from '@/components/motion';
 import { C } from '@/theme';
 import * as haptics from '@/lib/haptics';
 
@@ -27,35 +28,77 @@ export function useToast() {
 function ToastHost({
   toast,
   onAction,
+  onExpire,
 }: {
   toast: ToastState;
   onAction: () => void;
+  onExpire: (id: number) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(14)).current;
+  const reduce = useReduceMotion();
+  const opacity = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(reduce ? 0 : 16)).current;
+  const scale = useRef(new Animated.Value(reduce ? 1 : 0.94)).current;
+
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [opacity, translateY]);
+    if (!reduce) {
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 190,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          speed: 22,
+          bounciness: 5,
+        }),
+        Animated.spring(scale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 22,
+          bounciness: 6,
+        }),
+      ]).start();
+    }
+    let exit: Animated.CompositeAnimation | null = null;
+    const timer = setTimeout(() => {
+      if (reduce) {
+        onExpire(toast.id);
+        return;
+      }
+      exit = Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: 160,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, { toValue: 8, duration: 160, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 0.97, duration: 160, useNativeDriver: true }),
+      ]);
+      exit.start(({ finished }) => {
+        if (finished) onExpire(toast.id);
+      });
+    }, toast.duration ?? 4000);
+    return () => {
+      clearTimeout(timer);
+      exit?.stop();
+    };
+  }, [opacity, onExpire, reduce, scale, toast.duration, toast.id, translateY]);
+
   return (
     <Animated.View
       pointerEvents="box-none"
       style={[
         styles.host,
-        { bottom: insets.bottom + 8 + 64 + 12, opacity, transform: [{ translateY }] },
+        {
+          bottom: insets.bottom + 8 + 64 + 12,
+          opacity,
+          transform: [{ translateY }, { scale }],
+        },
       ]}
     >
       <View style={styles.toast} accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLabel={toast.message}>
@@ -82,25 +125,14 @@ function ToastHost({
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastState | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearTimer = () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  };
 
   const showToast = useCallback((options: ToastOptions) => {
-    clearTimer();
-    const id = Date.now() + Math.random();
-    setToast({ id, ...options });
-    timer.current = setTimeout(() => {
-      setToast((cur) => (cur && cur.id === id ? null : cur));
-    }, options.duration ?? 4000);
+    setToast({ id: Date.now() + Math.random(), ...options });
   }, []);
 
-  useEffect(() => clearTimer, []);
+  const expireToast = useCallback((id: number) => {
+    setToast((cur) => (cur && cur.id === id ? null : cur));
+  }, []);
 
   const value = useMemo(() => ({ showToast }), [showToast]);
 
@@ -110,8 +142,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {toast ? (
         <ToastHost
           toast={toast}
+          onExpire={expireToast}
           onAction={() => {
-            clearTimer();
             const action = toast.onAction;
             setToast(null);
             if (action) action();

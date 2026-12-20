@@ -16,7 +16,7 @@
     "android": {
       "package": "com.fitnesshealth.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F2F2F0",
+        "backgroundColor": "#111111",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "edgeToEdgeEnabled": true,
@@ -30,7 +30,7 @@
         {
           "backgroundColor": "#F2F2F0",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 104
         }
       ]
     ],

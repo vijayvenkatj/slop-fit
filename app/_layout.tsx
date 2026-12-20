@@ -18,6 +18,7 @@ import { RecipeDraftProvider } from '@/state/RecipeDraft';
 import { OverlayProvider } from '@/state/Overlay';
 import { C } from '@/theme';
 
+SplashScreen.setOptions({ duration: 320, fade: true });
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {

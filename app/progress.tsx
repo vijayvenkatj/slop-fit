@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { Dock } from '@/components/Dock';
 import { TickBar } from '@/components/TickBar';
+import { GrowBar, PopIn, Reveal, ScalePressable } from '@/components/motion';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
@@ -211,26 +212,29 @@ export default function ProgressScreen() {
       >
         <View style={styles.headerRow}>
           <Text style={styles.title}>Progress</Text>
-          <Pressable
+          <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={`Range ${RANGE_LABELS[range]}, tap to change`}
+            scaleTo={0.94}
             onPress={cycleRange}
             style={styles.rangeBtn}
           >
             <Text style={{ fontSize: 14, color: C.inkInverse }}>{RANGE_LABELS[range]}</Text>
             <Icon name="chevronDown" size={14} color={C.inkInverse} strokeWidth={2} />
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {!loaded ? null : (
           <>
+            <Reveal delay={0}>
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <IconCircle name="scale" size={44} iconSize={20} />
                 <Text style={{ flex: 1, fontSize: 22 }}>Weight</Text>
-                <Pressable
+                <ScalePressable
                   accessibilityRole="button"
                   accessibilityLabel="Log weight"
+                  scaleTo={0.94}
                   onPress={() => {
                     haptics.tap();
                     router.push('/weight');
@@ -238,7 +242,7 @@ export default function ProgressScreen() {
                   style={styles.smallPill}
                 >
                   <Text style={{ fontSize: 14 }}>+ Log</Text>
-                </Pressable>
+                </ScalePressable>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
                 <Text style={{ fontSize: 12, color: C.ink2 }}>Dots: daily · Line: 7-day trend</Text>
@@ -295,7 +299,9 @@ export default function ProgressScreen() {
                 </View>
               </View>
             </View>
+            </Reveal>
 
+            <Reveal delay={50}>
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <IconCircle name="flame" size={44} iconSize={20} />
@@ -374,7 +380,9 @@ export default function ProgressScreen() {
                 </>
               )}
             </View>
+            </Reveal>
 
+            <Reveal delay={100}>
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <IconCircle name="bars" size={44} iconSize={20} />
@@ -424,7 +432,9 @@ export default function ProgressScreen() {
                 );
               })}
             </View>
+            </Reveal>
 
+            <Reveal delay={150}>
             <View style={[styles.card, { gap: 10 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 22 }}>Calories by week</Text>
@@ -434,7 +444,7 @@ export default function ProgressScreen() {
               </View>
               <View style={{ position: 'relative' }}>
                 <View style={{ height: 100, flexDirection: 'row', gap: 12, alignItems: 'flex-end' }}>
-                  {weeks.map((w) => {
+                  {weeks.map((w, wi) => {
                     const pct = Math.max(0, Math.min(100, (w.average / weekMax) * 100));
                     return (
                       <View
@@ -443,7 +453,10 @@ export default function ProgressScreen() {
                         accessible
                         accessibilityLabel={`Week ${formatWeekLabel(w.weekStart)}: ${formatKcal(w.average)} kcal average`}
                       >
-                        <View style={{ width: '100%', height: `${pct}%`, backgroundColor: C.ink1, borderRadius: 14 }} />
+                        <GrowBar
+                          delay={wi * 55}
+                          style={{ width: '100%', height: `${pct}%`, backgroundColor: C.ink1, borderRadius: 14 }}
+                        />
                       </View>
                     );
                   })}
@@ -471,7 +484,9 @@ export default function ProgressScreen() {
                 ))}
               </View>
             </View>
+            </Reveal>
 
+            <Reveal delay={200}>
             <View style={[styles.card, { gap: 14 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 22 }}>Micronutrient gaps</Text>
@@ -485,16 +500,17 @@ export default function ProgressScreen() {
                       : 'Set micronutrient targets to see your gaps.'}
                   </Text>
                   {!hasMicroTargets ? (
-                    <Pressable
+                    <ScalePressable
                       accessibilityRole="link"
                       accessibilityLabel="Set targets"
+                      scaleTo={0.95}
                       onPress={() => {
                         haptics.tap();
                         router.push('/targets');
                       }}
                     >
                       <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>Set targets</Text>
-                    </Pressable>
+                    </ScalePressable>
                   ) : null}
                 </View>
               ) : (
@@ -521,9 +537,10 @@ export default function ProgressScreen() {
                     </View>
                   ))}
                   {gaps.length > 5 ? (
-                    <Pressable
+                    <ScalePressable
                       accessibilityRole="button"
                       accessibilityLabel={showAllGaps ? 'Show fewer micronutrient gaps' : 'Show all micronutrient gaps'}
+                      scaleTo={0.95}
                       onPress={() => {
                         haptics.tap();
                         setShowAllGaps((v) => !v);
@@ -533,12 +550,14 @@ export default function ProgressScreen() {
                       <Text style={{ fontSize: 14, textDecorationLine: 'underline' }}>
                         {showAllGaps ? 'Show fewer' : `Show all ${gaps.length}`}
                       </Text>
-                    </Pressable>
+                    </ScalePressable>
                   ) : null}
                 </>
               )}
             </View>
+            </Reveal>
 
+            <Reveal delay={250}>
             <View style={[styles.card, { gap: 10 }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 16 }}>Days logged</Text>
@@ -559,8 +578,9 @@ export default function ProgressScreen() {
                 {streak.daysLoggedLast30.map((logged, i) => {
                   const isToday = i === streak.daysLoggedLast30.length - 1;
                   return (
-                    <View
+                    <PopIn
                       key={i}
+                      delay={Math.min(i * 12, 280)}
                       style={{
                         width: 26,
                         height: 26,
@@ -581,6 +601,7 @@ export default function ProgressScreen() {
                 A day counts when at least one food is logged.
               </Text>
             </View>
+            </Reveal>
           </>
         )}
       </ScrollView>

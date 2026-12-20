@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './ui';
 import { C } from '@/theme';
 import { formatKcal } from '@/lib/nutrition';
 import { targetProgress } from '@/lib/analytics';
+import { useReduceMotion } from './motion';
 
 const N = 29;
 
@@ -60,27 +61,61 @@ export function Gauge({
     target && target > 0
       ? `${formatKcal(eaten)} of ${formatKcal(target)} kcal eaten, ${progress.pct}%`
       : `${formatKcal(eaten)} kcal eaten, no target set`;
-  const numberOpacity = useRef(new Animated.Value(1)).current;
-  const previousKey = useRef(`${big}|${small}`);
+  const reduce = useReduceMotion();
+  const [displayed, setDisplayed] = useState({ big, small });
+  const shownKey = useRef(`${big}|${small}`);
+  const numberAnim = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const key = `${big}|${small}`;
-    if (previousKey.current !== key) {
-      previousKey.current = key;
-      Animated.sequence([
-        Animated.timing(numberOpacity, { toValue: 0.35, duration: 75, useNativeDriver: true }),
-        Animated.timing(numberOpacity, { toValue: 1, duration: 75, useNativeDriver: true }),
-      ]).start();
+    if (shownKey.current === key) return;
+    shownKey.current = key;
+    if (reduce) {
+      setDisplayed({ big, small });
+      numberAnim.setValue(1);
+      return;
     }
-  }, [big, small, numberOpacity]);
+    // Old value eases up and fades, then the new value settles in with a
+    // soft 6 px slide. The gauge ticks are the main event; this stays light.
+    const out = Animated.timing(numberAnim, {
+      toValue: 0,
+      duration: 85,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    out.start(({ finished }) => {
+      if (!finished) return;
+      setDisplayed({ big, small });
+      numberAnim.setValue(0);
+      Animated.timing(numberAnim, {
+        toValue: 1,
+        duration: 230,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    });
+    return () => out.stop();
+  }, [big, small, numberAnim, reduce]);
+
+  const numberY = numberAnim.interpolate({ inputRange: [0, 1], outputRange: [6, 0] });
+  const numberScale = numberAnim.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] });
   return (
     <View style={styles.wrap} accessible accessibilityRole="image" accessibilityLabel={a11y}>
       <Svg width={300} height={160} viewBox="0 0 300 160">
         <Path d={off} stroke={C.line} strokeWidth={8} strokeLinecap="round" />
         <Path d={on} stroke={C.ember} strokeWidth={8} strokeLinecap="round" />
       </Svg>
-      <Animated.View style={[styles.center, { opacity: numberOpacity }]} pointerEvents="none">
-        <Text style={styles.big}>{big}</Text>
-        <Text style={styles.small}>{small}</Text>
+      <Animated.View
+        style={[
+          styles.center,
+          {
+            opacity: numberAnim,
+            transform: [{ translateY: numberY }, { scale: numberScale }],
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <Text style={styles.big}>{displayed.big}</Text>
+        <Text style={styles.small}>{displayed.small}</Text>
       </Animated.View>
     </View>
   );
