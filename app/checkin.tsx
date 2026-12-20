@@ -15,6 +15,7 @@ import { checkinWeekRange } from '@/lib/coach/checkin';
 import { normalizePhaseParams, rateKgPerWeek } from '@/lib/coach/targets';
 import { timelinePhaseForDate } from '@/lib/coach/plans';
 import { formatNumberGroup, targetRuleSentence } from '@/lib/coach/words';
+import { weekdayNamesForMask } from '@/lib/coach/training';
 
 function signedAimAbs(snapshot: CoachSnapshot, dueDate: string): number {
   const tl = snapshot.timeline;
@@ -259,24 +260,84 @@ export default function CheckinScreen() {
 
         <CoachCard style={{ paddingVertical: 20, paddingHorizontal: 20, gap: 6 }}>
           <Text style={{ fontSize: 15, color: C.ink2 }}>3 · Next week</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
-            <Text style={{ fontSize: 40, fontWeight: '300', letterSpacing: -1.2, lineHeight: 44 }}>
-              {formatNumberGroup(newTargets.kcal)}
-            </Text>
-            <Text style={{ fontSize: 15, color: C.ink2 }}>kcal a day</Text>
-            {proposal.oldKcalText ? (
-              <Text style={{ marginLeft: 'auto', fontSize: 14, color: C.ink2 }}>{proposal.oldKcalText}</Text>
-            ) : null}
-          </View>
-          <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>{rule}</Text>
-          <View style={{ marginTop: 8 }}>
-            <OldNewRow label="Protein" from={`${oldTargets.protein} g`} to={`${newTargets.protein} g`} />
-            <OldNewRow label="Carbs" from={`${oldTargets.carbs} g`} to={`${newTargets.carbs} g`} />
-            <OldNewRow label="Fat" from={`${oldTargets.fat} g`} to={`${newTargets.fat} g`} />
-          </View>
-          {proposal.nextStepText ? (
-            <Text style={{ marginTop: 4, fontSize: 13, color: C.ink2, lineHeight: 18 }}>{proposal.nextStepText}</Text>
-          ) : null}
+          {proposal.split ? (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
+                <Text style={{ fontSize: 40, fontWeight: '300', letterSpacing: -1.2, lineHeight: 44 }}>
+                  {formatNumberGroup(proposal.split.avgNew)}
+                </Text>
+                <Text style={{ fontSize: 15, color: C.ink2 }}>a day on average</Text>
+                <Text style={{ marginLeft: 'auto', fontSize: 14, color: C.ink2 }}>
+                  {`was ${formatNumberGroup(proposal.split.avgOld)}`}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
+                {targetRuleSentence(activeMode, proposal.burnNew, proposal.split.avgNew, aimAbs)}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <View style={styles.splitTileInk}>
+                  <Text style={styles.splitLabelInk}>Training days</Text>
+                  <Text style={styles.splitBigInk}>{formatNumberGroup(proposal.split.trainNew.kcal)}</Text>
+                  <Text style={styles.splitSubInk}>
+                    {`was ${formatNumberGroup(proposal.split.trainOld.kcal)} · ${proposal.split.nTrain} days`}
+                  </Text>
+                </View>
+                <View style={styles.splitTileRest}>
+                  <Text style={styles.splitLabelRest}>Rest days</Text>
+                  <Text style={styles.splitBigRest}>{formatNumberGroup(proposal.split.restNew.kcal)}</Text>
+                  <Text style={styles.splitSubRest}>
+                    {`was ${formatNumberGroup(proposal.split.restOld.kcal)} · ${proposal.split.nRest} days`}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ marginTop: 8 }}>
+                <OldNewRow
+                  label="Protein"
+                  from={`${proposal.split.trainOld.protein} g`}
+                  to={`${proposal.split.trainNew.protein} g`}
+                />
+                <OldNewRow
+                  label="Carbs, training"
+                  from={`${proposal.split.trainOld.carbs} g`}
+                  to={`${proposal.split.trainNew.carbs} g`}
+                />
+                <OldNewRow
+                  label="Carbs, rest"
+                  from={`${proposal.split.restOld.carbs} g`}
+                  to={`${proposal.split.restNew.carbs} g`}
+                />
+                <OldNewRow
+                  label="Fat"
+                  from={`${proposal.split.trainOld.fat} g`}
+                  to={`${proposal.split.trainNew.fat} g`}
+                />
+              </View>
+              <Text style={{ marginTop: 4, fontSize: 13, color: C.ink2, lineHeight: 18 }}>
+                {`Training days: ${weekdayNamesForMask(proposal.split.trainingMask)}. Steps over ${formatNumberGroup(snapshot.profile.stepGoal)} still add on top.`}
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
+                <Text style={{ fontSize: 40, fontWeight: '300', letterSpacing: -1.2, lineHeight: 44 }}>
+                  {formatNumberGroup(newTargets.kcal)}
+                </Text>
+                <Text style={{ fontSize: 15, color: C.ink2 }}>kcal a day</Text>
+                {proposal.oldKcalText ? (
+                  <Text style={{ marginLeft: 'auto', fontSize: 14, color: C.ink2 }}>{proposal.oldKcalText}</Text>
+                ) : null}
+              </View>
+              <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>{rule}</Text>
+              <View style={{ marginTop: 8 }}>
+                <OldNewRow label="Protein" from={`${oldTargets.protein} g`} to={`${newTargets.protein} g`} />
+                <OldNewRow label="Carbs" from={`${oldTargets.carbs} g`} to={`${newTargets.carbs} g`} />
+                <OldNewRow label="Fat" from={`${oldTargets.fat} g`} to={`${newTargets.fat} g`} />
+              </View>
+              {proposal.nextStepText ? (
+                <Text style={{ marginTop: 4, fontSize: 13, color: C.ink2, lineHeight: 18 }}>{proposal.nextStepText}</Text>
+              ) : null}
+            </>
+          )}
         </CoachCard>
 
         {proposal.nextPhaseNews ? (
@@ -291,7 +352,9 @@ export default function CheckinScreen() {
       ) : (
         <View style={{ gap: 10, paddingTop: 4 }}>
           <PrimaryButton
-            label={`Use ${formatNumberGroup(newTargets.kcal)} kcal`}
+            label={
+              proposal.split ? 'Use new targets' : `Use ${formatNumberGroup(newTargets.kcal)} kcal`
+            }
             onPress={() => act('use')}
             disabled={saving}
             silent
@@ -299,12 +362,14 @@ export default function CheckinScreen() {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Keep ${formatNumberGroup(oldTargets.kcal)}`}
+              accessibilityLabel={proposal.split ? 'Keep old' : `Keep ${formatNumberGroup(oldTargets.kcal)}`}
               onPress={() => act('keep')}
               disabled={saving}
               style={styles.secondaryBtn}
             >
-              <Text style={{ fontSize: 15 }}>{`Keep ${formatNumberGroup(oldTargets.kcal)}`}</Text>
+              <Text style={{ fontSize: 15 }}>
+                {proposal.split ? 'Keep old' : `Keep ${formatNumberGroup(oldTargets.kcal)}`}
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -352,4 +417,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  splitTileInk: {
+    flex: 1,
+    borderRadius: 20,
+    backgroundColor: C.ink1,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 2,
+  },
+  splitLabelInk: { fontSize: 13, color: 'rgba(255,255,255,0.75)' },
+  splitBigInk: { fontSize: 28, fontWeight: '300', letterSpacing: -0.8, color: C.inkInverse },
+  splitSubInk: { fontSize: 12, color: 'rgba(255,255,255,0.75)' },
+  splitTileRest: {
+    flex: 1,
+    borderRadius: 20,
+    backgroundColor: C.bgSunken,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 2,
+  },
+  splitLabelRest: { fontSize: 13, color: C.ink2 },
+  splitBigRest: { fontSize: 28, fontWeight: '300', letterSpacing: -0.8 },
+  splitSubRest: { fontSize: 12, color: C.ink2 },
 });

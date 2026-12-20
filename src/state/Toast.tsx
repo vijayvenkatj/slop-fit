@@ -11,6 +11,8 @@ export interface ToastOptions {
   actionLabel?: string;
   onAction?: () => void;
   duration?: number;
+  /** Skip the generic tap on the action button when the action fires its own haptic (H15 Undo). */
+  silentAction?: boolean;
 }
 
 interface ToastState extends ToastOptions {
@@ -110,7 +112,7 @@ function ToastHost({
             accessibilityRole="button"
             accessibilityLabel={toast.actionLabel ?? 'Undo'}
             onPress={() => {
-              haptics.tap();
+              if (!toast.silentAction) haptics.tap();
               onAction();
             }}
             style={styles.action}

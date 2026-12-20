@@ -90,7 +90,9 @@ export type IconName =
   | 'check'
   | 'calendarCheck'
   | 'dots'
-  | 'steps';
+  | 'steps'
+  | 'dumbbell'
+  | 'moon';
 
 export function Icon({
   name,
@@ -317,6 +319,12 @@ export function Icon({
           <Path d="M13 9c1.8 0 3 1.8 3 4.2 0 2-.8 3.3-1 5.3-.2 1.6-1 2.5-2.2 2.5S10.6 20 10.6 18c0-2 .7-3.6 1-5.2C11.8 11 12 9 13 9z" />
         </>
       );
+      break;
+    case 'dumbbell':
+      body = <Path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" />;
+      break;
+    case 'moon':
+      body = <Path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />;
       break;
   }
   return (

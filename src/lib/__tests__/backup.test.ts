@@ -47,7 +47,26 @@ const input: BackupInput = {
   weights: [{ date: '2026-12-19', kg: 77.2 }],
   measurements: [{ date: '2026-12-19', values: { waist: 84, bodyFat: 18.5 } }],
   targets: { kcal: 2200, protein: 150, carbs: 230, fat: 70, micros: { vitamin_d: 15 } },
-  settings: [{ key: 'weightUnit', value: 'kg' }],
+  settings: [
+    { key: 'weightUnit', value: 'kg' },
+    { key: 'trainingHistory', value: '[{"from":"2026-12-22","weekdays":27,"pct":10,"kcal":null}]' },
+  ],
+  profile: {
+    sex: 'male',
+    birthYear: 1998,
+    heightCm: 175,
+    activity: 'light',
+    checkinWeekday: 1,
+    kcalPerKg: 7700,
+    kcalPerStepKg: 0.0005,
+    advancedDiets: false,
+    stepGoal: 10000,
+    bodyFatPct: null,
+    trainingWeekdays: 27,
+    trainingShiftPct: 10,
+    trainingShiftKcal: null,
+  },
+  dayTypes: [{ date: '2026-12-22', type: 'rest', createdAt: '2026-12-22T04:30:00.000Z' }],
 };
 
 describe('backup (S3, S4)', () => {
@@ -67,6 +86,8 @@ describe('backup (S3, S4)', () => {
       expect(parsed.data.measurements).toEqual(input.measurements);
       expect(parsed.data.targets).toEqual(input.targets);
       expect(parsed.data.settings).toEqual(input.settings);
+      expect(parsed.data.profile).toEqual(input.profile);
+      expect(parsed.data.dayTypes).toEqual(input.dayTypes);
     }
   });
 

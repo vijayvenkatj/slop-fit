@@ -1,4 +1,4 @@
-import { parseDateKey } from '../dates';
+import { addDaysKey, parseDateKey } from '../dates';
 import type { Targets } from '../logs';
 import type {
   ManualTargets,
@@ -10,6 +10,15 @@ import type {
   RateUnit,
   StepMode,
 } from './types';
+import {
+  hasBalancedTrainingDays,
+  trainingConfigForDate,
+  weekTargets,
+  type DayMacros,
+  type DaySwap,
+  type RefeedMap,
+  type WeekTargetsResult,
+} from './training';
 
 export interface EffectivePhaseParams {
   rateType: RateUnit;
@@ -28,6 +37,9 @@ export interface EffectivePhaseParams {
   overrides: PhaseOverrides;
   manual: ManualTargets;
   micros: Record<string, number> | null;
+  cycling: boolean;
+  cyclingFrom: string | null;
+  cyclingPrev: boolean;
 }
 
 export const PSMF_MICRO_PRESET: Record<string, number> = {
@@ -65,6 +77,9 @@ export function defaultPhaseParams(mode: PhaseMode): EffectivePhaseParams {
     overrides: {},
     manual: { ...DEFAULT_MANUAL_TARGETS },
     micros: mode === 'psmf' ? { ...PSMF_MICRO_PRESET } : null,
+    cycling: mode !== 'psmf' && mode !== 'manual',
+    cyclingFrom: null,
+    cyclingPrev: mode !== 'psmf' && mode !== 'manual',
   };
 }
 
@@ -99,7 +114,22 @@ export function normalizePhaseParams(mode: PhaseMode, params: PhaseParams | null
     overrides: { ...(p.overrides ?? {}) },
     manual: { ...(p.manual ?? base.manual) },
     micros: p.micros ? { ...p.micros } : base.micros ? { ...base.micros } : null,
+    cycling: typeof p.cycling === 'boolean' ? p.cycling : base.cycling,
+    cyclingFrom: typeof p.cyclingFrom === 'string' && p.cyclingFrom ? p.cyclingFrom : null,
+    cyclingPrev: typeof p.cyclingPrev === 'boolean' ? p.cyclingPrev : base.cycling,
   };
+}
+
+/** v3: cycling switch changes mid-week apply from tomorrow. */
+export function cyclingInEffect(params: EffectivePhaseParams, date: string): boolean {
+  if (params.cyclingFrom && date < params.cyclingFrom) return params.cyclingPrev;
+  return params.cycling;
+}
+
+export function weekStartForDate(date: string, checkinWeekday: number): string {
+  const jsDay = parseDateKey(date).getDay();
+  const diff = (jsDay - checkinWeekday + 7) % 7;
+  return addDaysKey(date, -diff);
 }
 
 export function rateKgPerWeek(params: EffectivePhaseParams, trendKg: number): number {
@@ -233,6 +263,18 @@ export interface ResolvedTargets {
   extraStepsKcal: number;
   overridesApplied: boolean;
   params: EffectivePhaseParams | null;
+  week: WeekTargetsResult | null;
+  cyclingActive: boolean;
+  dayType: 'training' | 'rest' | null;
+  swapped: boolean;
+  weekBaseKcal: number | null;
+  trainingKcal: number | null;
+  restKcal: number | null;
+  weekTotalKcal: number | null;
+  weekBudgetKcal: number | null;
+  nTrain: number | null;
+  nRest: number | null;
+  shiftKcal: number | null;
 }
 
 function weekdayMonIndex(date: string): number {
@@ -313,9 +355,28 @@ export interface ResolveTargetsInput {
   steps: StepContext;
   /** Optionally override refeed detection (e.g. check-in preview day). */
   refeedOverride?: boolean;
+  /** v3 swaps from day_types for the check-in week. */
+  swaps?: DaySwap[];
+  /** Optional effective training config (otherwise read from profile for this date). */
+  training?: { weekdays: number; pct: number; kcal: number | null };
 }
 
-/** Resolution by date: active phase, then refeed weekday, then overrides, then live steps. */
+const EMPTY_V3_FIELDS = {
+  week: null,
+  cyclingActive: false,
+  dayType: null,
+  swapped: false,
+  weekBaseKcal: null,
+  trainingKcal: null,
+  restKcal: null,
+  weekTotalKcal: null,
+  weekBudgetKcal: null,
+  nTrain: null,
+  nRest: null,
+  shiftKcal: null,
+} satisfies Partial<ResolvedTargets>;
+
+/** Resolution by date: phase, cycling/swaps/refeed, overrides, then live steps (v3). */
 export function resolveTargetsForDate(input: ResolveTargetsInput): ResolvedTargets {
   const { phase, date, profile, v1Targets, e, trendKg, bodyFatPct, steps } = input;
   if (!phase) {
@@ -328,9 +389,111 @@ export function resolveTargetsForDate(input: ResolveTargetsInput): ResolvedTarge
       extraStepsKcal: 0,
       overridesApplied: false,
       params: null,
+      ...EMPTY_V3_FIELDS,
     };
   }
   const params = normalizePhaseParams(phase.mode, phase.params);
+  const cfg = input.training ?? trainingConfigForDate(profile, date);
+  const cyclingOn = cyclingInEffect(params, date);
+  const cyclingActive = cyclingOn && hasBalancedTrainingDays(cfg.weekdays);
+  if (cyclingActive) {
+    const weekStart = weekStartForDate(date, profile.checkinWeekday);
+    const weekDates = Array.from({ length: 7 }, (_, i) => addDaysKey(weekStart, i));
+    const rawBase = computePhaseTargets(phase.mode, params, {
+      e,
+      trendKg,
+      bodyFatPct: params.bodyFatPct ?? bodyFatPct,
+      refeed: false,
+      kcalPerKg: profile.kcalPerKg,
+      overrides: {},
+    });
+    const baseMacros: DayMacros = {
+      kcal: rawBase.kcal,
+      protein: rawBase.protein,
+      carbs: rawBase.carbs,
+      fat: rawBase.fat,
+    };
+    const refeeds: RefeedMap = {};
+    for (const d of weekDates) {
+      if (input.refeedOverride !== undefined && d === date) {
+        if (input.refeedOverride) {
+          const r = computePhaseTargets(phase.mode, params, {
+            e,
+            trendKg,
+            bodyFatPct: params.bodyFatPct ?? bodyFatPct,
+            refeed: true,
+            kcalPerKg: profile.kcalPerKg,
+          });
+          refeeds[d] = { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat };
+        }
+      } else if (isRefeedDay(phase, d)) {
+        const r = computePhaseTargets(phase.mode, params, {
+          e,
+          trendKg,
+          bodyFatPct: params.bodyFatPct ?? bodyFatPct,
+          refeed: true,
+          kcalPerKg: profile.kcalPerKg,
+        });
+        refeeds[d] = { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat };
+      }
+    }
+    const swaps = (input.swaps ?? []).filter((s) => weekDates.includes(s.date));
+    const week = weekTargets(
+      weekStart,
+      baseMacros,
+      {
+        trainingWeekdays: cfg.weekdays,
+        trainingShiftPct: cfg.pct,
+        trainingShiftKcal: cfg.kcal,
+        cycling: true,
+        overrides: params.overrides,
+      },
+      swaps,
+      refeeds,
+    );
+    const day = week.days.find((d) => d.date === date) ?? week.days[0];
+    const dayBase: PhaseTargetNumbers = {
+      kcal: day.kcal,
+      protein: day.protein,
+      carbs: day.carbs,
+      fat: day.fat,
+      intendedKcal: null,
+      carbsZeroedByBudget: false,
+    };
+    const adjusted = applyStepAdjustment(dayBase, params, profile, trendKg, steps);
+    const micros = params.micros && Object.keys(params.micros).length > 0 ? params.micros : v1Targets.micros;
+    const overridesApplied = Object.values(params.overrides ?? {}).some(
+      (v) => typeof v === 'number' && Number.isFinite(v),
+    );
+    return {
+      targets: {
+        kcal: adjusted.targets.kcal,
+        protein: adjusted.targets.protein,
+        carbs: adjusted.targets.carbs,
+        fat: adjusted.targets.fat,
+        micros,
+      },
+      mode: phase.mode,
+      refeed: day.refeed,
+      stepMode: params.stepMode,
+      stepKcal: adjusted.stepKcal,
+      extraStepsKcal: adjusted.extraStepsKcal,
+      overridesApplied,
+      params,
+      week,
+      cyclingActive: true,
+      dayType: day.dayType,
+      swapped: day.swapped,
+      weekBaseKcal: week.base.kcal,
+      trainingKcal: week.trainingKcal,
+      restKcal: week.restKcal,
+      weekTotalKcal: week.weekTotal,
+      weekBudgetKcal: week.weekBaseTotal,
+      nTrain: week.nTrain,
+      nRest: week.nRest,
+      shiftKcal: week.shiftKcal,
+    };
+  }
   const refeed = input.refeedOverride ?? isRefeedDay(phase, date);
   const base = computePhaseTargets(phase.mode, params, {
     e,
@@ -359,6 +522,7 @@ export function resolveTargetsForDate(input: ResolveTargetsInput): ResolvedTarge
     extraStepsKcal: adjusted.extraStepsKcal,
     overridesApplied,
     params,
+    ...EMPTY_V3_FIELDS,
   };
 }
 

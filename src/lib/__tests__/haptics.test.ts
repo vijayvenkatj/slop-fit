@@ -114,10 +114,12 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
     expect(mockPerform).toHaveBeenLastCalledWith('confirm');
   });
 
-  it('routes H11-H14 and falls back when compositions are unsupported', () => {
+  it('routes H11-H15 and falls back when compositions are unsupported', () => {
     haptics.checkinApplied();
     expect(mockPerform).toHaveBeenLastCalledWith('confirm');
     haptics.stepsGoalReached();
+    expect(mockPerform).toHaveBeenLastCalledWith('confirm');
+    haptics.daySwapped();
     expect(mockPerform).toHaveBeenLastCalledWith('confirm');
     haptics.newPhaseStarted();
     expect(mockNative.playNewPhase).toHaveBeenCalled();
@@ -154,6 +156,7 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
     haptics.newPhaseStarted();
     haptics.goalReached();
     haptics.stepsGoalReached();
+    haptics.daySwapped();
     expect(mockPerform).not.toHaveBeenCalled();
     expect(mockNative.playGaugeTicks).not.toHaveBeenCalled();
     expect(mockNative.playTargetCrossed).not.toHaveBeenCalled();

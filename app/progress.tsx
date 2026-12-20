@@ -1072,6 +1072,7 @@ export default function ProgressScreen() {
                         c.decision === 'use' ? 'Used new targets' : c.decision === 'keep' ? 'Kept targets' : 'Changed plan';
                       const burnValue = c.proposed?.burnNew ?? c.eUsed;
                       const kcalValue = c.applied?.targets?.kcal ?? c.proposed?.newTargets?.kcal;
+                      const split = c.proposed?.split ?? null;
                       return (
                         <View
                           key={c.date}
@@ -1090,6 +1091,9 @@ export default function ProgressScreen() {
                               {decisionWord}
                               {burnValue != null ? ` · daily burn ${formatNumberGroup(Math.round(burnValue))} kcal` : ''}
                               {kcalValue != null ? ` · ${formatNumberGroup(Math.round(kcalValue))} kcal a day` : ''}
+                              {split
+                                ? ` · training ${formatNumberGroup(split.trainNew.kcal)} kcal, rest ${formatNumberGroup(split.restNew.kcal)} kcal`
+                                : ''}
                             </Text>
                           </View>
                         </View>

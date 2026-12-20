@@ -20,6 +20,7 @@ import {
 import { goalDateForWeight, phaseActionWord, phaseWord } from '@/lib/coach/plans';
 import { formatKgChange, formatPhaseDates } from '@/lib/coach/metrics';
 import { formatNumberGroup } from '@/lib/coach/words';
+import { trainingSummary } from '@/lib/coach/training';
 
 function rateText(phase: Phase, trendKg: number): string {
   const p = normalizePhaseParams(phase.mode, phase.params);
@@ -343,6 +344,29 @@ export default function PlanScreen() {
         <Text style={{ fontSize: 13, color: C.ink2, paddingHorizontal: 8, lineHeight: 18 }}>
           For example a diet break, a gain phase, or refeed days.
         </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Training days"
+          onPress={() => {
+            haptics.tap();
+            router.push('/training-days');
+          }}
+          style={styles.nextCard}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 16 }}>Training days</Text>
+            <Text style={{ fontSize: 13, color: C.ink2 }}>Training and rest days</Text>
+          </View>
+          <Text style={{ fontSize: 14, color: C.ink2 }} numberOfLines={1}>
+            {trainingSummary(
+              snapshot.profile.trainingWeekdays ?? 0,
+              snapshot.profile.trainingShiftPct ?? 10,
+              snapshot.profile.trainingShiftKcal ?? null,
+            )}
+          </Text>
+          <Icon name="chevronRight" size={16} color={C.ink1} />
+        </Pressable>
 
         <Text style={styles.section}>Done</Text>
         <View style={[styles.card, { paddingVertical: 4, paddingHorizontal: 20 }]}>

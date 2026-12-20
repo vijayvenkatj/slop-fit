@@ -165,3 +165,8 @@ export function goalReached(): void {
 export function stepsGoalReached(): void {
   play(AndroidHaptics.Confirm);
 }
+
+/** H15: Day swapped between training and rest, and its Undo. */
+export function daySwapped(): void {
+  play(AndroidHaptics.Confirm);
+}

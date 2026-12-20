@@ -5,7 +5,7 @@ import { normalizeNameKey, foodToLibraryItem } from '@/lib/foods';
 import { rdaTargets } from '@/lib/rda';
 import { recipeToLibraryItem } from '@/lib/recipes';
 import type { LogEntry, LogMealRef, Targets } from '@/lib/logs';
-import type { PhaseMode, PhaseParams } from '@/lib/coach/types';
+import type { DayTypeEntry, PhaseMode, PhaseParams } from '@/lib/coach/types';
 import {
   invalidateFoodsCache,
   invalidateLibraryCache,
@@ -868,8 +868,22 @@ export async function getUnitSettings(): Promise<{
 
 export async function exportBackupInput(): Promise<BackupInput> {
   const db = await getDb();
-  const [foods, recipes, foodLog, weights, measurements, targets, settings, profileRow, planRows, phaseRows, checkinRows, flagRows, stepRows] =
-    await Promise.all([
+  const [
+    foods,
+    recipes,
+    foodLog,
+    weights,
+    measurements,
+    targets,
+    settings,
+    profileRow,
+    planRows,
+    phaseRows,
+    checkinRows,
+    flagRows,
+    stepRows,
+    dayTypeRows,
+  ] = await Promise.all([
       listFoods(),
       listRecipes(),
       listLogs(),
@@ -888,6 +902,9 @@ export async function exportBackupInput(): Promise<BackupInput> {
         advanced_diets: number;
         step_goal: number;
         body_fat: number | null;
+        training_weekdays?: number;
+        training_shift_pct?: number;
+        training_shift_kcal?: number | null;
       }>('SELECT * FROM profile WHERE id = 1'),
       db.getAllAsync<{ id: number; name: string; active: number; created_at: string }>(
         'SELECT * FROM plans ORDER BY id ASC',
@@ -919,6 +936,7 @@ export async function exportBackupInput(): Promise<BackupInput> {
       }>('SELECT * FROM checkins ORDER BY date ASC'),
       db.getAllAsync<{ date: string; incomplete: number }>('SELECT date, incomplete FROM day_flags ORDER BY date ASC'),
       db.getAllAsync<{ date: string; count: number; source: string }>('SELECT date, count, source FROM steps ORDER BY date ASC'),
+      db.getAllAsync<{ date: string; type: string; created_at: string }>('SELECT date, type, created_at FROM day_types ORDER BY date ASC'),
     ]);
   const recipeItems: RecipeItem[] = [];
   const recipesBase = recipes.map((r) => {
@@ -947,6 +965,12 @@ export async function exportBackupInput(): Promise<BackupInput> {
         advancedDiets: !!profileRow.advanced_diets,
         stepGoal: profileRow.step_goal,
         bodyFatPct: profileRow.body_fat,
+        trainingWeekdays: Number.isFinite(profileRow.training_weekdays) ? Number(profileRow.training_weekdays) : 0,
+        trainingShiftPct: Number.isFinite(profileRow.training_shift_pct) ? Number(profileRow.training_shift_pct) : 10,
+        trainingShiftKcal:
+          profileRow.training_shift_kcal === null || profileRow.training_shift_kcal === undefined
+            ? null
+            : Number(profileRow.training_shift_kcal),
       }
     : null;
   const plans = planRows.map((p) => ({ id: p.id, name: p.name, active: !!p.active, createdAt: p.created_at }));
@@ -997,6 +1021,15 @@ export async function exportBackupInput(): Promise<BackupInput> {
       count: s.count,
       source: s.source === 'health_connect' ? ('health_connect' as const) : ('manual' as const),
     })),
+    dayTypes: dayTypeRows
+      .filter((r) => r.type === 'training' || r.type === 'rest')
+      .map(
+        (r): DayTypeEntry => ({
+          date: r.date,
+          type: r.type as 'training' | 'rest',
+          createdAt: r.created_at,
+        }),
+      ),
   };
 }
 
@@ -1113,13 +1146,15 @@ export async function restoreBackupData(data: BackupData): Promise<void> {
     for (const s of data.settings) {
       await txn.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', s.key, String(s.value));
     }
-    // v2 coach tables (kept in the same backup; old backups clear them to defaults).
-    await txn.execAsync('DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;');
+    // v2/v3 coach tables (kept in the same backup; old backups clear them to defaults).
+    await txn.execAsync(
+      'DELETE FROM day_types; DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;',
+    );
     if (data.profile) {
       const p = data.profile;
       await txn.runAsync(
-        `INSERT INTO profile (id, sex, birth_year, height_cm, activity, checkin_weekday, kcal_per_kg, kcal_per_step_kg, advanced_diets, step_goal, body_fat)
-         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO profile (id, sex, birth_year, height_cm, activity, checkin_weekday, kcal_per_kg, kcal_per_step_kg, advanced_diets, step_goal, body_fat, training_weekdays, training_shift_pct, training_shift_kcal)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         p.sex,
         p.birthYear,
         p.heightCm,
@@ -1130,9 +1165,21 @@ export async function restoreBackupData(data: BackupData): Promise<void> {
         p.advancedDiets ? 1 : 0,
         p.stepGoal,
         p.bodyFatPct ?? null,
+        p.trainingWeekdays ?? 0,
+        p.trainingShiftPct ?? 10,
+        p.trainingShiftKcal ?? null,
       );
     } else {
       await txn.execAsync('INSERT OR IGNORE INTO profile (id) VALUES (1)');
+    }
+    for (const dt of data.dayTypes ?? []) {
+      if (dt.type !== 'training' && dt.type !== 'rest') continue;
+      await txn.runAsync(
+        'INSERT INTO day_types (date, type, created_at) VALUES (?, ?, ?)',
+        dt.date,
+        dt.type,
+        dt.createdAt ?? now,
+      );
     }
     for (const plan of data.plans ?? []) {
       await txn.runAsync(
@@ -1197,7 +1244,7 @@ export async function clearAllData(): Promise<void> {
   await db.execAsync(
     `DELETE FROM recipe_items; DELETE FROM recipes; DELETE FROM foods; DELETE FROM food_log; DELETE FROM weights;
      DELETE FROM measurements; DELETE FROM targets; DELETE FROM settings;
-     DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;
+     DELETE FROM day_types; DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;
      INSERT OR IGNORE INTO profile (id) VALUES (1);`,
   );
   invalidateLibraryCache();

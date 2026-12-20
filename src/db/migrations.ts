@@ -139,11 +139,23 @@ CREATE TABLE IF NOT EXISTS steps (
 );
 `;
 
+export const MIGRATION_4 = `
+ALTER TABLE profile ADD COLUMN training_weekdays INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE profile ADD COLUMN training_shift_pct REAL NOT NULL DEFAULT 10;
+ALTER TABLE profile ADD COLUMN training_shift_kcal REAL;
+CREATE TABLE IF NOT EXISTS day_types (
+  date TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+`;
+
 export const MIGRATIONS: { version: number; sql: string }[] = [
   { version: 1, sql: MIGRATION_1 },
   // Version 2 seeds RDA default targets / fills missing micro defaults in database.ts.
   { version: 2, sql: 'SELECT 1;' },
   { version: 3, sql: MIGRATION_3 },
+  { version: 4, sql: MIGRATION_4 },
 ];
 
 export const CURRENT_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

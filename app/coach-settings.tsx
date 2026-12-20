@@ -14,6 +14,7 @@ import { getProfile, saveProfile } from '@/db/coach';
 import { listMeasurements, getSetting, setSetting } from '@/db/repo';
 import type { Profile, StepMode } from '@/lib/coach/types';
 import { ACTIVITY_WORD } from '@/lib/coach/words';
+import { trainingSummary } from '@/lib/coach/training';
 import {
   formatLastRead,
   getHealthConnectLastRead,
@@ -263,6 +264,36 @@ export default function CoachSettingsScreen() {
                 <Text style={{ fontSize: 16 }}>Steps by day</Text>
                 <Text style={{ fontSize: 12, color: C.ink2 }}>Type or correct any day</Text>
               </View>
+              <Icon name="chevronRight" size={16} color={C.ink1} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View>
+          <SectionEyebrow>Training days</SectionEyebrow>
+          <View style={[styles.card, { paddingHorizontal: 20, paddingVertical: 4 }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Training days"
+              onPress={() => {
+                haptics.tap();
+                router.push('/training-days');
+              }}
+              style={[styles.linkRow, { borderTopWidth: 0 }]}
+            >
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={{ fontSize: 16 }}>Training days</Text>
+                <Text style={{ fontSize: 12, color: C.ink2 }}>
+                  More calories on days you train, fewer on rest days
+                </Text>
+              </View>
+              <Text style={{ fontSize: 14, color: C.ink2 }} numberOfLines={1}>
+                {trainingSummary(
+                  profile.trainingWeekdays ?? 0,
+                  profile.trainingShiftPct ?? 10,
+                  profile.trainingShiftKcal ?? null,
+                )}
+              </Text>
               <Icon name="chevronRight" size={16} color={C.ink1} />
             </Pressable>
           </View>

@@ -2,7 +2,7 @@ import type { Food, Recipe, RecipeItem } from './foods';
 import type { LogEntry, Targets } from './logs';
 import type { WeightEntry } from './weight';
 import type { Measurements } from './weight';
-import type { CheckinRecord, DayFlag, Phase, Profile, StepEntry } from './coach/types';
+import type { CheckinRecord, DayFlag, DayTypeEntry, Phase, Profile, StepEntry } from './coach/types';
 
 export type SettingRow = { key: string; value: string };
 
@@ -30,6 +30,7 @@ export interface BackupData {
   checkins?: CheckinRecord[];
   dayFlags?: DayFlag[];
   steps?: StepEntry[];
+  dayTypes?: DayTypeEntry[];
 }
 
 export interface BackupInput {
@@ -47,6 +48,7 @@ export interface BackupInput {
   checkins?: CheckinRecord[];
   dayFlags?: DayFlag[];
   steps?: StepEntry[];
+  dayTypes?: DayTypeEntry[];
 }
 
 export function buildBackup(input: BackupInput, now: Date = new Date()): BackupData {
@@ -67,6 +69,7 @@ export function buildBackup(input: BackupInput, now: Date = new Date()): BackupD
     checkins: input.checkins ?? [],
     dayFlags: input.dayFlags ?? [],
     steps: input.steps ?? [],
+    dayTypes: input.dayTypes ?? [],
   };
 }
 
@@ -91,7 +94,7 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
   if (obj.targets !== null && typeof obj.targets !== 'object') {
     return { ok: false, error: 'Backup targets are invalid.' };
   }
-  for (const key of ['plans', 'phases', 'checkins', 'dayFlags', 'steps']) {
+  for (const key of ['plans', 'phases', 'checkins', 'dayFlags', 'steps', 'dayTypes']) {
     if (obj[key] !== undefined && !Array.isArray(obj[key])) {
       return { ok: false, error: `Backup ${key} are invalid.` };
     }
@@ -106,6 +109,7 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
       checkins: (obj.checkins as CheckinRecord[] | undefined) ?? [],
       dayFlags: (obj.dayFlags as DayFlag[] | undefined) ?? [],
       steps: (obj.steps as StepEntry[] | undefined) ?? [],
+      dayTypes: (obj.dayTypes as DayTypeEntry[] | undefined) ?? [],
     },
   };
 }

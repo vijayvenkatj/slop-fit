@@ -1,6 +1,14 @@
 import { getDb, getDbSync } from './database';
-import { listLogs, listMeasurements, listWeights, getTargets, getSetting } from './repo';
-import { addDaysKey, formatWeekLabel, startOfWeekKey, todayKey } from '../lib/dates';
+import {
+  listLogs,
+  listMeasurements,
+  listWeights,
+  getTargets,
+  getSetting,
+  getSettingSync,
+  setSetting,
+} from './repo';
+import { addDaysKey, daysBetween, formatWeekLabel, parseDateKey, startOfWeekKey, todayKey } from '../lib/dates';
 import type { LogEntry, Targets } from '../lib/logs';
 import type { Measurements, WeightEntry } from '../lib/weight';
 import type {
@@ -8,8 +16,10 @@ import type {
   CheckinDecision,
   CheckinProposal,
   CheckinRecord,
+  CheckinTrainingSplit,
   CoachTablesData,
   DayFlag,
+  DayTypeEntry,
   Phase,
   PhaseMode,
   PhaseParams,
@@ -17,7 +27,19 @@ import type {
   Profile,
   ProposedTargets,
   StepEntry,
+  TrainingHistoryEntry,
 } from '../lib/coach/types';
+import {
+  dayTypeForDate,
+  hasBalancedTrainingDays,
+  trainingConfigForDate,
+  weekTargets,
+  weekdayMonIndex,
+  type DayMacros,
+  type DaySwap,
+  type RefeedMap,
+  type WeekTargetsResult,
+} from '../lib/coach/training';
 import { buildTrendSeries, trendOnDate, trendRate, type TrendPoint, type TrendRate } from '../lib/coach/trend';
 import {
   burnChangeText,
@@ -40,9 +62,12 @@ import {
 import {
   computeProposalTargets,
   computePhaseTargets,
+  cyclingInEffect,
+  isRefeedDay,
   normalizePhaseParams,
   rateKgPerWeek,
   resolveTargetsForDate,
+  weekStartForDate,
   type EffectivePhaseParams,
   type ResolvedTargets,
 } from '../lib/coach/targets';
@@ -99,6 +124,9 @@ const DEFAULT_PROFILE: Profile = {
   advancedDiets: false,
   stepGoal: 10000,
   bodyFatPct: null,
+  trainingWeekdays: 0,
+  trainingShiftPct: 10,
+  trainingShiftKcal: null,
 };
 
 interface ProfileRow {
@@ -112,6 +140,32 @@ interface ProfileRow {
   advanced_diets: number;
   step_goal: number;
   body_fat: number | null;
+  training_weekdays?: number;
+  training_shift_pct?: number;
+  training_shift_kcal?: number | null;
+}
+
+function parseTrainingHistory(raw: string | null): TrainingHistoryEntry[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return undefined;
+    return parsed.filter(
+      (e): e is TrainingHistoryEntry =>
+        !!e &&
+        typeof e === 'object' &&
+        typeof (e as TrainingHistoryEntry).from === 'string' &&
+        typeof (e as TrainingHistoryEntry).weekdays === 'number' &&
+        typeof (e as TrainingHistoryEntry).pct === 'number',
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+function withTrainingHistory(profile: Profile, raw: string | null): Profile {
+  const history = parseTrainingHistory(raw);
+  return history ? { ...profile, trainingHistory: history } : profile;
 }
 
 function rowToProfile(row: ProfileRow | null): Profile {
@@ -134,29 +188,48 @@ function rowToProfile(row: ProfileRow | null): Profile {
       row.body_fat === null || row.body_fat === undefined || !Number.isFinite(row.body_fat)
         ? null
         : row.body_fat,
+    trainingWeekdays:
+      row.training_weekdays === null || row.training_weekdays === undefined || !Number.isFinite(row.training_weekdays)
+        ? 0
+        : Math.max(0, Math.floor(row.training_weekdays)) & 0b1111111,
+    trainingShiftPct:
+      row.training_shift_pct === null ||
+      row.training_shift_pct === undefined ||
+      !Number.isFinite(row.training_shift_pct)
+        ? 10
+        : row.training_shift_pct,
+    trainingShiftKcal:
+      row.training_shift_kcal === null ||
+      row.training_shift_kcal === undefined ||
+      !Number.isFinite(row.training_shift_kcal)
+        ? null
+        : row.training_shift_kcal,
   };
 }
 
 export async function getProfile(): Promise<Profile> {
   const db = await getDb();
   const row = await db.getFirstAsync<ProfileRow>('SELECT * FROM profile WHERE id = 1');
-  return rowToProfile(row);
+  const historyRaw = await getSetting('trainingHistory', null);
+  return withTrainingHistory(rowToProfile(row), historyRaw);
 }
 
 export function getProfileSync(): Profile {
   const row = getDbSync().getFirstSync<ProfileRow>('SELECT * FROM profile WHERE id = 1');
-  return rowToProfile(row);
+  const historyRaw = getSettingSync('trainingHistory', null);
+  return withTrainingHistory(rowToProfile(row), historyRaw);
 }
 
 export async function saveProfile(profile: Profile): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO profile (id, sex, birth_year, height_cm, activity, checkin_weekday, kcal_per_kg, kcal_per_step_kg, advanced_diets, step_goal, body_fat)
-     VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO profile (id, sex, birth_year, height_cm, activity, checkin_weekday, kcal_per_kg, kcal_per_step_kg, advanced_diets, step_goal, body_fat, training_weekdays, training_shift_pct, training_shift_kcal)
+     VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET sex = excluded.sex, birth_year = excluded.birth_year, height_cm = excluded.height_cm,
        activity = excluded.activity, checkin_weekday = excluded.checkin_weekday, kcal_per_kg = excluded.kcal_per_kg,
        kcal_per_step_kg = excluded.kcal_per_step_kg, advanced_diets = excluded.advanced_diets, step_goal = excluded.step_goal,
-       body_fat = excluded.body_fat`,
+       body_fat = excluded.body_fat, training_weekdays = excluded.training_weekdays,
+       training_shift_pct = excluded.training_shift_pct, training_shift_kcal = excluded.training_shift_kcal`,
     profile.sex,
     profile.birthYear,
     profile.heightCm,
@@ -167,7 +240,50 @@ export async function saveProfile(profile: Profile): Promise<void> {
     profile.advancedDiets ? 1 : 0,
     profile.stepGoal,
     profile.bodyFatPct ?? null,
+    profile.trainingWeekdays ?? 0,
+    profile.trainingShiftPct ?? 10,
+    profile.trainingShiftKcal ?? null,
   );
+}
+
+/** B1/B3: saves training weekdays/shift and records that it starts tomorrow. */
+export async function saveTrainingConfig(
+  next: { trainingWeekdays: number; trainingShiftPct: number; trainingShiftKcal: number | null },
+  today: string,
+): Promise<Profile> {
+  const current = await getProfile();
+  const existingRaw = await getSetting('trainingHistory', null);
+  const history: TrainingHistoryEntry[] = parseTrainingHistory(existingRaw)
+    ? [...(parseTrainingHistory(existingRaw) as TrainingHistoryEntry[])]
+    : [];
+  if (history.length === 0) {
+    history.push({
+      from: '0000-01-01',
+      weekdays: current.trainingWeekdays ?? 0,
+      pct: current.trainingShiftPct ?? 10,
+      kcal: current.trainingShiftKcal ?? null,
+    });
+  }
+  const from = addDaysKey(today, 1);
+  const entry: TrainingHistoryEntry = {
+    from,
+    weekdays: next.trainingWeekdays,
+    pct: next.trainingShiftPct,
+    kcal: next.trainingShiftKcal,
+  };
+  const idx = history.findIndex((h) => h.from === from);
+  if (idx >= 0) history[idx] = entry;
+  else history.push(entry);
+  history.sort((a, b) => a.from.localeCompare(b.from));
+  const merged: Profile = {
+    ...current,
+    trainingWeekdays: next.trainingWeekdays,
+    trainingShiftPct: next.trainingShiftPct,
+    trainingShiftKcal: next.trainingShiftKcal,
+  };
+  await saveProfile(merged);
+  await setSetting('trainingHistory', JSON.stringify(history));
+  return { ...merged, trainingHistory: history };
 }
 
 // ---------- plans and phases ----------
@@ -496,15 +612,52 @@ export async function healthStepDates(): Promise<{ minDate: string | null; maxDa
   return { minDate: row?.minDate ?? null, maxDate: row?.maxDate ?? null };
 }
 
+// ---------- day types (v3 swaps) ----------
+
+export async function listDayTypes(): Promise<DayTypeEntry[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ date: string; type: string; created_at: string }>(
+    'SELECT date, type, created_at FROM day_types ORDER BY date ASC',
+  );
+  return rows
+    .filter((r) => r.type === 'training' || r.type === 'rest')
+    .map((r) => ({ date: r.date, type: r.type as 'training' | 'rest', createdAt: r.created_at }));
+}
+
+export async function setDayType(date: string, type: 'training' | 'rest'): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO day_types (date, type, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(date) DO UPDATE SET type = excluded.type, created_at = excluded.created_at`,
+    date,
+    type,
+    nowIso(),
+  );
+}
+
+export async function deleteDayType(date: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM day_types WHERE date = ?', date);
+}
+
 // ---------- full data and snapshot ----------
 
-export async function loadCoachTables(): Promise<{ profile: Profile; plans: Plan[]; checkins: CheckinRecord[]; dayFlags: DayFlag[]; steps: StepEntry[]; v1Targets: Targets }> {
-  const [profile, plans, checkins, dayFlags, steps, v1Targets] = await Promise.all([
+export async function loadCoachTables(): Promise<{
+  profile: Profile;
+  plans: Plan[];
+  checkins: CheckinRecord[];
+  dayFlags: DayFlag[];
+  steps: StepEntry[];
+  dayTypes: DayTypeEntry[];
+  v1Targets: Targets;
+}> {
+  const [profile, plans, checkins, dayFlags, steps, dayTypes, v1Targets] = await Promise.all([
     getProfile(),
     listPlans(),
     listCheckins(),
     listDayFlags(),
     listSteps(),
+    listDayTypes(),
     getTargets(),
   ]);
   return {
@@ -513,6 +666,7 @@ export async function loadCoachTables(): Promise<{ profile: Profile; plans: Plan
     checkins,
     dayFlags,
     steps,
+    dayTypes,
     v1Targets: v1Targets ?? { kcal: 0, protein: 0, carbs: 0, fat: 0, micros: {} },
   };
 }
@@ -588,6 +742,8 @@ export interface CoachSnapshot {
   } | null;
   todayTargets: ResolvedTargets;
   targetsForDate: (date: string) => ResolvedTargets;
+  dayTypes: Record<string, 'training' | 'rest'>;
+  trainingBase: DayMacros;
   todayIncomplete: boolean;
   todaySteps: number | null;
   stepGoal: number;
@@ -655,6 +811,73 @@ function targetNumbersFromProposal(n: PhaseTargetNumbers): ProposedTargets {
   return { kcal: n.kcal, protein: n.protein, carbs: n.carbs, fat: n.fat };
 }
 
+function macrosToProposed(m: DayMacros): ProposedTargets {
+  return { kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat };
+}
+
+function buildTrainingSplit(
+  phase: Phase,
+  dueDate: string,
+  profile: Profile,
+  oldBurn: number,
+  newBurn: number,
+  trendKg: number,
+  bodyFatPct: number | null,
+  swaps: DaySwap[],
+): CheckinTrainingSplit | null {
+  const params = normalizePhaseParams(phase.mode, phase.params);
+  const cfg = trainingConfigForDate(profile, dueDate);
+  if (!cyclingInEffect(params, dueDate) || !hasBalancedTrainingDays(cfg.weekdays)) return null;
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDaysKey(dueDate, i));
+  const refeedsFor = (e: number): RefeedMap => {
+    const map: RefeedMap = {};
+    for (const d of weekDates) {
+      if (!isRefeedDay(phase, d)) continue;
+      const r = computePhaseTargets(phase.mode, params, {
+        e,
+        trendKg,
+        bodyFatPct: params.bodyFatPct ?? bodyFatPct,
+        refeed: true,
+        kcalPerKg: profile.kcalPerKg,
+      });
+      map[d] = { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat };
+    }
+    return map;
+  };
+  const baseFor = (e: number): DayMacros => {
+    const r = computePhaseTargets(phase.mode, params, {
+      e,
+      trendKg,
+      bodyFatPct: params.bodyFatPct ?? bodyFatPct,
+      refeed: false,
+      kcalPerKg: profile.kcalPerKg,
+      overrides: {},
+    });
+    return { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat };
+  };
+  const settings = {
+    trainingWeekdays: cfg.weekdays,
+    trainingShiftPct: cfg.pct,
+    trainingShiftKcal: cfg.kcal,
+    cycling: true,
+    overrides: params.overrides,
+  };
+  const oldWeek = weekTargets(dueDate, baseFor(oldBurn), settings, swaps, refeedsFor(oldBurn));
+  const newWeek = weekTargets(dueDate, baseFor(newBurn), settings, swaps, refeedsFor(newBurn));
+  if (oldWeek.nTrain <= 0 || oldWeek.nRest <= 0) return null;
+  return {
+    trainingMask: cfg.weekdays,
+    nTrain: newWeek.nTrain,
+    nRest: newWeek.nRest,
+    avgOld: oldWeek.base.kcal,
+    avgNew: newWeek.base.kcal,
+    trainOld: macrosToProposed(oldWeek.training),
+    trainNew: macrosToProposed(newWeek.training),
+    restOld: macrosToProposed(oldWeek.rest),
+    restNew: macrosToProposed(newWeek.rest),
+  };
+}
+
 function phaseNewsText(
   timeline: PlanTimeline | null,
   dueDate: string,
@@ -704,6 +927,11 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   ]);
   const { profile, plans, checkins, dayFlags, v1Targets } = tables;
   const steps = hcSetting === 'off' ? tables.steps.filter((s) => s.source === 'manual') : tables.steps;
+  const dayTypeMap = new Map<string, 'training' | 'rest'>();
+  for (const row of tables.dayTypes) dayTypeMap.set(row.date, row.type);
+  const dayTypeSwaps: DaySwap[] = tables.dayTypes.map((r) => ({ date: r.date, type: r.type }));
+  const dayTypesRecord: Record<string, 'training' | 'rest'> = {};
+  for (const [k, v] of dayTypeMap) dayTypesRecord[k] = v;
   const activePlan = plans.find((p) => p.active) ?? null;
   const trendSeries = buildTrendSeries(weights, today);
   const todayTrend = trendOnDate(trendSeries, today);
@@ -781,11 +1009,32 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
         todaySteps: stepMapNow.get(date)?.count ?? null,
         yesterdaySteps: stepMapNow.get(addDaysKey(date, -1))?.count ?? null,
       },
+      swaps: dayTypeSwaps,
     });
     targetCache.set(date, resolved);
     return resolved;
   };
   const todayTargets = targetsForDate(today);
+  let trainingBase: DayMacros;
+  if (currentPhase) {
+    const baseParams = normalizePhaseParams(currentPhase.phase.mode, currentPhase.phase.params);
+    const raw = computePhaseTargets(currentPhase.phase.mode, baseParams, {
+      e: appliedEForDate(today),
+      trendKg,
+      bodyFatPct: baseParams.bodyFatPct ?? bodyFatPct,
+      refeed: false,
+      kcalPerKg: profile.kcalPerKg,
+      overrides: {},
+    });
+    trainingBase = { kcal: raw.kcal, protein: raw.protein, carbs: raw.carbs, fat: raw.fat };
+  } else {
+    trainingBase = {
+      kcal: v1Targets.kcal,
+      protein: v1Targets.protein,
+      carbs: v1Targets.carbs,
+      fat: v1Targets.fat,
+    };
+  }
 
   // Check-in due state and proposal
   const dueCheckinDateRaw = latestCheckinDate(today, profile.checkinWeekday);
@@ -862,6 +1111,30 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
       : targetNumbersFromResolved(todayTargets);
     const newTargets: ProposedTargets = noWeighIns && oldTargets ? oldTargets : rawNewTargets;
     const burnNewOut = noWeighIns ? roundE(oldBurn) : newB;
+    const split =
+      proposedPhase && !noWeighIns
+        ? buildTrainingSplit(
+            proposedPhase,
+            dueCheckinDate,
+            profile,
+            oldBurn,
+            newB,
+            trendAtDue,
+            proposedPhase.params?.bodyFatPct ?? bodyFatPct,
+            dayTypeSwaps,
+          )
+        : proposedPhase
+          ? buildTrainingSplit(
+              proposedPhase,
+              dueCheckinDate,
+              profile,
+              oldBurn,
+              oldBurn,
+              trendAtDue,
+              proposedPhase.params?.bodyFatPct ?? bodyFatPct,
+              dayTypeSwaps,
+            )
+          : null;
     const confidence = checkinBurn.confidence;
     const news = phaseNewsText(timeline, dueCheckinDate, burnNewOut, profile, trendAtDue, bodyFatPct);
     const reason = burnChangeText(
@@ -907,6 +1180,10 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
       stepsLastWeekAvg: stepAvgs.lastWeekAvgSteps,
       stepsPrevWeekAvg: stepAvgs.previousWeekAvgSteps,
       noWeighIns,
+      trainKcal: split ? split.trainNew.kcal : null,
+      restKcal: split ? split.restNew.kcal : null,
+      nTrain: split ? split.nTrain : null,
+      split,
     };
     checkinBurnSummary = {
       newE: newB,
@@ -1063,6 +1340,8 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     checkinBurn: checkinBurnSummary,
     todayTargets,
     targetsForDate,
+    dayTypes: dayTypesRecord,
+    trainingBase,
     todayIncomplete: dayFlags.some((f) => f.date === today && f.incomplete),
     todaySteps: stepsMap(steps).get(today)?.count ?? null,
     stepGoal: profile.stepGoal,
@@ -1162,6 +1441,10 @@ export function resolveTargetsForDateSync(date: string): Targets {
     for (let i = 27; i >= 0; i--) windowDates.push(addDaysKey(today, -i));
     const avg = averageStepsForDates(steps, windowDates);
     const map = stepsMap(steps);
+    const syncDayTypes = db
+      .getAllSync<{ date: string; type: string }>('SELECT date, type FROM day_types ORDER BY date ASC')
+      .filter((r) => r.type === 'training' || r.type === 'rest')
+      .map((r) => ({ date: r.date, type: r.type as 'training' | 'rest' }));
     const resolved = resolveTargetsForDate({
       phase: item.phase,
       date,
@@ -1176,6 +1459,7 @@ export function resolveTargetsForDateSync(date: string): Targets {
         todaySteps: map.get(date)?.count ?? null,
         yesterdaySteps: map.get(addDaysKey(date, -1))?.count ?? null,
       },
+      swaps: syncDayTypes,
     });
     return resolved.targets;
   } catch {

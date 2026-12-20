@@ -34,7 +34,7 @@ import { formatNumberGroup, phaseModeWord, stepModeWord } from '@/lib/coach/word
 const PACE_PRESETS = ['0.25', '0.5', '0.75', '1.0'];
 
 type EndKind = 'weight' | 'weeks' | 'date' | 'none';
-type OptionKey = 'refeed' | 'steps' | 'overrides' | 'micros' | 'ends' | null;
+type OptionKey = 'refeed' | 'steps' | 'cycling' | 'overrides' | 'micros' | 'ends' | null;
 
 function parseNum(text: string, fallback: number): number {
   const cleaned = text.trim();
@@ -117,6 +117,7 @@ export default function PhaseScreen() {
   const [refeedDays, setRefeedDays] = useState<number[]>([]);
   const [refeedCountText, setRefeedCountText] = useState('');
   const [stepMode, setStepMode] = useState<StepMode>('live');
+  const [cycling, setCycling] = useState(true);
   const [plannedStepsText, setPlannedStepsText] = useState('');
   const [refeedDaysOpen, setRefeedDaysOpen] = useState(true);
 
@@ -170,6 +171,7 @@ export default function PhaseScreen() {
       setRefeedDays(np.refeedDays);
       setRefeedCountText(np.refeedCount ? String(np.refeedCount) : '');
       setStepMode(np.stepMode);
+      setCycling(np.cycling);
       setPlannedStepsText(numText(np.plannedSteps));
       setPsmfProteinText(String(np.psmfProteinPerKg));
       setPsmfCarbText(String(np.psmfCarbCap));
@@ -226,6 +228,7 @@ export default function PhaseScreen() {
             ? 'live'
             : defaultModeStep,
       );
+      setCycling(initialMode !== 'psmf' && initialMode !== 'manual');
       setProteinPerKgText(String(defaults.proteinPerKg));
       setFatPerKgText(String(defaults.fatPerKg));
       setRefeedDays([]);
@@ -269,6 +272,11 @@ export default function PhaseScreen() {
     if (next === mode) return;
     setMode(next);
     const d = defaultPhaseParams(next);
+    if (next === 'psmf' || next === 'manual') {
+      setCycling(false);
+    } else {
+      setCycling(true);
+    }
     if (next === 'psmf') {
       setStepMode('off');
       setMicros({
@@ -331,6 +339,7 @@ export default function PhaseScreen() {
       refeedDays,
       refeedCount: refeedCount !== null ? refeedCount : 0,
       stepMode,
+      cycling,
       plannedSteps: planned,
       bodyFatPct: psmfBf,
       overrides,
@@ -356,6 +365,7 @@ export default function PhaseScreen() {
     refeedDays,
     refeedCountText,
     stepMode,
+    cycling,
     plannedStepsText,
     psmfBodyFatText,
     overrideKcal,
@@ -416,6 +426,16 @@ export default function PhaseScreen() {
         else startDate = todayKey();
       }
       const p = buildParams();
+      if (existing) {
+        const oldCycling = normalizePhaseParams(existing.mode, existing.params).cycling;
+        if (cycling !== oldCycling) {
+          p.cyclingFrom = addDaysKey(todayKey(), 1);
+          p.cyclingPrev = oldCycling;
+        } else {
+          if (existing.params.cyclingFrom) p.cyclingFrom = existing.params.cyclingFrom;
+          if (typeof existing.params.cyclingPrev === 'boolean') p.cyclingPrev = existing.params.cyclingPrev;
+        }
+      }
       const endWeight = endKind === 'weight' ? parseOptional(endWeightText) : null;
       const endWeeks = endKind === 'weeks' ? parseOptional(endWeeksText) : null;
       const endDateOut = endKind === 'date' ? endDate || null : null;
@@ -964,6 +984,29 @@ export default function PhaseScreen() {
           {!showPsmf && openOption === 'refeed' ? <View style={{ paddingTop: 4 }}>{renderRefeedEditor()}</View> : null}
           {moreRow('steps', 'Extra steps', stepModeWord(stepMode))}
           {openOption === 'steps' ? <View style={{ paddingTop: 4 }}>{renderStepsEditor()}</View> : null}
+          {snapshot.profile.trainingWeekdays ? (
+            <>
+              {moreRow('cycling', 'Training and rest days', cycling ? 'On' : 'Off')}
+              {openOption === 'cycling' ? (
+                <View style={{ paddingTop: 6, paddingBottom: 12 }}>
+                  <PillSegmented
+                    accessibilityLabel="Training and rest days"
+                    options={[
+                      { label: 'On', value: 'on' },
+                      { label: 'Off', value: 'off' },
+                    ]}
+                    value={cycling ? 'on' : 'off'}
+                    height={40}
+                    fontSize={14}
+                    onChange={(v) => setCycling(v === 'on')}
+                  />
+                  <Text style={{ fontSize: 13, color: C.ink2, marginTop: 8, lineHeight: 18 }}>
+                    More calories on days you train, fewer on rest days. Changes start tomorrow.
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          ) : null}
           {!showPsmf ? moreRow('overrides', 'Protein and fat', hasOverrides ? 'Custom' : 'Auto') : null}
           {!showPsmf && openOption === 'overrides' ? renderOverrides() : null}
           {showPsmf ? moreRow('ends', 'Ends', endsValue) : null}

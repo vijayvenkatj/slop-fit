@@ -6,6 +6,13 @@ export type RateUnit = 'kg' | 'percent';
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
 export type CheckinDecision = 'use' | 'keep' | null;
 
+export interface TrainingHistoryEntry {
+  from: string;
+  weekdays: number;
+  pct: number;
+  kcal: number | null;
+}
+
 export interface Profile {
   sex: Sex;
   birthYear: number;
@@ -17,6 +24,10 @@ export interface Profile {
   advancedDiets: boolean;
   stepGoal: number;
   bodyFatPct?: number | null;
+  trainingWeekdays?: number;
+  trainingShiftPct?: number;
+  trainingShiftKcal?: number | null;
+  trainingHistory?: TrainingHistoryEntry[];
 }
 
 export interface PhaseOverrides {
@@ -51,6 +62,9 @@ export interface PhaseParams {
   manual?: ManualTargets;
   micros?: Record<string, number>;
   goalWeightKg?: number | null;
+  cycling?: boolean;
+  cyclingFrom?: string;
+  cyclingPrev?: boolean;
 }
 
 export interface Phase {
@@ -80,6 +94,18 @@ export interface ProposedTargets {
   fat: number;
 }
 
+export interface CheckinTrainingSplit {
+  trainingMask: number;
+  nTrain: number;
+  nRest: number;
+  avgOld: number;
+  avgNew: number;
+  trainOld: ProposedTargets;
+  trainNew: ProposedTargets;
+  restOld: ProposedTargets;
+  restNew: ProposedTargets;
+}
+
 export interface CheckinProposal {
   fromDate: string;
   toDate: string;
@@ -106,6 +132,10 @@ export interface CheckinProposal {
   stepsLastWeekAvg: number | null;
   stepsPrevWeekAvg: number | null;
   noWeighIns: boolean;
+  trainKcal?: number | null;
+  restKcal?: number | null;
+  nTrain?: number | null;
+  split?: CheckinTrainingSplit | null;
 }
 
 export interface CheckinApplied {
@@ -140,10 +170,17 @@ export interface StepEntry {
   source: 'health_connect' | 'manual';
 }
 
+export interface DayTypeEntry {
+  date: string;
+  type: 'training' | 'rest';
+  createdAt?: string;
+}
+
 export interface CoachTablesData {
   profile: Profile;
   plans: Plan[];
   checkins: CheckinRecord[];
   dayFlags: DayFlag[];
   steps: StepEntry[];
+  dayTypes: DayTypeEntry[];
 }
