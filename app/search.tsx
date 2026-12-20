@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   FlatList,
@@ -24,6 +24,9 @@ import { foodIcon } from '@/lib/foodIcons';
 import {
   kcalLabel,
   listUnitsLabel,
+  mealUsage,
+  searchGroups,
+  type SearchFilter as Filter,
   matchesNormalized,
   queryTokens,
   searchNormalize,
@@ -37,8 +40,6 @@ import {
 } from '@/db/repo';
 import type { LogMealRef } from '@/lib/logs';
 import { consumePendingLogItem } from '@/state/pendingLog';
-
-type Filter = 'all' | 'foods' | 'recipes' | 'recent';
 
 interface SelectedLogItem {
   kind: LibraryItem['kind'];
@@ -55,7 +56,7 @@ interface SearchItem extends LibraryItem {
 type Row =
   | { type: 'label'; key: string; label: string }
   | { type: 'item'; key: string; item: SearchItem; first: boolean; last: boolean }
-  | { type: 'card'; key: string; kind: 'empty-recent' | 'empty-library' | 'no-match' };
+  | { type: 'card'; key: string; kind: 'empty-filter' | 'empty-library' | 'no-match' };
 
 function defaultMeal(): Meal {
   const h = new Date().getHours();
@@ -114,14 +115,14 @@ const ItemRow = React.memo(function ItemRow({
     >
       <IconCircle name={foodIcon(item.name)} size={36} iconSize={17} />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text style={{ fontSize: 16 }} numberOfLines={1}>
+        <Text style={{ fontSize: 16 }} numberOfLines={2}>
           {item.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
           <View style={styles.tag}>
             <Text style={{ fontSize: 12 }}>{item.source}</Text>
           </View>
-          <Text style={{ fontSize: 12, color: C.ink2 }} numberOfLines={1}>
+          <Text style={{ fontSize: 12, color: C.ink2, flexShrink: 1 }} numberOfLines={1}>
             {listUnitsLabel(item)}
           </Text>
         </View>
@@ -145,6 +146,7 @@ export default function SearchScreen() {
   const [meal, setMeal] = useState<Meal>(
     MEAL_ORDER.includes(params.meal as Meal) ? (params.meal as Meal) : defaultMeal(),
   );
+  const resultsList = useRef<FlatList<Row>>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [library, setLibrary] = useState(safeResolveLibrary);
@@ -178,75 +180,18 @@ export default function SearchScreen() {
       key: `${it.kind}:${it.id}`,
       searchName: searchNormalize(it.name),
     }));
-    return list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    const names = new Intl.Collator(undefined, { sensitivity: 'base' });
+    return list.sort((a, b) => names.compare(a.name, b.name));
   }, [library]);
 
-  const mealStats = useMemo(() => {
-    const last: Record<string, number> = {};
-    const count: Record<string, number> = {};
-    for (let i = 0; i < logRefs.length; i++) {
-      const l = logRefs[i];
-      const key = `${l.itemType}:${l.itemId}`;
-      if (l.meal === meal) last[key] = i + 1;
-      count[key] = (count[key] ?? 0) + 1;
-    }
-    return { last, count };
-  }, [logRefs, meal]);
-
-  const filterPool = useMemo(() => {
-    if (filter === 'foods') return entries.filter((e) => e.kind === 'food');
-    if (filter === 'recipes') return entries.filter((e) => e.kind === 'recipe');
-    return entries;
-  }, [entries, filter]);
-
-  const tokens = useMemo(() => queryTokens(query), [query]);
-
-  const results = useMemo(() => {
-    const matches = filterPool.filter(
-      (e) =>
-        matchesNormalized(e.searchName, tokens) &&
-        (filter !== 'recent' || (mealStats.last[e.key] ?? 0) > 0),
-    );
-    if (filter === 'recent') {
-      return matches.sort(
-        (a, b) =>
-          (mealStats.last[b.key] ?? 0) - (mealStats.last[a.key] ?? 0) ||
-          a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-      );
-    }
-    return matches;
-  }, [filterPool, tokens, filter, mealStats]);
+  const usage = useMemo(() => mealUsage(logRefs, context === 'log' ? meal : null), [logRefs, meal, context]);
+  const groups = useMemo(() => searchGroups(entries, filter, usage), [entries, filter, usage]);
 
   const hasQuery = query.trim().length > 0;
-  const showNoMatchCard = hasQuery && results.length === 0;
   const emptyLibrary = entries.length === 0;
-
-  const recentItems = useMemo(() => {
-    if (hasQuery || filter === 'recent' || emptyLibrary) return [];
-    return filterPool
-      .filter((e) => (mealStats.last[e.key] ?? 0) > 0)
-      .sort((a, b) => (mealStats.last[b.key] ?? 0) - (mealStats.last[a.key] ?? 0))
-      .slice(0, 4);
-  }, [filterPool, mealStats, hasQuery, filter, emptyLibrary]);
-
-  const frequentItems = useMemo(() => {
-    if (hasQuery || emptyLibrary || filter === 'recent') return [];
-    const recentKeys = new Set(recentItems.map((r) => r.key));
-    return filterPool
-      .filter((e) => (mealStats.count[e.key] ?? 0) > 0 && !recentKeys.has(e.key))
-      .sort(
-        (a, b) =>
-          (mealStats.count[b.key] ?? 0) - (mealStats.count[a.key] ?? 0) ||
-          a.name.localeCompare(b.name),
-      )
-      .slice(0, 4);
-  }, [filterPool, mealStats, recentItems, hasQuery, emptyLibrary, filter]);
-
-  const allItems = useMemo(() => {
-    if (hasQuery || filter === 'recent' || emptyLibrary) return [];
-    const shown = new Set([...recentItems, ...frequentItems].map((e) => e.key));
-    return filterPool.filter((e) => !shown.has(e.key));
-  }, [filterPool, hasQuery, filter, recentItems, frequentItems, emptyLibrary]);
+  useEffect(() => {
+    resultsList.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [query, filter, meal]);
 
   const rows: Row[] = useMemo(() => {
     const out: Row[] = [];
@@ -264,51 +209,29 @@ export default function SearchScreen() {
       });
     };
 
-    if (hasQuery) {
-      if (!showNoMatchCard) {
-        addGroup(
-          'results',
-          `${results.length} match${results.length === 1 ? '' : 'es'}`,
-          results,
-        );
-      }
-    } else if (!emptyLibrary && filter === 'recent') {
-      if (results.length > 0) {
-        addGroup('recent-filter', 'Recent · logged before', results);
-      } else {
-        out.push({ type: 'card', key: 'card-empty-recent', kind: 'empty-recent' });
-      }
-    } else if (!emptyLibrary && filter !== 'recent') {
-      addGroup('recent', `Recent${context === 'log' ? ` for ${MEAL_NAMES[meal]}` : ''}`, recentItems);
-      addGroup('frequent', `Frequent${context === 'log' ? ` for ${MEAL_NAMES[meal]}` : ''}`, frequentItems);
-      if (allItems.length > 0) {
-        addGroup(
-          'all',
-          recentItems.length > 0 || frequentItems.length > 0 ? 'All foods & recipes' : 'Foods & recipes',
-          allItems,
-        );
-      }
-    }
-
+    const suffix = context === 'log' ? ` for ${MEAL_NAMES[meal]}` : '';
+    const tokens = queryTokens(query);
+    const results = hasQuery
+      ? groups.ranked.filter((item) => matchesNormalized(item.searchName, tokens))
+      : groups.ranked;
     if (emptyLibrary) {
-      out.push({ type: 'card', key: 'card-empty-library', kind: 'empty-library' });
-    }
-    if (showNoMatchCard) {
-      out.push({ type: 'card', key: 'card-no-match', kind: 'no-match' });
+      out.push({ type: 'card', key: 'empty-library', kind: 'empty-library' });
+    } else if (!results.length) {
+      const outsideFilter = filter !== 'all' && entries.some((item) => matchesNormalized(item.searchName, tokens));
+      const kind = outsideFilter ? 'empty-filter' : 'no-match';
+      out.push({ type: 'card', key: kind, kind });
+    } else if (hasQuery) {
+      addGroup('results', `${results.length} match${results.length === 1 ? '' : 'es'}`, results);
+    } else if (filter === 'recent') {
+      addGroup('recent', `Recent${suffix}`, groups.logged);
+    } else {
+      addGroup('recent', `Recent${suffix}`, groups.recent);
+      addGroup('frequent', `Frequent${suffix}`, groups.frequent);
+      const title = filter === 'foods' ? 'Foods' : filter === 'recipes' ? 'Recipes' : 'Foods & recipes';
+      addGroup('all', groups.logged.length ? `Other ${title.toLowerCase()}` : title, groups.rest);
     }
     return out;
-  }, [
-    hasQuery,
-    showNoMatchCard,
-    results,
-    emptyLibrary,
-    filter,
-    context,
-    meal,
-    recentItems,
-    frequentItems,
-    allItems,
-  ]);
+  }, [groups, entries, query, hasQuery, emptyLibrary, filter, context, meal]);
 
   const openItem = useCallback(
     (item: LibraryItem) => {
@@ -357,13 +280,24 @@ export default function SearchScreen() {
     if (row.type === 'item') {
       return <ItemRow item={row.item} first={row.first} last={row.last} onPress={openItem} />;
     }
-    if (row.kind === 'empty-recent') {
+    if (row.kind === 'empty-filter') {
+      const label = filter === 'recent' ? 'recent items' : filter;
       return (
-        <View style={[styles.card, styles.standaloneCard]}>
-          <Text style={{ fontSize: 15 }}>Nothing logged yet</Text>
-          <Text style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>
-            Log a food once and it will appear here first next time.
+        <View style={[styles.card, styles.standaloneCard, { gap: 12 }]}>
+          <Text style={{ fontSize: 18 }}>
+            {hasQuery ? `No matches in ${label}` : `No ${label} yet`}
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show all foods and recipes"
+            onPress={() => {
+              haptics.segmentTick();
+              setFilter('all');
+            }}
+            style={[styles.smallBtn, { flex: 0, backgroundColor: C.bgSunken }]}
+          >
+            <Text style={{ fontSize: 15 }}>Show all foods and recipes</Text>
+          </Pressable>
         </View>
       );
     }
@@ -381,7 +315,7 @@ export default function SearchScreen() {
               android_ripple={{ color: C.rippleLight }}
               onPress={() => {
                 haptics.tap();
-                router.push({ pathname: '/newfood', params: { origin: 'search' } } as never);
+                createFood();
               }}
               style={[styles.smallBtn, { backgroundColor: C.ink1 }]}
             >
@@ -407,7 +341,7 @@ export default function SearchScreen() {
       <View style={[styles.card, styles.standaloneCard, { gap: 6 }]}>
         <Text style={{ fontSize: 20 }}>{`No “${query.trim()}” yet`}</Text>
         <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
-          Add it once and it will show up here every time. You will come straight back to log it.
+          {context === 'ingredient' ? 'Create a food to add it to the recipe.' : 'Create a food to log it here.'}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           <Pressable
@@ -422,7 +356,7 @@ export default function SearchScreen() {
           >
             <Text style={{ fontSize: 15, fontWeight: '500', color: C.inkInverse }}>Create food</Text>
           </Pressable>
-          <Pressable
+          {context === 'log' && <Pressable
             accessibilityRole="button"
             accessibilityLabel="Build recipe"
             android_ripple={{ color: C.rippleDark }}
@@ -433,7 +367,7 @@ export default function SearchScreen() {
             style={[styles.smallBtn, { backgroundColor: C.bgSunken }]}
           >
             <Text style={{ fontSize: 15, fontWeight: '500' }}>Build recipe</Text>
-          </Pressable>
+          </Pressable>}
         </View>
       </View>
     );
@@ -442,7 +376,7 @@ export default function SearchScreen() {
   return (
     <View style={styles.screen}>
       <View
-        style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}
+        style={[styles.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 }]}
         accessibilityElementsHidden={hideA11y}
         importantForAccessibility={hideA11y ? 'no-hide-descendants' : 'auto'}
       >
@@ -488,47 +422,48 @@ export default function SearchScreen() {
         ) : null}
       </View>
 
+      <ScrollView
+        horizontal
+        keyboardShouldPersistTaps="handled"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingRight: 8 }}
+        accessibilityRole="tablist"
+        accessibilityLabel="Show"
+        style={{ flexGrow: 0, flexShrink: 0, marginTop: 10 }}
+      >
+        {filterOptions.map((opt) => {
+          const active = filter === opt.value;
+          return (
+            <Pressable
+              key={opt.value}
+              accessibilityRole="button"
+              accessibilityLabel={opt.label}
+              accessibilityState={{ selected: active }}
+              android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
+              onPress={() => {
+                if (!active) {
+                  haptics.segmentTick();
+                  setFilter(opt.value);
+                }
+              }}
+              style={({ pressed }) => [
+                styles.filterPill,
+                { backgroundColor: active ? C.ink1 : C.bgCard },
+                pressed && !active && { opacity: 0.75 },
+              ]}
+            >
+              <Text style={{ fontSize: 14, color: active ? C.inkInverse : C.ink1 }}>{opt.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
       <FlatList
+        ref={resultsList}
         data={rows}
         renderItem={renderRow}
         keyExtractor={(row) => row.key}
-        ListHeaderComponent={
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingRight: 8 }}
-            accessibilityRole="tablist"
-            accessibilityLabel="Show"
-            style={{ flexGrow: 0 }}
-          >
-            {filterOptions.map((opt) => {
-              const active = filter === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  accessibilityRole="button"
-                  accessibilityLabel={opt.label}
-                  accessibilityState={{ selected: active }}
-                  android_ripple={{ color: active ? C.rippleLight : C.rippleDark }}
-                  onPress={() => {
-                    if (!active) {
-                      haptics.segmentTick();
-                      setFilter(opt.value);
-                    }
-                  }}
-                  style={({ pressed }) => [
-                    styles.filterPill,
-                    { backgroundColor: active ? C.ink1 : C.bgCard },
-                    pressed && !active && { opacity: 0.75 },
-                  ]}
-                >
-                  <Text style={{ fontSize: 14, color: active ? C.inkInverse : C.ink1 }}>{opt.label}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        }
-        contentContainerStyle={{ paddingTop: 12, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         initialNumToRender={10}
@@ -590,17 +525,17 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   clearBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: C.bgSunken,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterPill: {
-    height: 38,
+    minHeight: 48,
     paddingHorizontal: 15,
-    borderRadius: 19,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -615,7 +550,8 @@ const styles = StyleSheet.create({
     color: C.ink2,
   },
   row: {
-    minHeight: 62,
+    minHeight: 64,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -638,7 +574,7 @@ const styles = StyleSheet.create({
     borderBottomColor: C.line,
   },
   tag: {
-    height: 20,
+    minHeight: 20,
     paddingHorizontal: 7,
     borderRadius: 10,
     backgroundColor: C.bgTrack,

@@ -2,7 +2,7 @@ import type { Meal } from './dates';
 import type { Nutrients } from './nutrition';
 
 export interface LogMealRef {
-  date: string;
+  count: number;
   meal: Meal;
   itemType: 'food' | 'recipe';
   itemId: number;

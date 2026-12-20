@@ -1,5 +1,7 @@
 # SlopFit — summary
 
+Search (F3) now ranks the selected meal's foods and recipes before filtering typed text. Filters stay above the scrolling list. A filtered miss offers Show all with the query intact. SQLite returns one row per meal and item. A local 30,000-entry synthetic check with 144 meal/item combinations matched the raw count and last-use order exactly. On fitness_pixel10, .verify/F3-breakfast.png, F3-lunch.png and F3-filter.png show the two distinct lists and filtered recovery. TypeScript, 135 Jest tests and debug and release builds passed.
+
 Week display (B7–B9, M4, H15) uses each date's final value on Today, This week and the swap preview. Past dates can be relabeled independently of swaps, with Undo. The check-in weekday sets the order of the strip, table, preview and Progress. Verified on fitness_pixel10 with .verify/B7-preview.png, B9-reconciled.png and B9-relabeled.png. Monday showed 2,101 on all three surfaces. The preview matched 2,681 after swapping, Undo restored 2,101, and relabeling Tuesday left the week at 16,734. H15 constant=16 at 10:20:09.592 and 10:20:11.504 with no extra effects on scroll or reopen. TypeScript, 133 tests, debug and release builds passed.
 
 Today and logging (L1, L3, L5, D1, H9) now share the selected day's totals. Date navigation uses the sorted log in memory and an explicit Today button. Tick animation updates only the gauge. Recipe ingredients no longer preview a meal. Verified on fitness_pixel10 in .verify/L5-previous.png, L1-warm-log.png and L1-saved.png. Logging Chai changed 195 to 260 and Undo returned to 195. H4 at 10:14:07.308 preceded four LOW_TICK primitives at 10:14:07.701. Scroll and reopen added no effects. TypeScript, 129 Jest tests and both Android builds passed.
@@ -17,7 +19,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Check meal-specific search ordering and filtered empty states, then verify the release gate.
+Complete the isolated emulator sweep and rerun scripts/done.sh for com.fitnesshealth.app.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -134,7 +136,7 @@ Check meal-specific search ordering and filtered empty states, then verify the r
 ## Blocked
 
 ## Spec questions
-- Search rule reads "With an empty query this screen shows Recent and Frequent for the chosen meal"; built as one recent-first list labelled "Recent and frequent" because no separate sections are drawn on the board.
+- Search follows the later logging redesign. Recent and Frequent are separate, meal-specific groups. An item appears only once.
 - `decisions.tsv` and `.verify/` are gitignored per AGENTS.md; screenshots and pulled backup files live in `.verify/` on this machine.
 - H9 says one LOW_TICK per lit tick; 29 sequential primitives lasted 7.8 s on the emulator and cancelled the H4 confirm click. The native composition now ramps at most 8 ticks (0.3→0.5, ~0.9 s) and starts 170 ms after the log so confirm finishes first, keeping H9 synced to the gauge animation without a long buzz.
 - Past-day relabeling uses a display-only trainingDayLabels setting, backed up with other settings. It never rewrites swaps in day_types or alters the target calculation.

@@ -1,3 +1,5 @@
+import type { Meal } from './dates';
+import type { LogMealRef } from './logs';
 import type { CustomUnit } from './units';
 import type { Micros, Nutrients } from './nutrition';
 import { normalizeNutrientKey } from './nutrition';
@@ -134,17 +136,56 @@ export function matchesQuery(name: string, query: string): boolean {
   return matchesNormalized(searchNormalize(name), queryTokens(query));
 }
 
+export function mealUsage(history: LogMealRef[], meal: Meal | null) {
+  const usage = new Map<string, { last: number; count: number }>();
+  history.forEach((row, index) => {
+    if (meal !== null && row.meal !== meal) return;
+    const key = `${row.itemType}:${row.itemId}`;
+    usage.set(key, { last: index + 1, count: (usage.get(key)?.count ?? 0) + row.count });
+  });
+  return usage;
+}
+
+export type SearchFilter = 'all' | 'foods' | 'recipes' | 'recent';
+
+/** Items arrive in name order. Only re-rank when the library, filter or meal changes. */
+export function searchGroups<T extends { key: string; kind: LibraryKind }>(
+  entries: T[],
+  filter: SearchFilter,
+  usage: ReturnType<typeof mealUsage>,
+) {
+  const pool = entries.filter((item) => {
+    if (filter === 'foods') return item.kind === 'food';
+    if (filter === 'recipes') return item.kind === 'recipe';
+    if (filter === 'recent') return usage.has(item.key);
+    return true;
+  });
+  const logged = pool.filter((item) => usage.has(item.key));
+  logged.sort((a, b) => usage.get(b.key)!.last - usage.get(a.key)!.last);
+  const recent = logged.slice(0, 4);
+  const frequent = logged.slice(4)
+    .sort((a, b) => usage.get(b.key)!.count - usage.get(a.key)!.count)
+    .slice(0, 4);
+  const shown = new Set([...recent, ...frequent]);
+  return {
+    recent, frequent, logged,
+    rest: pool.filter((item) => !shown.has(item)),
+    ranked: [...logged, ...pool.filter((item) => !usage.has(item.key))],
+  };
+}
+
 export interface SearchEntry {
   key: string;
   kind: LibraryKind;
   id: number;
   name: string;
   lastLogged: number;
-  season?: number;
+  searchName?: string;
 }
 
 export function rankSearchResults<T extends SearchEntry>(entries: T[], query: string): T[] {
-  const filtered = entries.filter((e) => matchesQuery(e.name, query));
+  const tokens = queryTokens(query);
+  const filtered = entries.filter((e) => matchesNormalized(e.searchName ?? searchNormalize(e.name), tokens));
   return filtered.sort((a, b) => {
     if (a.lastLogged !== b.lastLogged) return b.lastLogged - a.lastLogged;
     return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });

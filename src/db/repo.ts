@@ -528,24 +528,15 @@ export function getLogSync(id: number): LogEntry | null {
   return row ? rowToLog(row) : null;
 }
 
-interface LogMealRefRow {
-  date: string;
-  meal: string;
-  item_type: string;
-  item_id: number;
-}
-
-/** Lean log index Search uses for Recent/Frequent ordering without parsing nutrient JSON. */
+/** One row per meal and item, oldest last-use first. Backdated meals sort by date, then id. */
 export function listLogMealRefsSync(): LogMealRef[] {
-  const rows = getDbSync().getAllSync<LogMealRefRow>(
-    'SELECT date, meal, item_type, item_id FROM food_log WHERE item_id IS NOT NULL ORDER BY date ASC, id ASC',
-  );
-  return rows.map((row) => ({
-    date: row.date,
-    meal: (['breakfast', 'lunch', 'snacks', 'dinner'].includes(row.meal) ? row.meal : 'breakfast') as LogMealRef['meal'],
-    itemType: row.item_type === 'recipe' ? 'recipe' : 'food',
-    itemId: row.item_id,
-  }));
+  return getDbSync().getAllSync<LogMealRef>(`
+    SELECT meal, item_type AS itemType, item_id AS itemId, COUNT(*) AS count
+    FROM food_log
+    WHERE item_id IS NOT NULL
+    GROUP BY meal, item_type, item_id
+    ORDER BY MAX(date || printf('%020d', id))
+  `);
 }
 
 const INSERT_LOG_SQL = `INSERT INTO food_log (date, meal, item_type, item_id, name, amount, unit, grams, nutrients_json, created_at)
