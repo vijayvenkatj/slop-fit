@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training days</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+.t{width:100%;border-collapse:collapse;font-size:15px}
+.t th,.t td{text-align:right;padding:0;height:44px;border-top:1px solid #ECECE8;font-weight:400}
+.t th:first-child{text-align:left}
+.t thead th{border-top:0;height:28px;font-size:13px;color:#6E6E69}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+    <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 400">Training days</h1>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h2 style="margin: 0; font-size: 17px; font-weight: 400">Which days do you train?</h2>
+      <span style="font-size: 14px; color: #6E6E69">4 days a week</span>
+    </div>
+    <div role="group" aria-label="Training weekdays" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{wd}}" as="d" hint-placeholder-count="7">
+        <button aria-pressed="{{d.p}}" aria-label="{{d.full}}" style="height: 44px; border-radius: 22px; border: {{d.b}}; background: {{d.bg}}; color: {{d.fg}}; font-size: 14px">{{d.l}}</button>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h2 style="margin: 0; font-size: 17px; font-weight: 400">How much more on training days?</h2>
+      <span style="font-size: 14px; color: #6E6E69">Rest days get less, so the week adds up the same.</span>
+    </div>
+    <div role="radiogroup" aria-label="Training day extra" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{shift}}" as="s" hint-placeholder-count="5">
+        <button role="radio" aria-checked="{{s.p}}" style="height: 40px; padding: 0 16px; border-radius: 20px; border: {{s.b}}; background: {{s.bg}}; color: {{s.fg}}; font-size: 14px">{{s.l}}</button>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 15px; font-weight: 400; color: #6E6E69">Your targets</h2>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+      <div style="border-radius: 20px; background: #111111; color: #FFFFFF; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; opacity: 0.75">Training day</span>
+        <span style="font-size: 30px; font-weight: 300; letter-spacing: -0.8px">2,300</span>
+        <span style="font-size: 12px; opacity: 0.75">+210 kcal</span>
+      </div>
+      <div style="border-radius: 20px; background: #F2F2F0; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; color: #6E6E69">Rest day</span>
+        <span style="font-size: 30px; font-weight: 300; letter-spacing: -0.8px">1,810</span>
+        <span style="font-size: 12px; color: #6E6E69">−280 kcal</span>
+      </div>
+    </div>
+    <span style="font-size: 14px; color: #6E6E69">Your week averages 2,090, the same as now.</span>
+    <table class="t" style="margin-top: 4px">
+      <thead><tr><th scope="col"></th><th scope="col">Training</th><th scope="col">Rest</th></tr></thead>
+      <tbody>
+        <sc-for list="{{mac}}" as="m" hint-placeholder-count="3">
+          <tr><th scope="row">{{m.l}}</th><td>{{m.a}}</td><td>{{m.b}}</td></tr>
+        </sc-for>
+      </tbody>
+    </table>
+    <span style="font-size: 13px; color: #6E6E69">Only carbs change. Protein and fat stay the same every day.</span>
+  </section>
+
+  <button style="height: 56px; border: 0; border-radius: 28px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 500">Save</button>
+  <span style="font-size: 13px; color: #6E6E69; text-align: center; line-height: 1.4">Starts tomorrow. Turn it off for one phase in Edit phase › More options.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sel = (p) => ({ p: String(p), b: p ? '0' : '1px solid #D9D9D4', bg: p ? '#111111' : '#FFFFFF', fg: p ? '#FFFFFF' : '#111111' });
+    const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const on = [1, 1, 0, 1, 1, 0, 0];
+    return {
+      wd: ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => ({ l, full: full[i], ...sel(!!on[i]) })),
+      shift: ['5%', '10%', '15%', '20%', 'Other'].map((l) => ({ l, ...sel(l === '10%') })),
+      mac: [
+        { l: 'Protein', a: '165 g', b: '165 g' },
+        { l: 'Carbs', a: '262 g', b: '139 g' },
+        { l: 'Fat', a: '66 g', b: '66 g' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

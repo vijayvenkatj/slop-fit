@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>This week</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+      <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 1px">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 400">This week</h1>
+        <span style="font-size: 13px; color: #6E6E69">21 – 27 Dec · Lose</span>
+      </div>
+    </div>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; align-items: baseline; gap: 8px">
+        <span style="font-size: 40px; font-weight: 300; letter-spacing: -1.2px">14,630</span>
+        <span style="font-size: 15px; color: #6E6E69">kcal this week</span>
+      </div>
+      <span style="font-size: 14px; color: #6E6E69">Same as 7 days at 2,090. Swaps move calories, they don't add any.</span>
+      <div style="margin-top: 10px; display: flex; gap: 16px; font-size: 13px; color: #6E6E69">
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #111111"></span>Training</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #ECECE8"></span>Rest</span>
+      </div>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 8px 20px; display: flex; flex-direction: column">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+        <a href="#" aria-label="{{d.aria}}" style="min-height: 64px; display: flex; align-items: center; gap: 12px; border-top: {{d.bt}}; color: #111111; text-decoration: none">
+          <span style="width: 36px; height: 36px; border-radius: 18px; background: {{d.bg}}; color: {{d.fg}}; box-shadow: {{d.ring}}; flex: none; font-size: 13px; display: flex; align-items: center; justify-content: center">{{d.n}}</span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px">{{d.day}}</span>
+            <span style="font-size: 13px; color: #6E6E69">{{d.type}}</span>
+          </span>
+          <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+            <span style="font-size: 16px">{{d.k}} <span style="font-size: 13px; color: #6E6E69">{{d.delta}}</span></span>
+            <span style="font-size: 12px; color: #6E6E69">{{d.eaten}}</span>
+            <svg width="72" height="8" viewBox="0 0 72 8" aria-hidden="true" style="display: {{d.show}}"><path d="{{d.off}}" stroke="#ECECE8" stroke-width="3" stroke-linecap="round"></path><path d="{{d.on}}" stroke="#F25C05" stroke-width="3" stroke-linecap="round"></path></svg>
+          </span>
+        </a>
+      </sc-for>
+    </section>
+    <a href="#" style="height: 48px; border-radius: 24px; background: #FFFFFF; color: #111111; text-decoration: none; font-size: 15px; display: flex; align-items: center; justify-content: center">Change training days</a>
+  </div>
+
+  <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 24px; min-height: 56px; border-radius: 28px; background: #111111; color: #FFFFFF; padding: 8px 8px 8px 20px; box-sizing: border-box; display: flex; align-items: center; gap: 12px">
+    <span style="flex: 1; font-size: 14px; line-height: 1.35">Tuesday is a rest day now. Wed–Sun got about 100 more.</span>
+    <button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #FFFFFF; color: #111111; font-size: 14px; font-weight: 500">Undo</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ticks = (f) => {
+      const n = 12, k = Math.round(n * Math.min(f, 1)); let a = '', b = '';
+      for (let i = 0; i < n; i++) { const s = 'M' + (2 + i * 68 / (n - 1)).toFixed(1) + ' 2V6'; if (i < k) a += s; else b += s; }
+      return { on: a, off: b };
+    };
+    const D = [
+      ['Monday', 21, 'Training', 2300, '', 2280],
+      ['Tuesday', 22, 'Rest · swapped · today', 1810, '', 1150],
+      ['Wednesday', 23, 'Rest', 1910, '+100', null],
+      ['Thursday', 24, 'Training', 2400, '+100', null],
+      ['Friday', 25, 'Training', 2400, '+100', null],
+      ['Saturday', 26, 'Rest', 1910, '+100', null],
+      ['Sunday', 27, 'Rest', 1900, '+90', null]
+    ];
+    const f = (x) => x.toLocaleString('en-US');
+    return {
+      days: D.map(([day, n, type, k, delta, e], i) => {
+        const tr = type.startsWith('Training');
+        return {
+          day, n: String(n), type, k: f(k), delta,
+          bt: i === 0 ? '0' : '1px solid #ECECE8',
+          bg: tr ? '#111111' : '#F2F2F0', fg: tr ? '#FFFFFF' : '#111111',
+          ring: i === 1 ? '0 0 0 2px #FFFFFF, 0 0 0 4px #111111' : 'none',
+          eaten: e == null ? '' : f(e) + ' eaten',
+          show: e == null ? 'none' : 'block',
+          aria: day + ', ' + type + ', ' + f(k) + ' kcal' + (e == null ? '' : ', ' + f(e) + ' eaten'),
+          ...ticks(e == null ? 0 : e / k)
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

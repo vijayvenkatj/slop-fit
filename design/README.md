@@ -1,8 +1,8 @@
 # Design
 
-The live canvas: https://claude.ai/artifact/SJD4o1noB3tMTSyThEvZaZ (opens on the **v2 coach · Gauge** page).
+The live canvas: https://claude.ai/artifact/SJD4o1noB3tMTSyThEvZaZ (opens on the **v3 training days · Gauge** page).
 
-Behaviour: `requirements.md` (v1) and `v2-coach.md` (v2 weight coach).
+Behaviour: `requirements.md` (v1) `v2-coach.md` (v2 weight coach) and `v3-training.md` (v3 training and rest days).
 
 `canvas/` is a copy of every file on that canvas. The `.dc.html` files are canvas artboards: they render inside the canvas, not as standalone pages. `canvas.json` holds the pages, board positions and notes (requirement → screen map, navigation flow).
 
@@ -14,6 +14,7 @@ Behaviour: `requirements.md` (v1) and `v2-coach.md` (v2 weight coach).
 | Round 2 · Light | Three light directions. **Chosen: 2 "Gauge"**, keeping direction 1's number-pad log screen | `l1-*`, `l2-*`, `l3-*` |
 | v1 spec · Gauge | The full spec | `s-*`, `Dock` |
 | v2 coach · Gauge | Weight coach: spec board and 9 screens | `v2-*` |
+| v3 training days · Gauge | Training and rest days: spec board and 5 screens | `v3-*` |
 
 ### Spec boards
 
@@ -55,3 +56,10 @@ Light theme only. Font: **Inter Tight**, weight 300 for big numerals.
 - Every day: `v2-today`, `v2-checkin`, `v2-progress`, `v2-burn`
 - Setting up: `v2-goal`, `v2-plan`, `v2-phase`, `v2-psmf` (only with Advanced diets on), `v2-settings`
 - Sample numbers are one consistent timeline: Maintain from 26 Oct, Lose from 2 Nov, Diet break 30 Nov, Lose from 7 Dec; trend 86.0 → 82.6 kg, goal 78.0, daily burn 2,640, target 2,050 → 2,090.
+
+### v3 training days boards
+
+- `v3-spec`: how it works, the maths and examples, the swap table, Words table, ink-for-choices colour rule (training day dot, day-type pill), edge states, requirement → screen map, H15
+- `v3-today` (training day, pill, line, 7-day strip), `v3-swap` (day options sheet), `v3-week` (This week after swapping Tuesday, Undo toast), `v3-training` (setup), `v3-checkin` (Next week split)
+- Sample week 21–27 Dec: base 2,090; training Mon Tue Thu Fri 2,300 (C 262 g); rest 1,810 (C 139 g); P 165 g, F 66 g; week 14,630. Tuesday swapped to rest: Wed–Sat +100, Sun +90.
+- Day-type marker: training = ink `#111111` dot with white text; rest = `#F2F2F0` dot; today = 2 px white + 2 px ink ring.

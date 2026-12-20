@@ -1,634 +1,724 @@
 {
- "v": 3,
- "createdOnFiles": {
-  "v": 1,
-  "at": "2026-12-19T10:00:00Z"
- },
- "title": "Fitness app design directions",
- "launch": {
-  "view": "canvas",
-  "page": "v2"
- },
- "pages": [
-  {
-   "id": "r1",
-   "name": "Round 1"
-  },
-  {
-   "id": "r2",
-   "name": "Round 2 · Light"
-  },
-  {
-   "id": "spec",
-   "name": "v1 spec · Gauge"
-  },
-  {
-   "id": "v2",
-   "name": "v2 coach · Gauge"
-  }
- ],
- "boards": {
-  "Main.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "A · Today",
-   "page": "r1"
-  },
-  "a-log.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "A · Log food",
-   "page": "r1"
-  },
-  "a-progress.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "A · Progress",
-   "page": "r1"
-  },
-  "b-today.dc.html": {
-   "x": 0,
-   "y": 1300,
-   "w": 390,
-   "h": 844,
-   "title": "B · Today",
-   "page": "r1"
-  },
-  "b-log.dc.html": {
-   "x": 470,
-   "y": 1300,
-   "w": 390,
-   "h": 844,
-   "title": "B · Log amount",
-   "page": "r1"
-  },
-  "b-progress.dc.html": {
-   "x": 940,
-   "y": 1300,
-   "w": 390,
-   "h": 844,
-   "title": "B · Progress",
-   "page": "r1"
-  },
-  "c-today.dc.html": {
-   "x": 0,
-   "y": 2600,
-   "w": 390,
-   "h": 844,
-   "title": "C · Today",
-   "page": "r1"
-  },
-  "c-food.dc.html": {
-   "x": 470,
-   "y": 2600,
-   "w": 390,
-   "h": 844,
-   "title": "C · New food",
-   "page": "r1"
-  },
-  "c-progress.dc.html": {
-   "x": 940,
-   "y": 2600,
-   "w": 390,
-   "h": 844,
-   "title": "C · Progress",
-   "page": "r1"
-  },
-  "l1-today.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "1 · Today",
-   "page": "r2"
-  },
-  "l1-log.dc.html": {
-   "x": 470,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "1 · Log amount",
-   "page": "r2"
-  },
-  "l1-progress.dc.html": {
-   "x": 940,
-   "y": 0,
-   "w": 390,
-   "h": 844,
-   "title": "1 · Progress",
-   "page": "r2"
-  },
-  "l2-today.dc.html": {
-   "x": 0,
-   "y": 1300,
-   "w": 390,
-   "h": 844,
-   "title": "2 · Today",
-   "page": "r2"
-  },
-  "l2-nutrition.dc.html": {
-   "x": 470,
-   "y": 1300,
-   "w": 390,
-   "h": 844,
-   "title": "2 · Nutrition detail",
-   "page": "r2"
-  },
-  "l2-progress.dc.html": {
-   "x": 940,
-   "y": 1300,
-   "w": 390,
-   "h": 844,
-   "title": "2 · Progress",
-   "page": "r2"
-  },
-  "l3-today.dc.html": {
-   "x": 0,
-   "y": 2600,
-   "w": 390,
-   "h": 844,
-   "title": "3 · Today",
-   "page": "r2"
-  },
-  "l3-log.dc.html": {
-   "x": 470,
-   "y": 2600,
-   "w": 390,
-   "h": 844,
-   "title": "3 · Log food",
-   "page": "r2"
-  },
-  "l3-progress.dc.html": {
-   "x": 940,
-   "y": 2600,
-   "w": 390,
-   "h": 844,
-   "title": "3 · Progress",
-   "page": "r2"
-  },
-  "s-foundations.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1200,
-   "h": 1720,
-   "title": "Foundations",
-   "page": "spec"
-  },
-  "s-components.dc.html": {
-   "x": 1280,
-   "y": 0,
-   "w": 1200,
-   "h": 1320,
-   "title": "Components",
-   "page": "spec"
-  },
-  "Dock.dc.html": {
-   "x": 2560,
-   "y": 0,
-   "w": 358,
-   "h": 64,
-   "title": "Component · Dock",
-   "page": "spec"
-  },
-  "s-firstrun.dc.html": {
-   "x": 0,
-   "y": 2000,
-   "w": 390,
-   "h": 844,
-   "title": "Today · first run",
-   "page": "spec"
-  },
-  "s-today.dc.html": {
-   "x": 470,
-   "y": 2000,
-   "w": 390,
-   "h": 1660,
-   "title": "Today · full scroll",
-   "page": "spec"
-  },
-  "s-nutrition.dc.html": {
-   "x": 940,
-   "y": 2000,
-   "w": 390,
-   "h": 844,
-   "title": "Nutrition detail",
-   "page": "spec"
-  },
-  "s-search.dc.html": {
-   "x": 0,
-   "y": 4060,
-   "w": 390,
-   "h": 844,
-   "title": "Add food · search",
-   "page": "spec"
-  },
-  "s-log.dc.html": {
-   "x": 470,
-   "y": 4060,
-   "w": 390,
-   "h": 844,
-   "title": "Log amount",
-   "page": "spec"
-  },
-  "s-foods.dc.html": {
-   "x": 940,
-   "y": 4060,
-   "w": 390,
-   "h": 844,
-   "title": "Foods library",
-   "page": "spec"
-  },
-  "s-newfood.dc.html": {
-   "x": 1410,
-   "y": 4060,
-   "w": 390,
-   "h": 844,
-   "title": "New / edit food",
-   "page": "spec"
-  },
-  "s-recipe.dc.html": {
-   "x": 1880,
-   "y": 4060,
-   "w": 390,
-   "h": 844,
-   "title": "Recipe builder",
-   "page": "spec"
-  },
-  "s-import.dc.html": {
-   "x": 2350,
-   "y": 4060,
-   "w": 390,
-   "h": 844,
-   "title": "CSV import result",
-   "page": "spec"
-  },
-  "s-progress.dc.html": {
-   "x": 0,
-   "y": 5284,
-   "w": 390,
-   "h": 1400,
-   "title": "Progress · full scroll",
-   "page": "spec"
-  },
-  "s-weight.dc.html": {
-   "x": 470,
-   "y": 5284,
-   "w": 390,
-   "h": 844,
-   "title": "Log weight",
-   "page": "spec"
-  },
-  "s-body.dc.html": {
-   "x": 940,
-   "y": 5284,
-   "w": 390,
-   "h": 844,
-   "title": "Body history",
-   "page": "spec"
-  },
-  "s-targets.dc.html": {
-   "x": 1410,
-   "y": 5284,
-   "w": 390,
-   "h": 844,
-   "title": "Targets",
-   "page": "spec"
-  },
-  "s-settings.dc.html": {
-   "x": 1880,
-   "y": 5284,
-   "w": 390,
-   "h": 844,
-   "title": "Settings & backup",
-   "page": "spec"
-  },
-  "v2-spec.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1200,
-   "h": 1680,
-   "title": "Coach spec",
-   "page": "v2"
-  },
-  "v2-today.dc.html": {
-   "x": 0,
-   "y": 2080,
-   "w": 390,
-   "h": 1240,
-   "title": "Today",
-   "page": "v2"
-  },
-  "v2-checkin.dc.html": {
-   "x": 470,
-   "y": 2080,
-   "w": 390,
-   "h": 1060,
-   "title": "Weekly check-in",
-   "page": "v2"
-  },
-  "v2-progress.dc.html": {
-   "x": 940,
-   "y": 2080,
-   "w": 390,
-   "h": 1520,
-   "title": "Progress",
-   "page": "v2"
-  },
-  "v2-burn.dc.html": {
-   "x": 1410,
-   "y": 2080,
-   "w": 390,
-   "h": 1200,
-   "title": "Daily burn",
-   "page": "v2"
-  },
-  "v2-goal.dc.html": {
-   "x": 0,
-   "y": 4000,
-   "w": 390,
-   "h": 960,
-   "title": "Set a goal",
-   "page": "v2"
-  },
-  "v2-plan.dc.html": {
-   "x": 470,
-   "y": 4000,
-   "w": 390,
-   "h": 820,
-   "title": "Your plan",
-   "page": "v2"
-  },
-  "v2-phase.dc.html": {
-   "x": 940,
-   "y": 4000,
-   "w": 390,
-   "h": 1260,
-   "title": "Edit phase",
-   "page": "v2"
-  },
-  "v2-psmf.dc.html": {
-   "x": 1410,
-   "y": 4000,
-   "w": 390,
-   "h": 1320,
-   "title": "Edit phase · PSMF (advanced)",
-   "page": "v2"
-  },
-  "v2-settings.dc.html": {
-   "x": 1880,
-   "y": 4000,
-   "w": 390,
-   "h": 1180,
-   "title": "Coach settings",
-   "page": "v2"
-  }
- },
- "order": [
-  "Main.dc.html",
-  "a-log.dc.html",
-  "a-progress.dc.html",
-  "b-today.dc.html",
-  "b-log.dc.html",
-  "b-progress.dc.html",
-  "c-today.dc.html",
-  "c-food.dc.html",
-  "c-progress.dc.html",
-  "l1-today.dc.html",
-  "l1-log.dc.html",
-  "l1-progress.dc.html",
-  "l2-today.dc.html",
-  "l2-nutrition.dc.html",
-  "l2-progress.dc.html",
-  "l3-today.dc.html",
-  "l3-log.dc.html",
-  "l3-progress.dc.html",
-  "s-foundations.dc.html",
-  "s-components.dc.html",
-  "Dock.dc.html",
-  "s-firstrun.dc.html",
-  "s-today.dc.html",
-  "s-nutrition.dc.html",
-  "s-search.dc.html",
-  "s-log.dc.html",
-  "s-foods.dc.html",
-  "s-newfood.dc.html",
-  "s-recipe.dc.html",
-  "s-import.dc.html",
-  "s-progress.dc.html",
-  "s-weight.dc.html",
-  "s-body.dc.html",
-  "s-targets.dc.html",
-  "s-settings.dc.html",
-  "v2-spec.dc.html",
-  "v2-today.dc.html",
-  "v2-checkin.dc.html",
-  "v2-progress.dc.html",
-  "v2-burn.dc.html",
-  "v2-goal.dc.html",
-  "v2-plan.dc.html",
-  "v2-phase.dc.html",
-  "v2-psmf.dc.html",
-  "v2-settings.dc.html"
- ],
- "notes": {
-  "tA": {
-   "x": 0,
-   "y": -280,
-   "text": "A — Ledger: light, data-first",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "r1"
-  },
-  "tB": {
-   "x": 0,
-   "y": 1020,
-   "text": "B — Night Bento: dark, bold tiles",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "r1"
-  },
-  "tC": {
-   "x": 0,
-   "y": 2320,
-   "text": "C — Soft Pastel: friendly, calm",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "r1"
-  },
-  "nA": {
-   "x": 1420,
-   "y": 0,
-   "w": 380,
-   "fill": "blue",
-   "page": "r1",
-   "text": "A — Ledger\n\nInspired by MacroFactor / Cronometer: numbers first, thin bars, white cards, one teal accent.\n\n+ Fastest to scan, most information per screen\n+ Easiest to build (lists + bars)\n− Least 'fun'; feels like a tool\n\nFont: Inter"
-  },
-  "nB": {
-   "x": 1420,
-   "y": 1300,
-   "w": 380,
-   "fill": "green",
-   "page": "r1",
-   "text": "B — Night Bento\n\nInspired by Dribbble's dark bento dashboards: a big calorie ring, tile grid, lime accent on near-black.\n\n+ Looks great, glanceable ring\n+ Big keypad makes logging with one thumb quick\n− Less detail per screen; dark-only feel\n\nFonts: Space Grotesk + Inter"
-  },
-  "nC": {
-   "x": 1420,
-   "y": 2600,
-   "w": 380,
-   "fill": "purple",
-   "page": "r1",
-   "text": "C — Soft Pastel\n\nInspired by pastel wellness apps: week strip, soft macro tiles, meal cards, indigo accent.\n\n+ Calm and friendly, good for daily habit\n+ Meal-card layout keeps Today short\n− Pastels need care for contrast; less dense\n\nFont: Plus Jakarta Sans"
-  },
-  "t1": {
-   "x": 0,
-   "y": -280,
-   "text": "1 — Bento Light: B, in light",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "r2"
-  },
-  "t2": {
-   "x": 0,
-   "y": 1020,
-   "text": "2 — Gauge: ticks, air, ember accent",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "r2"
-  },
-  "t3": {
-   "x": 0,
-   "y": 2320,
-   "text": "3 — Mono Rings: black & white, colour only for macros",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "r2"
-  },
-  "n1": {
-   "x": 1420,
-   "y": 0,
-   "w": 380,
-   "fill": "green",
-   "page": "r2",
-   "text": "1 — Bento Light\n\nRound 1's B rebuilt for light mode. White tiles on warm grey, ONE black hero card that carries the lime calorie ring (lime only works on black). Monochrome macros. Big number-pad logging.\n\n+ Closest to what you liked\n+ Strong focal point, fast one-thumb logging\n− Black hero is heavy if overused\n\nFont: Geist"
-  },
-  "n2": {
-   "x": 1420,
-   "y": 1300,
-   "w": 380,
-   "fill": "orange",
-   "page": "r2",
-   "text": "2 — Gauge\n\nTick-arc gauge + segmented tick bars, light-weight giant numerals, black pill controls, floating black dock, ember-orange accent.\n\n+ Most distinctive, feels premium\n+ Ticks read well at a glance\n− Tick graphics are more work to build (SVG)\n\nFont: Inter Tight (300 for numbers)"
-  },
-  "n3": {
-   "x": 1420,
-   "y": 2600,
-   "w": 380,
-   "fill": "gray",
-   "page": "r2",
-   "text": "3 — Mono Rings\n\nPure white, black calorie ring, colour reserved for macros (red / orange / blue). Week strip shows hit / over / missed days. Floating pill tab bar, black CTAs.\n\n+ Cleanest, most 'product' feel\n+ Week strip = instant consistency check\n− Closest to common tracker apps\n\nFont: Manrope"
-  },
-  "sT": {
-   "x": 0,
-   "y": -280,
-   "text": "Gauge — v1 design spec",
-   "kind": "title1",
-   "maxW": 2480,
-   "page": "spec"
-  },
-  "sR1": {
-   "x": 0,
-   "y": 1720,
-   "text": "Daily: first run, Today, nutrition",
-   "kind": "title1",
-   "maxW": 1330,
-   "page": "spec"
-  },
-  "sR2": {
-   "x": 0,
-   "y": 3780,
-   "text": "Logging & food library",
-   "kind": "title1",
-   "maxW": 2740,
-   "page": "spec"
-  },
-  "sR3": {
-   "x": 0,
-   "y": 5004,
-   "text": "Body, progress & settings",
-   "kind": "title1",
-   "maxW": 2270,
-   "page": "spec"
-  },
-  "sMap": {
-   "x": 2560,
-   "y": 200,
-   "w": 440,
-   "fill": "orange",
-   "page": "spec",
-   "text": "Requirement → screen\n\nU1–U8 units: New food, Log amount\nU9 blocked unit: Log amount (cup)\nF1–F2: New / edit food\nF3 search: Add food · search\nF4 import: CSV import result\nF5 export: Foods library\nR1–R4: Recipe builder\nL1–L5: Log amount, Today (meals, copy, date)\nT1–T2: Targets\nD1–D3: Today, Nutrition detail\nW1–W3: Log weight, Body history\nA1–A4: Progress\nS1–S4: Settings & backup\nFirst run (no foods): Today · first run"
-  },
-  "sFlow": {
-   "x": 1410,
-   "y": 2000,
-   "w": 440,
-   "fill": "gray",
-   "page": "spec",
-   "text": "Navigation\n\nDock: Today · Foods · [+] · Progress · Me\n[+] → Add food (search) → tap item → Log amount → back to Today\nNo result → Create food → back to Log amount with it selected\nToday › Calories → Nutrition detail\nToday › Weight tile → Log weight\nMe → Targets, Body history, Settings & backup\n\nPush screens (back button, no dock): search, log amount, new food, recipe, import, nutrition, weight, targets."
-  },
-  "v2T": {
-   "x": 0,
-   "y": -280,
-   "text": "v2 — Weight coach: spec",
-   "kind": "title1",
-   "maxW": 1200,
-   "page": "v2"
-  },
-  "v2R1": {
-   "x": 0,
-   "y": 1800,
-   "text": "Every day: Today, check-in, progress, daily burn",
-   "kind": "title1",
-   "maxW": 1800,
-   "page": "v2"
-  },
-  "v2R2": {
-   "x": 0,
-   "y": 3720,
-   "text": "Setting up: goal, plan, phases, settings",
-   "kind": "title1",
-   "maxW": 2270,
-   "page": "v2"
-  },
-  "v2Map": {
-   "x": 1280,
-   "y": 0,
-   "w": 440,
-   "fill": "orange",
-   "page": "v2",
-   "text": "Requirement → screen\n\nG goals & phases: Set a goal, Your plan, Edit phase, PSMF (opt-in), Coach settings\nE daily burn: Daily burn, Check-in step 2\nN steps: Today, Progress, Coach settings, Edit phase › More options\nC weekly check-in: Today prompt, Weekly check-in\nM metrics: Progress\nH11 check-in applied · H12 new phase · H13 goal reached · H14 steps goal passed"
-  },
-  "v2Flow": {
-   "x": 1800,
-   "y": 0,
-   "w": 440,
-   "fill": "gray",
-   "page": "v2",
-   "text": "Navigation\n\nFirst time: Progress › Set a goal › Start\nToday prompt (check-in day) → Weekly check-in → Use / Keep / Change plan\nProgress goal card → Your plan → Edit phase\nProgress › Daily burn row → Daily burn\nMe › Coach settings\nPSMF: Coach settings › Advanced diets on → appears in Edit phase › Type\nNo new dock tab."
-  },
-  "v2Ticks": {
-   "x": 1280,
-   "y": 560,
-   "w": 440,
-   "fill": "orange",
-   "page": "v2",
-   "text": "Changed in this round\n\n• PSMF is opt-in (Advanced diets, off by default)\n• Lit ticks are ember everywhere, v1 included\n• Coach home merged into Progress\n• Plain words; maths moved behind \"How it's worked out\"\n• One sample timeline: Maintain → Lose → Diet break → Lose (week 3)"
-  }
- },
- "designSystems": []
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-19T10:00:00Z"
+  },
+  "title": "Fitness app design directions",
+  "launch": {
+    "view": "canvas",
+    "page": "v3"
+  },
+  "pages": [
+    {
+      "id": "r1",
+      "name": "Round 1"
+    },
+    {
+      "id": "r2",
+      "name": "Round 2 · Light"
+    },
+    {
+      "id": "spec",
+      "name": "v1 spec · Gauge"
+    },
+    {
+      "id": "v2",
+      "name": "v2 coach · Gauge"
+    },
+    {
+      "id": "v3",
+      "name": "v3 training days · Gauge"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "A · Today",
+      "page": "r1"
+    },
+    "a-log.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "A · Log food",
+      "page": "r1"
+    },
+    "a-progress.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "A · Progress",
+      "page": "r1"
+    },
+    "b-today.dc.html": {
+      "x": 0,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "B · Today",
+      "page": "r1"
+    },
+    "b-log.dc.html": {
+      "x": 470,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "B · Log amount",
+      "page": "r1"
+    },
+    "b-progress.dc.html": {
+      "x": 940,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "B · Progress",
+      "page": "r1"
+    },
+    "c-today.dc.html": {
+      "x": 0,
+      "y": 2600,
+      "w": 390,
+      "h": 844,
+      "title": "C · Today",
+      "page": "r1"
+    },
+    "c-food.dc.html": {
+      "x": 470,
+      "y": 2600,
+      "w": 390,
+      "h": 844,
+      "title": "C · New food",
+      "page": "r1"
+    },
+    "c-progress.dc.html": {
+      "x": 940,
+      "y": 2600,
+      "w": 390,
+      "h": 844,
+      "title": "C · Progress",
+      "page": "r1"
+    },
+    "l1-today.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · Today",
+      "page": "r2"
+    },
+    "l1-log.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · Log amount",
+      "page": "r2"
+    },
+    "l1-progress.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · Progress",
+      "page": "r2"
+    },
+    "l2-today.dc.html": {
+      "x": 0,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Today",
+      "page": "r2"
+    },
+    "l2-nutrition.dc.html": {
+      "x": 470,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Nutrition detail",
+      "page": "r2"
+    },
+    "l2-progress.dc.html": {
+      "x": 940,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Progress",
+      "page": "r2"
+    },
+    "l3-today.dc.html": {
+      "x": 0,
+      "y": 2600,
+      "w": 390,
+      "h": 844,
+      "title": "3 · Today",
+      "page": "r2"
+    },
+    "l3-log.dc.html": {
+      "x": 470,
+      "y": 2600,
+      "w": 390,
+      "h": 844,
+      "title": "3 · Log food",
+      "page": "r2"
+    },
+    "l3-progress.dc.html": {
+      "x": 940,
+      "y": 2600,
+      "w": 390,
+      "h": 844,
+      "title": "3 · Progress",
+      "page": "r2"
+    },
+    "s-foundations.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1200,
+      "h": 1720,
+      "title": "Foundations",
+      "page": "spec"
+    },
+    "s-components.dc.html": {
+      "x": 1280,
+      "y": 0,
+      "w": 1200,
+      "h": 1320,
+      "title": "Components",
+      "page": "spec"
+    },
+    "Dock.dc.html": {
+      "x": 2560,
+      "y": 0,
+      "w": 358,
+      "h": 64,
+      "title": "Component · Dock",
+      "page": "spec"
+    },
+    "s-firstrun.dc.html": {
+      "x": 0,
+      "y": 2000,
+      "w": 390,
+      "h": 844,
+      "title": "Today · first run",
+      "page": "spec"
+    },
+    "s-today.dc.html": {
+      "x": 470,
+      "y": 2000,
+      "w": 390,
+      "h": 1660,
+      "title": "Today · full scroll",
+      "page": "spec"
+    },
+    "s-nutrition.dc.html": {
+      "x": 940,
+      "y": 2000,
+      "w": 390,
+      "h": 844,
+      "title": "Nutrition detail",
+      "page": "spec"
+    },
+    "s-search.dc.html": {
+      "x": 0,
+      "y": 4060,
+      "w": 390,
+      "h": 844,
+      "title": "Add food · search",
+      "page": "spec"
+    },
+    "s-log.dc.html": {
+      "x": 470,
+      "y": 4060,
+      "w": 390,
+      "h": 844,
+      "title": "Log amount",
+      "page": "spec"
+    },
+    "s-foods.dc.html": {
+      "x": 940,
+      "y": 4060,
+      "w": 390,
+      "h": 844,
+      "title": "Foods library",
+      "page": "spec"
+    },
+    "s-newfood.dc.html": {
+      "x": 1410,
+      "y": 4060,
+      "w": 390,
+      "h": 844,
+      "title": "New / edit food",
+      "page": "spec"
+    },
+    "s-recipe.dc.html": {
+      "x": 1880,
+      "y": 4060,
+      "w": 390,
+      "h": 844,
+      "title": "Recipe builder",
+      "page": "spec"
+    },
+    "s-import.dc.html": {
+      "x": 2350,
+      "y": 4060,
+      "w": 390,
+      "h": 844,
+      "title": "CSV import result",
+      "page": "spec"
+    },
+    "s-progress.dc.html": {
+      "x": 0,
+      "y": 5284,
+      "w": 390,
+      "h": 1400,
+      "title": "Progress · full scroll",
+      "page": "spec"
+    },
+    "s-weight.dc.html": {
+      "x": 470,
+      "y": 5284,
+      "w": 390,
+      "h": 844,
+      "title": "Log weight",
+      "page": "spec"
+    },
+    "s-body.dc.html": {
+      "x": 940,
+      "y": 5284,
+      "w": 390,
+      "h": 844,
+      "title": "Body history",
+      "page": "spec"
+    },
+    "s-targets.dc.html": {
+      "x": 1410,
+      "y": 5284,
+      "w": 390,
+      "h": 844,
+      "title": "Targets",
+      "page": "spec"
+    },
+    "s-settings.dc.html": {
+      "x": 1880,
+      "y": 5284,
+      "w": 390,
+      "h": 844,
+      "title": "Settings & backup",
+      "page": "spec"
+    },
+    "v2-spec.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1200,
+      "h": 1680,
+      "title": "Coach spec",
+      "page": "v2"
+    },
+    "v2-today.dc.html": {
+      "x": 0,
+      "y": 2080,
+      "w": 390,
+      "h": 1240,
+      "title": "Today",
+      "page": "v2"
+    },
+    "v2-checkin.dc.html": {
+      "x": 470,
+      "y": 2080,
+      "w": 390,
+      "h": 1060,
+      "title": "Weekly check-in",
+      "page": "v2"
+    },
+    "v2-progress.dc.html": {
+      "x": 940,
+      "y": 2080,
+      "w": 390,
+      "h": 1520,
+      "title": "Progress",
+      "page": "v2"
+    },
+    "v2-burn.dc.html": {
+      "x": 1410,
+      "y": 2080,
+      "w": 390,
+      "h": 1200,
+      "title": "Daily burn",
+      "page": "v2"
+    },
+    "v2-goal.dc.html": {
+      "x": 0,
+      "y": 4000,
+      "w": 390,
+      "h": 960,
+      "title": "Set a goal",
+      "page": "v2"
+    },
+    "v2-plan.dc.html": {
+      "x": 470,
+      "y": 4000,
+      "w": 390,
+      "h": 820,
+      "title": "Your plan",
+      "page": "v2"
+    },
+    "v2-phase.dc.html": {
+      "x": 940,
+      "y": 4000,
+      "w": 390,
+      "h": 1260,
+      "title": "Edit phase",
+      "page": "v2"
+    },
+    "v2-psmf.dc.html": {
+      "x": 1410,
+      "y": 4000,
+      "w": 390,
+      "h": 1320,
+      "title": "Edit phase · PSMF (advanced)",
+      "page": "v2"
+    },
+    "v2-settings.dc.html": {
+      "x": 1880,
+      "y": 4000,
+      "w": 390,
+      "h": 1180,
+      "title": "Coach settings",
+      "page": "v2"
+    },
+    "v3-spec.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1200,
+      "h": 1720,
+      "title": "Training days spec",
+      "page": "v3"
+    },
+    "v3-today.dc.html": {
+      "x": 0,
+      "y": 2120,
+      "w": 390,
+      "h": 1180,
+      "title": "Today · training day",
+      "page": "v3"
+    },
+    "v3-swap.dc.html": {
+      "x": 470,
+      "y": 2120,
+      "w": 390,
+      "h": 844,
+      "title": "Today · day options",
+      "page": "v3"
+    },
+    "v3-week.dc.html": {
+      "x": 940,
+      "y": 2120,
+      "w": 390,
+      "h": 900,
+      "title": "This week · after swap",
+      "page": "v3"
+    },
+    "v3-training.dc.html": {
+      "x": 1410,
+      "y": 2120,
+      "w": 390,
+      "h": 980,
+      "title": "Training days",
+      "page": "v3"
+    },
+    "v3-checkin.dc.html": {
+      "x": 1880,
+      "y": 2120,
+      "w": 390,
+      "h": 940,
+      "title": "Weekly check-in · split",
+      "page": "v3"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "a-log.dc.html",
+    "a-progress.dc.html",
+    "b-today.dc.html",
+    "b-log.dc.html",
+    "b-progress.dc.html",
+    "c-today.dc.html",
+    "c-food.dc.html",
+    "c-progress.dc.html",
+    "l1-today.dc.html",
+    "l1-log.dc.html",
+    "l1-progress.dc.html",
+    "l2-today.dc.html",
+    "l2-nutrition.dc.html",
+    "l2-progress.dc.html",
+    "l3-today.dc.html",
+    "l3-log.dc.html",
+    "l3-progress.dc.html",
+    "s-foundations.dc.html",
+    "s-components.dc.html",
+    "Dock.dc.html",
+    "s-firstrun.dc.html",
+    "s-today.dc.html",
+    "s-nutrition.dc.html",
+    "s-search.dc.html",
+    "s-log.dc.html",
+    "s-foods.dc.html",
+    "s-newfood.dc.html",
+    "s-recipe.dc.html",
+    "s-import.dc.html",
+    "s-progress.dc.html",
+    "s-weight.dc.html",
+    "s-body.dc.html",
+    "s-targets.dc.html",
+    "s-settings.dc.html",
+    "v2-spec.dc.html",
+    "v2-today.dc.html",
+    "v2-checkin.dc.html",
+    "v2-progress.dc.html",
+    "v2-burn.dc.html",
+    "v2-goal.dc.html",
+    "v2-plan.dc.html",
+    "v2-phase.dc.html",
+    "v2-psmf.dc.html",
+    "v2-settings.dc.html",
+    "v3-spec.dc.html",
+    "v3-today.dc.html",
+    "v3-swap.dc.html",
+    "v3-week.dc.html",
+    "v3-training.dc.html",
+    "v3-checkin.dc.html"
+  ],
+  "notes": {
+    "tA": {
+      "x": 0,
+      "y": -280,
+      "text": "A — Ledger: light, data-first",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "r1"
+    },
+    "tB": {
+      "x": 0,
+      "y": 1020,
+      "text": "B — Night Bento: dark, bold tiles",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "r1"
+    },
+    "tC": {
+      "x": 0,
+      "y": 2320,
+      "text": "C — Soft Pastel: friendly, calm",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "r1"
+    },
+    "nA": {
+      "x": 1420,
+      "y": 0,
+      "w": 380,
+      "fill": "blue",
+      "page": "r1",
+      "text": "A — Ledger\n\nInspired by MacroFactor / Cronometer: numbers first, thin bars, white cards, one teal accent.\n\n+ Fastest to scan, most information per screen\n+ Easiest to build (lists + bars)\n− Least 'fun'; feels like a tool\n\nFont: Inter"
+    },
+    "nB": {
+      "x": 1420,
+      "y": 1300,
+      "w": 380,
+      "fill": "green",
+      "page": "r1",
+      "text": "B — Night Bento\n\nInspired by Dribbble's dark bento dashboards: a big calorie ring, tile grid, lime accent on near-black.\n\n+ Looks great, glanceable ring\n+ Big keypad makes logging with one thumb quick\n− Less detail per screen; dark-only feel\n\nFonts: Space Grotesk + Inter"
+    },
+    "nC": {
+      "x": 1420,
+      "y": 2600,
+      "w": 380,
+      "fill": "purple",
+      "page": "r1",
+      "text": "C — Soft Pastel\n\nInspired by pastel wellness apps: week strip, soft macro tiles, meal cards, indigo accent.\n\n+ Calm and friendly, good for daily habit\n+ Meal-card layout keeps Today short\n− Pastels need care for contrast; less dense\n\nFont: Plus Jakarta Sans"
+    },
+    "t1": {
+      "x": 0,
+      "y": -280,
+      "text": "1 — Bento Light: B, in light",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "r2"
+    },
+    "t2": {
+      "x": 0,
+      "y": 1020,
+      "text": "2 — Gauge: ticks, air, ember accent",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "r2"
+    },
+    "t3": {
+      "x": 0,
+      "y": 2320,
+      "text": "3 — Mono Rings: black & white, colour only for macros",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "r2"
+    },
+    "n1": {
+      "x": 1420,
+      "y": 0,
+      "w": 380,
+      "fill": "green",
+      "page": "r2",
+      "text": "1 — Bento Light\n\nRound 1's B rebuilt for light mode. White tiles on warm grey, ONE black hero card that carries the lime calorie ring (lime only works on black). Monochrome macros. Big number-pad logging.\n\n+ Closest to what you liked\n+ Strong focal point, fast one-thumb logging\n− Black hero is heavy if overused\n\nFont: Geist"
+    },
+    "n2": {
+      "x": 1420,
+      "y": 1300,
+      "w": 380,
+      "fill": "orange",
+      "page": "r2",
+      "text": "2 — Gauge\n\nTick-arc gauge + segmented tick bars, light-weight giant numerals, black pill controls, floating black dock, ember-orange accent.\n\n+ Most distinctive, feels premium\n+ Ticks read well at a glance\n− Tick graphics are more work to build (SVG)\n\nFont: Inter Tight (300 for numbers)"
+    },
+    "n3": {
+      "x": 1420,
+      "y": 2600,
+      "w": 380,
+      "fill": "gray",
+      "page": "r2",
+      "text": "3 — Mono Rings\n\nPure white, black calorie ring, colour reserved for macros (red / orange / blue). Week strip shows hit / over / missed days. Floating pill tab bar, black CTAs.\n\n+ Cleanest, most 'product' feel\n+ Week strip = instant consistency check\n− Closest to common tracker apps\n\nFont: Manrope"
+    },
+    "sT": {
+      "x": 0,
+      "y": -280,
+      "text": "Gauge — v1 design spec",
+      "kind": "title1",
+      "maxW": 2480,
+      "page": "spec"
+    },
+    "sR1": {
+      "x": 0,
+      "y": 1720,
+      "text": "Daily: first run, Today, nutrition",
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "spec"
+    },
+    "sR2": {
+      "x": 0,
+      "y": 3780,
+      "text": "Logging & food library",
+      "kind": "title1",
+      "maxW": 2740,
+      "page": "spec"
+    },
+    "sR3": {
+      "x": 0,
+      "y": 5004,
+      "text": "Body, progress & settings",
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "spec"
+    },
+    "sMap": {
+      "x": 2560,
+      "y": 200,
+      "w": 440,
+      "fill": "orange",
+      "page": "spec",
+      "text": "Requirement → screen\n\nU1–U8 units: New food, Log amount\nU9 blocked unit: Log amount (cup)\nF1–F2: New / edit food\nF3 search: Add food · search\nF4 import: CSV import result\nF5 export: Foods library\nR1–R4: Recipe builder\nL1–L5: Log amount, Today (meals, copy, date)\nT1–T2: Targets\nD1–D3: Today, Nutrition detail\nW1–W3: Log weight, Body history\nA1–A4: Progress\nS1–S4: Settings & backup\nFirst run (no foods): Today · first run"
+    },
+    "sFlow": {
+      "x": 1410,
+      "y": 2000,
+      "w": 440,
+      "fill": "gray",
+      "page": "spec",
+      "text": "Navigation\n\nDock: Today · Foods · [+] · Progress · Me\n[+] → Add food (search) → tap item → Log amount → back to Today\nNo result → Create food → back to Log amount with it selected\nToday › Calories → Nutrition detail\nToday › Weight tile → Log weight\nMe → Targets, Body history, Settings & backup\n\nPush screens (back button, no dock): search, log amount, new food, recipe, import, nutrition, weight, targets."
+    },
+    "v2T": {
+      "x": 0,
+      "y": -280,
+      "text": "v2 — Weight coach: spec",
+      "kind": "title1",
+      "maxW": 1200,
+      "page": "v2"
+    },
+    "v2R1": {
+      "x": 0,
+      "y": 1800,
+      "text": "Every day: Today, check-in, progress, daily burn",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "v2"
+    },
+    "v2R2": {
+      "x": 0,
+      "y": 3720,
+      "text": "Setting up: goal, plan, phases, settings",
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "v2"
+    },
+    "v2Map": {
+      "x": 1280,
+      "y": 0,
+      "w": 440,
+      "fill": "orange",
+      "page": "v2",
+      "text": "Requirement → screen\n\nG goals & phases: Set a goal, Your plan, Edit phase, PSMF (opt-in), Coach settings\nE daily burn: Daily burn, Check-in step 2\nN steps: Today, Progress, Coach settings, Edit phase › More options\nC weekly check-in: Today prompt, Weekly check-in\nM metrics: Progress\nH11 check-in applied · H12 new phase · H13 goal reached · H14 steps goal passed"
+    },
+    "v2Flow": {
+      "x": 1800,
+      "y": 0,
+      "w": 440,
+      "fill": "gray",
+      "page": "v2",
+      "text": "Navigation\n\nFirst time: Progress › Set a goal › Start\nToday prompt (check-in day) → Weekly check-in → Use / Keep / Change plan\nProgress goal card → Your plan → Edit phase\nProgress › Daily burn row → Daily burn\nMe › Coach settings\nPSMF: Coach settings › Advanced diets on → appears in Edit phase › Type\nNo new dock tab."
+    },
+    "v2Ticks": {
+      "x": 1280,
+      "y": 560,
+      "w": 440,
+      "fill": "orange",
+      "page": "v2",
+      "text": "Changed in this round\n\n• PSMF is opt-in (Advanced diets, off by default)\n• Lit ticks are ember everywhere, v1 included\n• Coach home merged into Progress\n• Plain words; maths moved behind \"How it's worked out\"\n• One sample timeline: Maintain → Lose → Diet break → Lose (week 3)"
+    },
+    "v3T": {
+      "x": 0,
+      "y": -280,
+      "text": "v3 — Training and rest days: spec",
+      "kind": "title1",
+      "maxW": 1200,
+      "page": "v3"
+    },
+    "v3R1": {
+      "x": 0,
+      "y": 1840,
+      "text": "Today, day options, this week, setup, check-in",
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "v3"
+    },
+    "v3Map": {
+      "x": 1280,
+      "y": 0,
+      "w": 440,
+      "fill": "orange",
+      "page": "v3",
+      "text": "Sample week, 21–27 Dec\n\nBase 2,090 (Lose, 0.5 kg/wk)\nTraining Mon Tue Thu Fri: 2,300 · C 262 g\nRest Wed Sat Sun: 1,810 · C 139 g\nP 165 g, F 66 g every day\nWeek 14,630 = 7 × 2,090\n\nTue swapped to rest: −490 today; Wed–Sat +100, Sun +90"
+    },
+    "v3Flow": {
+      "x": 1800,
+      "y": 0,
+      "w": 440,
+      "fill": "gray",
+      "page": "v3",
+      "text": "Navigation\n\nSet up: Me › Coach settings › Training days (also from Your plan)\nToday ⋯ → Day options → Make today a rest / training day → Undo toast\nToday This week card → This week → Change training days\nCheck-in day → Weekly check-in shows the split\nPer phase: Edit phase › More options › Training and rest days\nNo new dock tab."
+    }
+  },
+  "designSystems": []
 }

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training and rest days — spec</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;background:#FFFFFF;border-radius:20px}
+.t th,.t td{text-align:left;vertical-align:middle;padding:9px 14px;border-bottom:1px solid #ECECE8}
+.t thead th{font-size:12px;font-weight:500;color:#6E6E69}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1720px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 48px 40px; display: flex; flex-direction: column; gap: 32px; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-size: 56px; font-weight: 300; letter-spacing: -2px; line-height: 1">Training and rest days</h1>
+      <span style="font-size: 16px; color: #6E6E69">More calories on days you train, fewer on rest days. The week adds up to the same total the coach set.</span>
+    </div>
+    <span style="font-size: 14px; color: #6E6E69">v3 · 20 Dec 2026</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 32px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">How it works</h2>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="4">
+            <li style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start">
+              <span style="width: 28px; height: 28px; border-radius: 14px; background: #F2F2F0; display: flex; align-items: center; justify-content: center; font-size: 14px; flex: none">{{r.i}}</span>
+              <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">{{r.t}}</span><span style="font-size: 13px; color: #6E6E69; line-height: 1.45">{{r.s}}</span></span>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">The maths</h2>
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+          <span class="mono" style="font-size: 14px">training = base + shift</span>
+          <span class="mono" style="font-size: 14px">rest = base − shift × training days ÷ rest days</span>
+          <span style="font-size: 13px; color: #6E6E69; line-height: 1.45">Shift is 10% of base, rounded to 10 kcal. Refeed days are left out of both counts. Rest is rounded to 10; the few kcal lost to rounding are ignored.</span>
+        </div>
+        <table class="t">
+          <thead><tr><th scope="col">Example</th><th scope="col">Base</th><th scope="col">Training</th><th scope="col">Rest</th><th scope="col">Week</th></tr></thead>
+          <tbody>
+            <sc-for list="{{ex}}" as="e" hint-placeholder-count="4">
+              <tr><th scope="row" style="font-weight: 400">{{e.a}}</th><td>{{e.b}}</td><td>{{e.c}}</td><td>{{e.d}}</td><td>{{e.e}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Swapping a day</h2>
+        <span style="font-size: 14px; color: #6E6E69; line-height: 1.45">Today ⋯ › Make today a rest day. Applies at once, Undo in a toast, no confirm. The difference is split over the days left in the check-in week; the last day takes the rounding.</span>
+        <table class="t">
+          <thead><tr><th scope="col"></th><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th><th scope="col">Sat</th><th scope="col">Sun</th></tr></thead>
+          <tbody>
+            <sc-for list="{{sw}}" as="s" hint-placeholder-count="3">
+              <tr><th scope="row" style="font-weight: 400; color: #6E6E69">{{s.l}}</th><td>{{s.d0}}</td><td>{{s.d1}}</td><td>{{s.d2}}</td><td>{{s.d3}}</td><td>{{s.d4}}</td><td>{{s.d5}}</td><td>{{s.d6}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Words</h2>
+        <span style="font-size: 14px; color: #6E6E69">Only the right column appears on screen.</span>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 44%">In the maths</th><th scope="col">On screen</th></tr></thead>
+          <tbody>
+            <sc-for list="{{words}}" as="w" hint-placeholder-count="7">
+              <tr><th scope="row" class="mono" style="font-weight: 400">{{w.a}}</th><td>{{w.b}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 32px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Ink for choices, ember for progress</h2>
+        <span style="font-size: 14px; color: #6E6E69; line-height: 1.45">A training day is something you picked, so it is ink, like a selected chip. Ember stays for lit ticks only. A day never turns orange for being a training day.</span>
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; gap: 24px; align-items: center">
+            <sc-for list="{{dots}}" as="d" hint-placeholder-count="3">
+              <span style="display: flex; align-items: center; gap: 10px">
+                <span style="width: 34px; height: 34px; border-radius: 17px; background: {{d.bg}}; color: {{d.fg}}; box-shadow: {{d.ring}}; font-size: 13px; display: flex; align-items: center; justify-content: center">22</span>
+                <span style="font-size: 13px; color: #6E6E69">{{d.l}}</span>
+              </span>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center">
+            <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #111111; color: #FFFFFF; font-size: 13px; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"></path></svg>Training day</span>
+            <span style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #D9D9D4; box-sizing: border-box; font-size: 13px; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg>Rest day</span>
+            <span style="font-size: 13px; color: #6E6E69">Pill on the calorie card. A refeed day says Refeed day instead.</span>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: center">
+            <svg width="120" height="10" viewBox="0 0 120 10" aria-hidden="true"><path d="{{tOn}}" stroke="#F25C05" stroke-width="3" stroke-linecap="round"></path><path d="{{tOff}}" stroke="#ECECE8" stroke-width="3" stroke-linecap="round"></path></svg>
+            <span style="font-size: 13px; color: #6E6E69">Eaten vs that day's own target. Same ticks as v1 and v2.</span>
+          </div>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Edge states</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 40%">When</th><th scope="col">What happens</th></tr></thead>
+          <tbody>
+            <sc-for list="{{edge}}" as="e" hint-placeholder-count="7">
+              <tr><th scope="row" style="font-weight: 400">{{e.a}}</th><td style="color: #6E6E69">{{e.b}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Requirement → screen</h2>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 16%">ID</th><th scope="col">Where</th></tr></thead>
+          <tbody>
+            <sc-for list="{{req}}" as="r" hint-placeholder-count="11">
+              <tr><th scope="row" style="font-weight: 500">{{r.a}}</th><td>{{r.b}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    let tOn = '', tOff = '';
+    for (let i = 0; i < 16; i++) { const s = 'M' + (2 + i * 116 / 15).toFixed(1) + ' 2V8'; if (i < 10) tOn += s; else tOff += s; }
+    return {
+      tOn, tOff,
+      rules: [
+        { i: '1', t: 'Pick the weekdays you train', s: 'Coach settings › Training days. Until you pick some, every day gets the same target, exactly like v2.' },
+        { i: '2', t: 'Training days get 10% more', s: 'Rest days get less, so 7 days still add up to 7 × the base. A cut stays a cut.' },
+        { i: '3', t: 'Only carbs move', s: 'Protein and fat stay the same every day. Micros never change.' },
+        { i: '4', t: 'Plans change? Swap today', s: 'The rest of the week rebalances. Past days are never changed.' }
+      ],
+      ex: [
+        { a: 'Lose, 4 days', b: '2,090', c: '2,300', d: '1,810', e: '14,630' },
+        { a: 'Lose, 3 days', b: '2,090', c: '2,300', d: '1,930', e: '14,620' },
+        { a: 'Maintain, 4 days', b: '2,640', c: '2,900', d: '2,290', e: '18,470' },
+        { a: '0 or 7 days', b: '2,090', c: '2,090', d: '2,090', e: '14,630' }
+      ],
+      sw: [
+        ['Before', '2,300', '2,300', '1,810', '2,300', '2,300', '1,810', '1,810'],
+        ['Change', '–', '−490', '+100', '+100', '+100', '+100', '+90'],
+        ['After', '2,300', '1,810', '1,910', '2,400', '2,400', '1,910', '1,900']
+      ].map(([l, ...v]) => ({ l, d0: v[0], d1: v[1], d2: v[2], d3: v[3], d4: v[4], d5: v[5], d6: v[6] })),
+      dots: [
+        { l: 'Training', bg: '#111111', fg: '#FFFFFF', ring: 'none' },
+        { l: 'Rest', bg: '#F2F2F0', fg: '#111111', ring: 'none' },
+        { l: 'Today', bg: '#111111', fg: '#FFFFFF', ring: '0 0 0 2px #FFFFFF, 0 0 0 4px #111111' }
+      ],
+      edge: [
+        { a: 'No training days, or all 7', b: 'Nothing to balance. Every day gets the base; no pill, no strip. The v2 phase pill comes back.' },
+        { a: 'Days changed mid-week', b: 'Applies from tomorrow at full-week numbers. This week ends a little over or under.' },
+        { a: 'Swap on the last day of the week', b: 'Only that day changes. The week ends a little over or under; the next check-in measures it.' },
+        { a: 'Refeed on a training weekday', b: 'Refeed target only. Left out of the balance.' },
+        { a: 'Rest-day carbs would go below 0', b: 'Carbs stop at 0, fat takes the rest. If fat hits 0 too, rest = protein kcal. Shown, never blocked.' },
+        { a: 'Carb target overridden', b: 'Override wins. The shift moves fat instead.' },
+        { a: 'Past day had the wrong type', b: 'Relabel it from This week. Nothing moves.' },
+        { a: 'PSMF or Manual phase', b: 'Off by default. Edit phase › More options can switch it on.' }
+      ],
+      words: [
+        { a: 'B (base)', b: 'Your week averages 2,090' },
+        { a: 'K_train', b: 'Training day · 2,300' },
+        { a: 'K_rest', b: 'Rest day · 1,810' },
+        { a: 'd (shift)', b: '+210 kcal / 10%' },
+        { a: 'cycling', b: 'Training and rest days' },
+        { a: 'day_types row', b: 'Make today a rest day · swapped' },
+        { a: 'n_train', b: '4 days a week' }
+      ],
+      req: [
+        { a: 'B1', b: 'Training days' },
+        { a: 'B2', b: 'Training days result card, Today' },
+        { a: 'B3', b: 'Training days macros table' },
+        { a: 'B4', b: 'Edge states (a refeed day shows Refeed day, no +/−)' },
+        { a: 'B5', b: 'Today steps card' },
+        { a: 'B6', b: 'Edit phase › More options' },
+        { a: 'B7', b: 'Day options sheet, This week Undo toast' },
+        { a: 'B8', b: 'Today pill, line and strip' },
+        { a: 'B9', b: 'This week' },
+        { a: 'B10', b: 'Weekly check-in › Next week' },
+        { a: 'H15', b: 'Day swapped → Confirm haptic' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

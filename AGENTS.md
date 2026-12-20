@@ -9,9 +9,9 @@ You are building **Fitness × Health**, a personal app for one person (the owner
 - Decision trail: `decisions.tsv` (show-me-your-work). State for humans: `PROGRESS.md`.
 
 ## Read first, every session
-1. `design/requirements.md` (v1) and `design/v2-coach.md` (v2 weight coach) are the source of truth for behaviour. Requirement IDs (U1, F4, G3, N5, ...) are the units of work.
+1. `design/requirements.md` (v1) `design/v2-coach.md` (v2 weight coach) and `design/v3-training.md` (v3 training and rest days) are the source of truth for behaviour. Requirement IDs (U1, F4, G3, N5, B7, ...) are the units of work.
 2. `design/README.md` is the design system: tokens, radii, gauge geometry, dock, safe areas.
-3. `design/canvas/s-*.dc.html`, `design/canvas/v2-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs. `v2-spec.dc.html` holds the coach's rules, Words table (maths term → on-screen words), colour meanings and edge states; read it before any v2 screen. They are HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
+3. `design/canvas/s-*.dc.html`, `design/canvas/v2-*.dc.html`, `design/canvas/v3-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs. `v2-spec.dc.html` holds the coach's rules, Words table (maths term → on-screen words), colour meanings and edge states; read it before any v2 screen. `v3-spec.dc.html` does the same for training and rest days. They are HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
 4. `PROGRESS.md` and `decisions.tsv` say what's done, what's next and what's blocked.
 
 Do not edit `design/`, `AGENTS.md` or `scripts/done.sh`. If the spec is wrong or contradicts itself, write it under "Spec questions" in PROGRESS.md, pick the reading closest to `requirements.md`, and carry on.
@@ -64,6 +64,7 @@ All calls go through `src/lib/haptics.ts` with one named function per row. Scree
 | H12 | First open on the day a new phase starts | Composition: THUD then CLICK, once |
 | H13 | Trend reaches a phase's end weight | Composition: QUICK_RISE then CLICK, once |
 | H14 | Steps pass the daily step goal, seen on the first open after | Confirm, once a day |
+| H15 | Day swapped between training and rest (and its Undo) | Confirm |
 
 **Never:** on scroll, on screen mount, on passive data refresh, or twice for one action. A Settings switch "Haptics" (on by default) mutes everything. Haptic calls are fire-and-forget and must never block the UI thread or throw. Tick an H-row only after `scripts/haptics.sh` shows the right effect *and* shows nothing extra on scroll and reopen.
 
@@ -74,6 +75,14 @@ All calls go through `src/lib/haptics.ts` with one named function per row. Scree
 - PSMF is opt-in: it appears only when Coach settings › Advanced diets is on (off by default).
 - Health Connect: read Steps only. Before adding a library, check what Expo and the installed dependencies cover; a small local Expo module in `modules/` is fine. Release builds request READ_STEPS only. WRITE_STEPS lives only in the debug build, for the N9 seeding screen. The emulator's Android image includes Health Connect.
 - Screens use the on-screen words from the Words table on `v2-spec.dc.html`. "E", "TDEE", "EWMA", "deficit" and "confidence" never appear in UI text.
+
+## v3 training and rest days
+- Add a `## v3 training days` section to PROGRESS.md with one `- [ ] <ID>` line per ID in `design/v3-training.md` (B1–B10) and H15, in the v3 build order.
+- v3 sits on top of the v2 target engine: it splits v2's base target, it never replaces it. Finish v2 first, unless a v2 screen is being built that v3 also changes (Today, Edit phase, check-in); then build it with v3 in mind.
+- All of it is pure logic in `src/lib/coach/`, one function `weekTargets(...)` that returns the 7 day targets and macros for a check-in week. Jest tests use the sample numbers: base 2,090 with Mon Tue Thu Fri → 2,300 (carbs 262 g) and 1,810 (carbs 139 g), week 14,630; 3 days → rest 1,930; Maintain 2,640 → 2,900 / 2,290; last week 2,050 → 2,260 / 1,770; Tue 22 Dec swapped to rest → Mon 2,300, Tue 1,810, Wed 1,910, Thu 2,400, Fri 2,400, Sat 1,910, Sun 1,900. Also test refeeds outside the balance, 0 and 7 training days, a swap on the last day, carbs hitting 0, and a carb override.
+- Training days are drawn in ink, never ember. Ember stays for lit ticks.
+- No limits on the shift (same no-guardrails rule as v2 G7). A swap applies at once with Undo, no confirm dialog.
+- Screens use the Words table on `v3-spec.dc.html`. "cycling", "shift", "base" and "balance" never appear in UI text.
 
 ## Engineering rules
 - Pure logic lives in `src/lib/` with no React imports: unit conversion (U1–U9), nutrient maths, CSV parse and export, recipe totals, weight trend, analytics aggregates, backup serialisation. **Each has Jest tests** (`jest-expo`). Unit conversion and CSV import are where bugs cost real data, so test them hard: every row in the requirements' CSV example, kJ↔kcal, IU→µg, density, blocked units, case-insensitive upsert, and the skipped-rows report.
@@ -95,10 +104,12 @@ v1 (done): units + F1 → L1 + D1 → F3 search → F4/F5 CSV → R1–R4 → T1
 
 v2 weight coach: K1 (ember ticks on existing v1 screens) → migration + G1 Coach settings → E1–E7 and the target engine as pure `src/lib/coach/` modules with tests → G11 Set a goal, G2–G10 plan and phase screens (PSMF only behind Advanced diets) → N1–N9 steps → C1–C4 check-in → M1–M8 Progress and Daily burn → K2–K3 words and edge states → H11–H14 → bug sweep.
 
+v3 training and rest days: migration (profile columns, `day_types`, phase `cycling`) → `weekTargets` in `src/lib/coach/` with tests (B2–B5, B7 maths) → B1 Training days screen → B8 Today pill, line and strip → B7 day options swap + Undo + H15 → B9 This week → B6 Edit phase switch → B10 check-in split → backup round-trip of `day_types` → bug sweep with a swapped day.
+
 Every 3 milestones, run a **bug sweep**: a complete real day on the emulator. First run → import a 20-row CSV → build a recipe → log 4 meals in mixed units → log weight → check Progress → back up → `pm clear` → restore → confirm everything matches. Fix whatever breaks before moving on.
 
 ## Git
 Commit to `main` after each verified unit, with the IDs in the message: `feat(L1,D1): log food and today gauge`. Never push (a hook blocks it), never rewrite history, never commit secrets.
 
 ## Definition of Done
-`scripts/done.sh` exits 0. That means every requirement ID (v1 and v2) and H1–H14 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.
+`scripts/done.sh` exits 0. That means every requirement ID (v1, v2 and v3) and H1–H15 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.
