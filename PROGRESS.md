@@ -1,5 +1,9 @@
 # SlopFit — summary
 
+2026-12-20 — Today, food search, recipe logging and week history were updated and checked on fitness_pixel10. The production release passed scripts/done.sh (exit 0, strict TypeScript, 18 suites and 135 tests). The installed APK matched the final build byte for byte. The emulator is back on Today's original data. The past-day labeling question is resolved below. Timing of a subsecond cold start remains unmeasured.
+
+The clean-install sweep used the same release code with a temporary .sweep package suffix to preserve the main install and its local snapshots. Imported 20 rows with zero skips, built Curd with banana, logged all four meals in different units and saved a weigh-in. Saved a folder backup, cleared the temporary app, checked the empty log and restored. The 20 foods, both recipe ingredients and their quantities, one portion, all four log entries, daily total and weigh-in matched. Removed the temporary app. Evidence is in .verify/sweep-{import,recipe,logged,progress,backup,cleared,restored}.png and .verify/final-gate.log.
+
 Search (F3) now ranks the selected meal's foods and recipes before filtering typed text. Filters stay above the scrolling list. A filtered miss offers Show all with the query intact. SQLite returns one row per meal and item. A local 30,000-entry synthetic check with 144 meal/item combinations matched the raw count and last-use order exactly. On fitness_pixel10, .verify/F3-breakfast.png, F3-lunch.png and F3-filter.png show the two distinct lists and filtered recovery. TypeScript, 135 Jest tests and debug and release builds passed.
 
 Week display (B7–B9, M4, H15) uses each date's final value on Today, This week and the swap preview. Past dates can be relabeled independently of swaps, with Undo. The check-in weekday sets the order of the strip, table, preview and Progress. Verified on fitness_pixel10 with .verify/B7-preview.png, B9-reconciled.png and B9-relabeled.png. Monday showed 2,101 on all three surfaces. The preview matched 2,681 after swapping, Undo restored 2,101, and relabeling Tuesday left the week at 16,734. H15 constant=16 at 10:20:09.592 and 10:20:11.504 with no extra effects on scroll or reopen. TypeScript, 133 tests, debug and release builds passed.
@@ -19,7 +23,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Complete the isolated emulator sweep and rerun scripts/done.sh for com.fitnesshealth.app.
+Done. scripts/done.sh exited 0 after the three improvements. The isolated restore sweep passed and com.fitnesshealth.app is open on fitness_pixel10.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
