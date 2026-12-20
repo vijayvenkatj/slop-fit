@@ -103,27 +103,25 @@ class HealthConnectPlusModule : Module() {
     AsyncFunction("readDailySteps") Coroutine { startDate: String, endDate: String, samsungOnly: Boolean ->
       // Aggregate on Health Connect so overlapping phone/watch records are deduplicated
       // using the user's source priorities. Daily buckets stay on local calendar dates.
+      // Let failures reject the promise so JS never mistakes a read error for an empty day.
       val result = JSONArray()
-      try {
-        val zone = ZoneId.systemDefault()
-        val origins = if (samsungOnly) setOf(DataOrigin("com.sec.android.app.shealth")) else emptySet()
-        val start = LocalDate.parse(startDate).atStartOfDay(zone).toInstant()
-        val end = LocalDate.parse(endDate).plusDays(1).atStartOfDay(zone).toInstant()
-        val buckets = client().aggregateGroupByPeriod(
-          AggregateGroupByPeriodRequest(
-            metrics = setOf(StepsRecord.COUNT_TOTAL),
-            timeRangeFilter = TimeRangeFilter.between(start, end),
-            timeRangeSlicer = Period.ofDays(1),
-            dataOriginFilter = origins
-          )
+      val zone = ZoneId.systemDefault()
+      val origins = if (samsungOnly) setOf(DataOrigin("com.sec.android.app.shealth")) else emptySet()
+      // A period slicer requires a LocalDateTime range; Instant ranges only work with duration requests.
+      val start = LocalDate.parse(startDate).atStartOfDay()
+      val end = LocalDate.parse(endDate).plusDays(1).atStartOfDay()
+      val buckets = client().aggregateGroupByPeriod(
+        AggregateGroupByPeriodRequest(
+          metrics = setOf(StepsRecord.COUNT_TOTAL),
+          timeRangeFilter = TimeRangeFilter.between(start, end),
+          timeRangeSlicer = Period.ofDays(1),
+          dataOriginFilter = origins
         )
-        for (bucket in buckets) {
-          val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: continue
-          val date = bucket.startTime.atZone(zone).toLocalDate().toString()
-          result.put(JSONObject().put("date", date).put("count", total))
-        }
-      } catch (e: Exception) {
-        // Return an empty list; JS treats it as no readings for this window.
+      )
+      for (bucket in buckets) {
+        val total = bucket.result[StepsRecord.COUNT_TOTAL] ?: continue
+        val date = bucket.startTime.atZone(zone).toLocalDate().toString()
+        result.put(JSONObject().put("date", date).put("count", total))
       }
       result.toString()
     }

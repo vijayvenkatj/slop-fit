@@ -26,6 +26,7 @@ import {
   type AutoBackupOverview,
 } from '@/lib/backupFiles';
 import { restoreBackupData } from '@/db/repo';
+import { syncHealthConnectStepsWithPrompt } from '@/lib/healthConnect';
 
 export default function BackupsScreen() {
   const insets = useSafeAreaInsets();
@@ -166,6 +167,7 @@ export default function BackupsScreen() {
       await setAutoBackupFolderUri(keepFolder);
       await reload();
       notifyDataChanged();
+      await syncHealthConnectStepsWithPrompt().catch(() => {});
       setConfirmFile(null);
       haptics.confirm();
       showToast({ message: `Restored ${formatBackupTime(item.exportedAt)}` });

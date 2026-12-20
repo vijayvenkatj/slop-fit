@@ -1,8 +1,10 @@
-import { syncHealthConnectSteps } from '../healthConnect';
+import { HEALTH_CONNECT_PROMPTED_KEY, syncHealthConnectSteps, syncHealthConnectStepsWithPrompt } from '../healthConnect';
 import { SAMSUNG_CACHE_KEY, STEP_SOURCE_KEY } from '../stepSource';
 
 const mockSettings = new Map<string, string>();
 const mockRead = jest.fn();
+const mockHasPermission = jest.fn();
+const mockRequestPermission = jest.fn();
 const mockWrite = jest.fn();
 const mockDelete = jest.fn();
 const mockNotify = jest.fn();
@@ -10,7 +12,8 @@ const mockNotify = jest.fn();
 jest.mock('expo-modules-core', () => ({
   requireNativeModule: () => ({
     isAvailable: () => true,
-    hasStepsPermission: async () => true,
+    hasStepsPermission: () => mockHasPermission(),
+    requestStepsPermission: () => mockRequestPermission(),
     readDailySteps: (...args: unknown[]) => mockRead(...args),
   }),
 }));
@@ -44,9 +47,13 @@ const totals = [
 beforeEach(() => {
   mockSettings.clear();
   mockRead.mockReset();
+  mockHasPermission.mockReset();
+  mockRequestPermission.mockReset();
   mockWrite.mockReset();
   mockDelete.mockReset();
   mockNotify.mockReset();
+  mockHasPermission.mockResolvedValue(true);
+  mockRequestPermission.mockResolvedValue(true);
   mockRead.mockResolvedValue(JSON.stringify(totals));
 });
 
@@ -99,5 +106,44 @@ describe('Health Connect step sync', () => {
     mockRead.mockResolvedValue('not json');
     expect(await syncHealthConnectSteps()).toEqual({ status: 'error', days: 0, changed: false });
     expect(mockWrite).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockSettings.get('healthConnectLastRead')).toBeUndefined();
+  });
+
+  test('a failed native read leaves cached automatic steps alone', async () => {
+    mockRead.mockRejectedValue(new Error('read failed'));
+    expect(await syncHealthConnectSteps()).toEqual({ status: 'error', days: 0, changed: false });
+    expect(mockWrite).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(mockSettings.get('healthConnectLastRead')).toBeUndefined();
+  });
+
+  test('fresh install asks for Steps permission once, then syncs after a grant', async () => {
+    let granted = false;
+    mockHasPermission.mockImplementation(async () => granted);
+    mockRequestPermission.mockImplementation(async () => {
+      granted = true;
+      return true;
+    });
+    expect(await syncHealthConnectStepsWithPrompt()).toEqual({ status: 'ok', days: 2, changed: true });
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+    expect(mockSettings.get(HEALTH_CONNECT_PROMPTED_KEY)).toBe('1');
+  });
+
+  test('a declined permission prompt is not repeated on later opens', async () => {
+    mockHasPermission.mockResolvedValue(false);
+    mockRequestPermission.mockResolvedValue(false);
+    expect(await syncHealthConnectStepsWithPrompt()).toEqual({ status: 'permission', days: 0, changed: false });
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+    expect(await syncHealthConnectStepsWithPrompt()).toEqual({ status: 'permission', days: 0, changed: false });
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+  });
+
+  test('manual entry mode never prompts for Health Connect permission', async () => {
+    mockSettings.set(STEP_SOURCE_KEY, 'off');
+    mockHasPermission.mockResolvedValue(false);
+    expect(await syncHealthConnectStepsWithPrompt()).toEqual({ status: 'off', days: 0, changed: false });
+    expect(mockRequestPermission).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { syncHealthConnectSteps } from '@/lib/healthConnect';
+import { syncHealthConnectStepsWithPrompt } from '@/lib/healthConnect';
 
 /** N1: refresh Health Connect steps when the app opens or returns to the foreground. */
 export function HealthConnectWatcher() {
@@ -8,7 +8,7 @@ export function HealthConnectWatcher() {
     let active = true;
     const run = () => {
       if (!active) return;
-      syncHealthConnectSteps().catch(() => {});
+      syncHealthConnectStepsWithPrompt().catch(() => {});
     };
     run();
     const sub = AppState.addEventListener('change', (state) => {

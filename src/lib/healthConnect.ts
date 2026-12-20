@@ -29,6 +29,7 @@ try {
 
 const HEALTH_CONNECT_LAST_READ_KEY = 'healthConnectLastRead';
 const SAMSUNG_LAST_READ_KEY = 'samsungLastRead';
+export const HEALTH_CONNECT_PROMPTED_KEY = 'healthConnectPermissionAsked';
 
 function lastReadKey(samsung: boolean): string {
   return samsung ? SAMSUNG_LAST_READ_KEY : HEALTH_CONNECT_LAST_READ_KEY;
@@ -58,6 +59,7 @@ export async function hasHealthConnectPermission(): Promise<boolean> {
 export async function requestHealthConnectPermission(): Promise<boolean> {
   if (!native) return false;
   try {
+    await setSetting(HEALTH_CONNECT_PROMPTED_KEY, '1');
     return await native.requestStepsPermission();
   } catch {
     return false;
@@ -130,6 +132,19 @@ export async function syncHealthConnectSteps(): Promise<StepSyncResult> {
   const changed = changedEntries.length > 0 || staleDates.length > 0;
   if (changed) notifyDataChanged();
   return { status: 'ok', days, changed };
+}
+
+/**
+ * On a fresh install the source defaults to Health Connect, so nobody has seen
+ * the system permission screen yet. Ask once on open; if the user declines,
+ * the step source row stays the place to try again.
+ */
+export async function syncHealthConnectStepsWithPrompt(): Promise<StepSyncResult> {
+  const result = await syncHealthConnectSteps();
+  if (result.status !== 'permission') return result;
+  if ((await getSetting(HEALTH_CONNECT_PROMPTED_KEY, '0')) === '1') return result;
+  if (!(await requestHealthConnectPermission())) return result;
+  return syncHealthConnectSteps();
 }
 
 export async function getHealthConnectLastRead(): Promise<string | null> {

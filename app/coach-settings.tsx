@@ -42,17 +42,19 @@ export default function CoachSettingsScreen() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [hcLastRead, setHcLastRead] = useState<string | null>(null);
+  const [hcPermission, setHcPermission] = useState<boolean | null>(null);
   const sourceLabel = stepSourceLabel(source);
   const [activityOpen, setActivityOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, ms, stepModeRaw, selectedSource, lastRead] = await Promise.all([
+    const [p, ms, stepModeRaw, selectedSource, lastRead, permission] = await Promise.all([
       getProfile(),
       listMeasurements(),
       getSetting(STEP_DEFAULT_KEY, 'live'),
       getStepSource(),
       getHealthConnectLastRead(),
+      hasHealthConnectPermission(),
     ]);
     setProfile(p);
     let latest: number | null = null;
@@ -70,6 +72,7 @@ export default function CoachSettingsScreen() {
     setStepDefault(validStepMode(stepModeRaw));
     setSource(selectedSource);
     setHcLastRead(lastRead);
+    setHcPermission(permission);
   }, []);
 
   useFocusEffect(
@@ -106,10 +109,12 @@ export default function CoachSettingsScreen() {
       await setSetting(STEP_SOURCE_KEY, next);
       setSource(next);
       setHcLastRead(null);
+      setHcPermission(next === 'off' ? null : await hasHealthConnectPermission());
       notifyDataChanged();
       if (next === 'off') return;
       const result = await syncHealthConnectSteps();
       setHcLastRead(await getHealthConnectLastRead());
+      setHcPermission(await hasHealthConnectPermission());
       if (result.status === 'stale') return;
       if (result.status !== 'ok') {
         showToast({ message: 'Could not sync steps' });
@@ -237,7 +242,9 @@ export default function CoachSettingsScreen() {
                 {syncing ? (
                   <Text style={{ fontSize: 12, color: C.ink2 }}>Syncing…</Text>
                 ) : source !== 'off' ? (
-                  <Text style={{ fontSize: 12, color: C.ink2 }}>{formatLastRead(hcLastRead)}</Text>
+                  <Text style={{ fontSize: 12, color: C.ink2 }}>
+                    {hcPermission === false ? 'Not connected · tap to allow' : formatLastRead(hcLastRead)}
+                  </Text>
                 ) : null}
               </View>
               <Icon name="chevronRight" size={18} color={C.ink1} />

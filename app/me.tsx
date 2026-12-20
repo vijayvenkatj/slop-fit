@@ -30,6 +30,7 @@ import {
   type AutoBackupOverview,
 } from '@/lib/backupFiles';
 import { listFoods, clearAllData, exportBackupInput, getSetting, getTargets, restoreBackupData, setSetting } from '@/db/repo';
+import { syncHealthConnectStepsWithPrompt } from '@/lib/healthConnect';
 
 export default function MeScreen() {
   useTabBack();
@@ -142,6 +143,7 @@ export default function MeScreen() {
       await reload();
       await load();
       notifyDataChanged();
+      await syncHealthConnectStepsWithPrompt().catch(() => {});
       haptics.confirm();
       showToast({ message: 'Restored from backup' });
     } catch {
