@@ -1,9 +1,9 @@
 ---
 name: verify
-description: Verify a change to the Fitness × Health app on the fitness_pixel10 emulator in the T3 Device panel, covering types, tests, build, screenshot against the design board, and haptics from the vibrator log. Use after every change and before ticking a requirement ID.
+description: Verify a change to the SlopFit app on the fitness_pixel10 emulator in the T3 Device panel, covering types, tests, build, screenshot against the design board, and haptics from the vibrator log. Use after every change and before ticking a requirement ID.
 ---
 
-# Verify (Fitness × Health)
+# Verify (SlopFit)
 
 Run every step that applies to the change. A step that fails means the change is not done.
 

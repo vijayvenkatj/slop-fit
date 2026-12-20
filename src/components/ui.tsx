@@ -24,9 +24,11 @@ export function Text({ style, children, maxFontSizeMultiplier = 1.3, ...rest }: 
       ? F.light
       : weight === '500' || weight === 'medium'
         ? F.medium
-        : weight === '600' || weight === 'semibold' || weight === 'bold' || weight === '700'
+        : weight === '600' || weight === 'semibold'
           ? F.semi
-          : F.regular;
+          : weight === '700' || weight === 'bold'
+            ? F.bold
+            : F.regular;
   const { fontWeight: _fw, ...restStyle } = flat;
   const color = restStyle.color ?? C.ink1;
   return (

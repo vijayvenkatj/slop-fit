@@ -8,6 +8,7 @@ import {
   InterTight_400Regular,
   InterTight_500Medium,
   InterTight_600SemiBold,
+  InterTight_700Bold,
 } from '@expo-google-fonts/inter-tight';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
@@ -28,6 +29,7 @@ export default function RootLayout() {
     InterTight_400Regular,
     InterTight_500Medium,
     InterTight_600SemiBold,
+    InterTight_700Bold,
   });
   const [dbReady, setDbReady] = useState(false);
 

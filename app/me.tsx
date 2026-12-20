@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dock } from '@/components/Dock';
-import { LogoMark } from '@/components/Logo';
+import { LogoMark, LogoWordmark } from '@/components/Logo';
 import { Segmented } from '@/components/Segmented';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -104,7 +104,7 @@ export default function MeScreen() {
     try {
       const input = await exportBackupInput();
       const json = serializeBackup(input);
-      const filename = `fitness-health-backup-${todayKey()}.json`;
+      const filename = `slopfit-backup-${todayKey()}.json`;
       await shareTextFile(filename, json, 'application/json');
       await setSetting('lastBackup', todayKey());
       setLastBackup(todayKey());
@@ -243,7 +243,7 @@ export default function MeScreen() {
           <LogoMark size={34} />
           <Text style={[styles.title, { marginLeft: 10 }]}>Me</Text>
           <View style={{ flex: 1 }} />
-          <Text style={{ fontSize: 12, color: C.ink2 }}>Fitness × Health</Text>
+          <LogoWordmark size={17} />
         </View>
 
         <View style={styles.navCard}>

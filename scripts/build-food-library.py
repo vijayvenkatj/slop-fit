@@ -446,13 +446,13 @@ UNIT_OVERRIDES: dict[int, str] = {
 
 
 def fetch(url: str, cache_name: str) -> bytes:
-    cache_dir = Path(tempfile.gettempdir()) / "fitness-food-library-cache"
+    cache_dir = Path(tempfile.gettempdir()) / "slopfit-food-library-cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     target = cache_dir / cache_name
     if target.exists() and target.stat().st_size > 0:
         return target.read_bytes()
     subprocess.run(
-        ["curl", "-fsSL", "--retry", "2", "-A", "fitness-health-food-library/1.0", url, "-o", str(target)],
+        ["curl", "-fsSL", "--retry", "2", "-A", "slopfit-food-library/1.0", url, "-o", str(target)],
         check=True,
     )
     data = target.read_bytes()

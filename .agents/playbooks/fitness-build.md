@@ -1,6 +1,6 @@
 ---
 extends: autonomous-run
-when: Use it for any work that builds, fixes or polishes the Fitness × Health app in this repository.
+when: Use it for any work that builds, fixes or polishes the SlopFit app in this repository.
 ---
 
 - **Replace** "State the exit condition as a checkable predicate": The exit condition is fixed: `scripts/done.sh` exits 0. Run it first and note what it reports. Never edit `scripts/done.sh`, `AGENTS.md` or `design/` to make it pass.

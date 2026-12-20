@@ -26,23 +26,23 @@ const INPUT: BackupInput = {
 describe('automatic backup helpers', () => {
   it('names snapshots sortably and only treats our pattern as automatic', () => {
     const d = new Date(2026, 11, 20, 8, 5, 9, 42);
-    expect(autoBackupFilename(d)).toBe('fitness-health-auto-2026-12-20_08-05-09-042.json');
+    expect(autoBackupFilename(d)).toBe('slopfit-auto-2026-12-20_08-05-09-042.json');
     expect(isAutoBackupFilename(autoBackupFilename(d))).toBe(true);
-    expect(isAutoBackupFilename('fitness-health-backup-2026-12-20.json')).toBe(false);
+    expect(isAutoBackupFilename('slopfit-backup-2026-12-20.json')).toBe(false);
     expect(isAutoBackupFilename('my-notes.json')).toBe(false);
-    expect(isAutoBackupFilename('../fitness-health-auto-2026-12-20_08-05-09-042.json')).toBe(false);
+    expect(isAutoBackupFilename('../slopfit-auto-2026-12-20_08-05-09-042.json')).toBe(false);
   });
 
   it('prunes only old automatic snapshots and keeps the newest N', () => {
     const names = Array.from({ length: AUTO_BACKUP_KEEP + 3 }, (_, i) =>
-      `fitness-health-auto-2026-12-${String(20 - i).padStart(2, '0')}_08-00-00-000.json`,
+      `slopfit-auto-2026-12-${String(20 - i).padStart(2, '0')}_08-00-00-000.json`,
     );
-    names.push('user-file.json', 'fitness-health-backup-2026-12-19.json');
+    names.push('user-file.json', 'slopfit-backup-2026-12-19.json');
     const prune = pickAutoBackupsToPrune(names);
     expect(prune).toHaveLength(3);
-    expect(prune).toContain('fitness-health-auto-2026-12-08_08-00-00-000.json');
-    expect(prune).toContain('fitness-health-auto-2026-12-07_08-00-00-000.json');
-    expect(prune).toContain('fitness-health-auto-2026-12-06_08-00-00-000.json');
+    expect(prune).toContain('slopfit-auto-2026-12-08_08-00-00-000.json');
+    expect(prune).toContain('slopfit-auto-2026-12-07_08-00-00-000.json');
+    expect(prune).toContain('slopfit-auto-2026-12-06_08-00-00-000.json');
     expect(prune).not.toContain('user-info.json');
     expect(pickAutoBackupsToPrune(names.slice(0, 3))).toEqual([]);
   });
@@ -61,9 +61,9 @@ describe('automatic backup helpers', () => {
     expect(describeBackupFolder('')).toBe('On this phone only');
     expect(
       describeBackupFolder(
-        'content://com.android.externalstorage.documents/tree/primary%3ADownload%2FFitnessHealth',
+        'content://com.android.externalstorage.documents/tree/primary%3ADownload%2FSlopFit',
       ),
-    ).toBe('Download / FitnessHealth');
+    ).toBe('Download / SlopFit');
     expect(
       describeBackupFolder('content://com.android.externalstorage.documents/tree/primary%3ADocuments'),
     ).toBe('Documents');

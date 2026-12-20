@@ -1,3 +1,8 @@
+export const BRAND = {
+  name: 'SlopFit',
+  version: '1.0',
+};
+
 export const C = {
   bgCanvas: '#F2F2F0',
   bgCard: '#FFFFFF',
@@ -22,6 +27,7 @@ export const F = {
   regular: 'InterTight_400Regular',
   medium: 'InterTight_500Medium',
   semi: 'InterTight_600SemiBold',
+  bold: 'InterTight_700Bold',
 };
 
 export const R = {

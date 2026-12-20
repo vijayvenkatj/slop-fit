@@ -1,25 +1,24 @@
 {
   "expo": {
-    "name": "Fitness Health",
-    "slug": "fitness-health",
+    "name": "SlopFit",
+    "slug": "slopfit",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "scheme": "fitnesshealth",
+    "icon": "./assets/brand/png/slopfit-app-icon-light-1024.png",
+    "scheme": "slopfit",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F2F2F0",
     "splash": {
       "backgroundColor": "#F2F2F0",
       "resizeMode": "contain",
-      "image": "./assets/splash-icon.png"
+      "image": "./assets/brand/png/slopfit-splash-light.png"
     },
     "android": {
       "package": "com.fitnesshealth.app",
       "adaptiveIcon": {
         "backgroundColor": "#111111",
-        "foregroundImage": "./assets/adaptive-icon.png"
+        "foregroundImage": "./assets/brand/png/slopfit-adaptive-foreground.png"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": true
     },
     "plugins": [
@@ -29,8 +28,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#F2F2F0",
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 104
+          "image": "./assets/brand/png/slopfit-splash-light.png",
+          "imageWidth": 210
         }
       ]
     ],

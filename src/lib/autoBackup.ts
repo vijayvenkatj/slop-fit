@@ -1,12 +1,12 @@
 import { addDaysKey, dateKey, formatShortDate, pad2 } from './dates';
 import type { BackupData } from './backup';
 
-export const AUTO_BACKUP_PREFIX = 'fitness-health-auto-';
+export const AUTO_BACKUP_PREFIX = 'slopfit-auto-';
 export const AUTO_BACKUP_KEEP = 12;
 export const AUTO_BACKUP_DEBOUNCE_MS = 15_000;
 export const AUTO_BACKUP_INTERVAL_MS = 5 * 60_000;
 
-const AUTO_BACKUP_RE = /^fitness-health-auto-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}\.json$/;
+const AUTO_BACKUP_RE = /^slopfit-auto-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}\.json$/;
 
 export function autoBackupFilename(date: Date = new Date()): string {
   return `${AUTO_BACKUP_PREFIX}${dateKey(date)}_${pad2(date.getHours())}-${pad2(date.getMinutes())}-${pad2(
