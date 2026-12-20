@@ -9,15 +9,15 @@ You are building **Fitness × Health**, a personal app for one person (the owner
 - Decision trail: `decisions.tsv` (show-me-your-work). State for humans: `PROGRESS.md`.
 
 ## Read first, every session
-1. `design/requirements.md` is the source of truth for behaviour. Requirement IDs (U1, F4, L2, ...) are the units of work.
+1. `design/requirements.md` (v1) and `design/v2-coach.md` (v2 weight coach) are the source of truth for behaviour. Requirement IDs (U1, F4, G3, N5, ...) are the units of work.
 2. `design/README.md` is the design system: tokens, radii, gauge geometry, dock, safe areas.
-3. `design/canvas/s-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs: HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
+3. `design/canvas/s-*.dc.html`, `design/canvas/v2-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs. `v2-spec.dc.html` holds the coach's rules, Words table (maths term → on-screen words), colour meanings and edge states; read it before any v2 screen. They are HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
 4. `PROGRESS.md` and `decisions.tsv` say what's done, what's next and what's blocked.
 
 Do not edit `design/`, `AGENTS.md` or `scripts/done.sh`. If the spec is wrong or contradicts itself, write it under "Spec questions" in PROGRESS.md, pick the reading closest to `requirements.md`, and carry on.
 
 ## PROGRESS.md format
-Create it on the first run with one line per requirement ID from `design/requirements.md` and per haptics row H1–H10 below, in build order:
+Create it on the first run with one line per requirement ID from `design/requirements.md` and per haptics row H1–H14 below, in build order:
 ```
 - [ ] U1 Entering nutrition per any amount and unit
 - [x] U2 Built-in units (evidence: units.test.ts "converts tbsp to g")
@@ -35,7 +35,7 @@ Sections: `## Next` (the exact next step), the checklist, `## Blocked`, `## Spec
 ## Personal, not generic
 - One user. No sign-up, no onboarding carousel, no marketing copy, no "premium". The first run asks only for what `s-firstrun` shows.
 - Defaults: kg, cm, kcal, 24-hour time, week starts Monday, meals Breakfast / Lunch / Snacks / Dinner. Food examples are Indian home food (roti, dal, rice, curd, paneer, chai). Don't seed a food database. The library starts empty apart from an optional "Load sample foods" button in Settings.
-- Light theme only, exactly as specified. Ember `#F25C05` is used only for calorie progress marks, never for text.
+- Light theme only, exactly as specified. Ember `#F25C05` means progress: every lit tick (calories, macros, micronutrients, days logged, steps, goal and phase progress) and steps bars that reached the goal. Never buttons, text or trend lines. Black ink is for actions and selections, never for lit ticks.
 - Fast and calm: Today opens in under a second, with no spinners for local reads. No confirmation dialogs for undoable actions; show an undo toast instead.
 
 ## Haptics (Pixel 10a): deliberate, and verified from the vibrator log
@@ -60,8 +60,20 @@ All calls go through `src/lib/haptics.ts` with one named function per row. Scree
 | H8 | Swipe-to-delete passes its threshold | Gesture threshold activate, once per gesture |
 | H9 | Today gauge animates after a log | Composition: LOW_TICK per lit tick (scale 0.3–0.5), synced to the animation |
 | H10 | Day crosses the kcal target for the first time | Composition: QUICK_RISE then CLICK, once per day |
+| H11 | Weekly check-in applied (Use) | Confirm |
+| H12 | First open on the day a new phase starts | Composition: THUD then CLICK, once |
+| H13 | Trend reaches a phase's end weight | Composition: QUICK_RISE then CLICK, once |
+| H14 | Steps pass the daily step goal, seen on the first open after | Confirm, once a day |
 
 **Never:** on scroll, on screen mount, on passive data refresh, or twice for one action. A Settings switch "Haptics" (on by default) mutes everything. Haptic calls are fire-and-forget and must never block the UI thread or throw. Tick an H-row only after `scripts/haptics.sh` shows the right effect *and* shows nothing extra on scroll and reopen.
+
+## v2 weight coach
+- Add a `## v2 coach` section to PROGRESS.md with one `- [ ] <ID>` line per ID in `design/v2-coach.md` (G, E, N, C, M, K) and H11–H14, in the v2 build order. Keep the v1 lines as they are.
+- Coach maths lives in `src/lib/coach/` with no React imports: trend EWMA, water-shift weeks, burn estimate and blend, confidence, step split, target engine per mode, goal date. Each gets Jest tests, including the sample numbers on the boards: 2,050 eaten + 590 from a 1.61 kg trend drop over 21 days = 2,640 daily burn; 0.5 kg a week = 550 kcal below burn; PSMF 2.6 g/kg × 66.6 kg lean = 173 g protein, 30 g carbs, 20 g fat = about 990 kcal.
+- No guardrails (G7): never add floors, caps, warnings or confirmation dialogs to coach inputs.
+- PSMF is opt-in: it appears only when Coach settings › Advanced diets is on (off by default).
+- Health Connect: read Steps only. Before adding a library, check what Expo and the installed dependencies cover; a small local Expo module in `modules/` is fine. Release builds request READ_STEPS only. WRITE_STEPS lives only in the debug build, for the N9 seeding screen. The emulator's Android image includes Health Connect.
+- Screens use the on-screen words from the Words table on `v2-spec.dc.html`. "E", "TDEE", "EWMA", "deficit" and "confidence" never appear in UI text.
 
 ## Engineering rules
 - Pure logic lives in `src/lib/` with no React imports: unit conversion (U1–U9), nutrient maths, CSV parse and export, recipe totals, weight trend, analytics aggregates, backup serialisation. **Each has Jest tests** (`jest-expo`). Unit conversion and CSV import are where bugs cost real data, so test them hard: every row in the requirements' CSV example, kJ↔kcal, IU→µg, density, blocked units, case-insensitive upsert, and the skipped-rows report.
@@ -79,7 +91,9 @@ All calls go through `src/lib/haptics.ts` with one named function per row. Scree
 - If the device tools fail, quote the error, retry once as it advises, and then tell the owner. Never fall back to driving the screen with `adb input`.
 
 ## Build order
-units + F1 → L1 + D1 → F3 search → F4/F5 CSV → R1–R4 → T1–T2 → W1–W3 → A1–A4 → S1–S4 → H1–H10 haptics pass → polish pass.
+v1 (done): units + F1 → L1 + D1 → F3 search → F4/F5 CSV → R1–R4 → T1–T2 → W1–W3 → A1–A4 → S1–S4 → H1–H10 haptics pass → polish pass.
+
+v2 weight coach: K1 (ember ticks on existing v1 screens) → migration + G1 Coach settings → E1–E7 and the target engine as pure `src/lib/coach/` modules with tests → G11 Set a goal, G2–G10 plan and phase screens (PSMF only behind Advanced diets) → N1–N9 steps → C1–C4 check-in → M1–M8 Progress and Daily burn → K2–K3 words and edge states → H11–H14 → bug sweep.
 
 Every 3 milestones, run a **bug sweep**: a complete real day on the emulator. First run → import a 20-row CSV → build a recipe → log 4 meals in mixed units → log weight → check Progress → back up → `pm clear` → restore → confirm everything matches. Fix whatever breaks before moving on.
 
@@ -87,4 +101,4 @@ Every 3 milestones, run a **bug sweep**: a complete real day on the emulator. Fi
 Commit to `main` after each verified unit, with the IDs in the message: `feat(L1,D1): log food and today gauge`. Never push (a hook blocks it), never rewrite history, never commit secrets.
 
 ## Definition of Done
-`scripts/done.sh` exits 0. That means every requirement ID and H1–H10 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.
+`scripts/done.sh` exits 0. That means every requirement ID (v1 and v2) and H1–H14 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.

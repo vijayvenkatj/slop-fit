@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily burn</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1200px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+  <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+    <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 400">Daily burn</h1>
+  </div>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: baseline; gap: 8px">
+      <span style="font-size: 52px; font-weight: 300; letter-spacing: -2px; line-height: 1">2,640</span>
+      <span style="font-size: 15px; color: #6E6E69">kcal a day</span>
+      <span style="margin-left: auto; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid #111111; font-size: 13px; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Sure</span>
+    </div>
+    <span style="font-size: 15px; line-height: 1.4; color: #6E6E69">What you burn on an average day, steps included. Your calorie target is built from this.</span>
+    <svg width="310" height="14" viewBox="0 0 310 14" role="img" aria-label="2,170 from your body, 470 from steps" style="margin-top: 10px">
+      <rect x="0" y="0" width="{{bodyW}}" height="14" rx="4" fill="#111111"></rect>
+      <rect x="{{stepsX}}" y="0" width="{{stepsW}}" height="14" rx="4" fill="#B5B5B0"></rect>
+    </svg>
+    <div style="display: flex; flex-direction: column">
+      <div style="min-height: 40px; display: flex; align-items: center; gap: 10px; font-size: 15px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #111111"></span><span style="flex: 1">Your body and daily life</span><span>2,170</span></div>
+      <div style="min-height: 40px; display: flex; align-items: center; gap: 10px; font-size: 15px; border-top: 1px solid #ECECE8"><span style="width: 10px; height: 10px; border-radius: 3px; background: #B5B5B0"></span><span style="flex: 1">Steps <span style="color: #6E6E69">· 11,400 a day</span></span><span>470</span></div>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 20px; font-weight: 400">How sure is this?</h2>
+    <span style="font-size: 14px; color: #6E6E69; line-height: 1.4">Sure. You have enough fully logged days and weigh-ins.</span>
+    <sc-for list="{{sure}}" as="s" hint-placeholder-count="2">
+      <div style="min-height: 48px; display: flex; align-items: center; gap: 12px; border-top: {{s.bt}}">
+        <span style="width: 28px; height: 28px; border-radius: 14px; background: #F2F2F0; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span>
+        <span style="flex: 1; font-size: 15px">{{s.l}}</span>
+        <span style="font-size: 13px; color: #6E6E69">{{s.need}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 4px">
+    <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 400">How it's worked out</h2>
+    <sc-for list="{{math}}" as="m" hint-placeholder-count="3">
+      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-top: {{m.bt}}">
+        <span style="width: 28px; font-size: 20px; font-weight: 300; color: #6E6E69; text-align: center">{{m.op}}</span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: {{m.w}}">{{m.l}}</span><span style="font-size: 12px; color: #6E6E69">{{m.s}}</span></span>
+        <span style="font-size: 17px; font-weight: {{m.w}}">{{m.v}}</span>
+      </div>
+    </sc-for>
+    <span style="margin-top: 8px; font-size: 13px; color: #6E6E69; line-height: 1.45">1 kg of body weight is about 7,700 kcal. The 7 days after your diet break are left out because the change there was water. Before you have 3 weeks of logs, a formula guess is mixed in (yours: 2,410).</span>
+  </section>
+
+  <section style="background: #FFFFFF; border-radius: 30px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 20px; font-weight: 400">Last 8 weeks</h2>
+    <svg width="310" height="150" viewBox="0 0 310 150" role="img" aria-label="Daily burn by week, from 2,410 on 26 October to 2,640 this week">
+      <sc-for list="{{weeks}}" as="w" hint-placeholder-count="8">
+        <rect x="{{w.x}}" y="{{w.y}}" width="26" height="{{w.h}}" rx="4" fill="{{w.c}}"></rect>
+        <text x="{{w.cx}}" y="{{w.ty}}" text-anchor="middle" font-size="11" fill="#6E6E69">{{w.v}}</text>
+        <text x="{{w.cx}}" y="146" text-anchor="middle" font-size="11" fill="#6E6E69">{{w.l}}</text>
+      </sc-for>
+    </svg>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const bodyW = (310 - 2) * 2170 / 2640;
+    const wk = [[2410, '26 Oct'], [2480, '2 Nov'], [2540, '9'], [2580, '16'], [2590, '23'], [2600, '30'], [2600, '7 Dec'], [2640, '14']];
+    return {
+      bodyW: bodyW.toFixed(1), stepsX: (bodyW + 2).toFixed(1), stepsW: (310 - bodyW - 2).toFixed(1),
+      sure: [
+        { l: '21 days fully logged', need: 'needs 21', bt: '1px solid #ECECE8' },
+        { l: '18 weigh-ins', need: 'needs 12', bt: '1px solid #ECECE8' }
+      ],
+      math: [
+        { op: '', l: 'You ate', s: 'average of the 21 logged days', v: '2,050', w: 400, bt: '0' },
+        { op: '+', l: 'Your weight trend fell', s: '1.61 kg in 21 days, so you burned extra', v: '590', w: 400, bt: '1px solid #ECECE8' },
+        { op: '=', l: 'Daily burn', s: 'kcal a day', v: '2,640', w: 500, bt: '1px solid #111111' }
+      ],
+      weeks: wk.map(([v, l], i) => {
+        const h = (v - 2000) / 700 * 100, x = i * 38.6 + 3;
+        return { x: x.toFixed(1), cx: (x + 13).toFixed(1), y: (126 - h).toFixed(1), h: h.toFixed(1), ty: (120 - h).toFixed(1), v: v.toLocaleString('en-US'), l, c: i === 7 ? '#111111' : '#D9D9D4' };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

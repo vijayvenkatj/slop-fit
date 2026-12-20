@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weight coach — spec</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;background:#FFFFFF;border-radius:20px}
+.t th,.t td{text-align:left;vertical-align:middle;padding:9px 14px;border-bottom:1px solid #ECECE8}
+.t thead th{font-size:12px;font-weight:500;color:#6E6E69}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1680px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; padding: 48px 40px; display: flex; flex-direction: column; gap: 32px; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-size: 56px; font-weight: 300; letter-spacing: -2px; line-height: 1">Weight coach</h1>
+      <span style="font-size: 16px; color: #6E6E69">A goal, a weekly check-in and a daily burn estimate, added to Gauge. Same type, radii and spacing as v1.</span>
+    </div>
+    <span style="font-size: 14px; color: #6E6E69">v2 · 20 Dec 2026</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 32px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Four rules for every coach screen</h2>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="4">
+            <li style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start">
+              <span style="width: 28px; height: 28px; border-radius: 14px; background: #F2F2F0; display: flex; align-items: center; justify-content: center; font-size: 14px; flex: none">{{r.i}}</span>
+              <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">{{r.t}}</span><span style="font-size: 13px; color: #6E6E69; line-height: 1.45">{{r.s}}</span></span>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Words</h2>
+        <span style="font-size: 14px; color: #6E6E69">The left column is for code and the design doc. Only the right column appears on screen.</span>
+        <table class="t">
+          <thead><tr><th scope="col" style="width: 44%">In the maths</th><th scope="col">On screen</th></tr></thead>
+          <tbody>
+            <sc-for list="{{words}}" as="w" hint-placeholder-count="12">
+              <tr><th scope="row" class="mono" style="font-weight: 400">{{w.a}}</th><td>{{w.b}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Edge states</h2>
+        <table class="t">
+          <tbody>
+            <sc-for list="{{states}}" as="s" hint-placeholder-count="5">
+              <tr><th scope="row" style="font-weight: 500; width: 32%; vertical-align: top">{{s.a}}</th><td style="color: #3A3A37; line-height: 1.45">{{s.b}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 32px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Colour: what each one means</h2>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{colours}}" as="c" hint-placeholder-count="5">
+            <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; gap: 14px; align-items: center">
+              <span style="width: 40px; height: 40px; border-radius: 12px; background: {{c.v}}; border: {{c.bd}}; box-sizing: border-box; flex: none"></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">{{c.n}} <span class="mono" style="color: #6E6E69">{{c.v}}</span></span><span style="font-size: 13px; color: #6E6E69; line-height: 1.45">{{c.s}}</span></span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 15px">Lit ticks are always ember</span>
+          <svg width="520" height="20" viewBox="0 0 520 20" role="img" aria-label="Tick bar example: lit ticks in ember, unlit in light grey"><path d="{{tOff}}" stroke="#ECECE8" stroke-width="4" stroke-linecap="round"></path><path d="{{tOn}}" stroke="#F25C05" stroke-width="4" stroke-linecap="round"></path></svg>
+          <span style="font-size: 13px; color: #6E6E69; line-height: 1.45">This now applies everywhere: calorie gauge, macro tiles, micronutrients, steps, goal progress, phase progress and days on target. v1's micronutrient and days-logged ticks change from ink to ember.</span>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">New pieces</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 13px; color: #6E6E69">How sure · pill</span>
+            <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+              <span style="height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid #111111; font-size: 13px; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Sure</span>
+              <span style="height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid #B5B5B0; font-size: 13px; display: flex; align-items: center">Fairly sure</span>
+              <span style="height: 28px; padding: 0 10px; border-radius: 14px; border: 1px dashed #B5B5B0; font-size: 13px; color: #6E6E69; display: flex; align-items: center">Rough guess</span>
+            </div>
+            <span style="font-size: 12px; color: #6E6E69; line-height: 1.4">Sure: 21+ logged days and 12+ weigh-ins. Fairly sure: 14+ and 8+. Otherwise rough guess.</span>
+          </div>
+          <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 13px; color: #6E6E69">Result card</span>
+            <div style="border: 2px solid #111111; border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 12px; color: #6E6E69">Your plan</span>
+              <span style="font-size: 26px; font-weight: 300">2,090 <span style="font-size: 13px; color: #6E6E69">kcal a day</span></span>
+              <span style="font-size: 13px">Reach 78.0 kg around 24 Feb.</span>
+            </div>
+            <span style="font-size: 12px; color: #6E6E69; line-height: 1.4">2 px ink border: "this is what you'll get". Updates live as choices change. One per screen.</span>
+          </div>
+          <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 13px; color: #6E6E69">Old → new row</span>
+            <div style="min-height: 40px; display: flex; align-items: center; font-size: 15px; border-top: 1px solid #ECECE8; border-bottom: 1px solid #ECECE8"><span style="flex: 1">Carbs</span><span style="color: #6E6E69">198 g</span><svg width="28" height="16" viewBox="0 0 28 16" aria-hidden="true"><path d="M8 8h12m-4-4 4 4-4 4" fill="none" stroke="#6E6E69" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font-weight: 500">209 g</span></div>
+            <span style="font-size: 12px; color: #6E6E69; line-height: 1.4">Check-in only. New value in 500 weight; no colour for up or down.</span>
+          </div>
+          <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 13px; color: #6E6E69">Choice chips</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px">
+              <span style="height: 36px; padding: 0 14px; border-radius: 18px; background: #111111; color: #FFFFFF; font-size: 14px; display: flex; align-items: center">Lose</span>
+              <span style="height: 36px; padding: 0 14px; border-radius: 18px; background: #F2F2F0; font-size: 14px; display: flex; align-items: center">Maintain</span>
+              <span style="height: 36px; padding: 0 14px; border-radius: 18px; background: #F2F2F0; font-size: 14px; display: flex; align-items: center">Gain</span>
+            </div>
+            <span style="font-size: 12px; color: #6E6E69; line-height: 1.4">Selected = ink fill. Used for goal, pace, phase type, weekdays. 44 px tall on screens.</span>
+          </div>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 400">Haptics</h2>
+        <table class="t">
+          <tbody>
+            <sc-for list="{{haptics}}" as="h" hint-placeholder-count="4">
+              <tr><th scope="row" class="mono" style="font-weight: 400; width: 12%">{{h.id}}</th><td>{{h.m}}</td><td class="mono" style="color: #6E6E69; text-align: right">{{h.e}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    let tOn = '', tOff = '';
+    for (let i = 0; i < 60; i++) { const s = 'M' + (2 + i * 516 / 59).toFixed(1) + ' 3V17'; if (i < 26) tOn += s; else tOff += s; }
+    return {
+      tOn, tOff,
+      rules: [
+        { i: '1', t: 'One big number per card, said in a sentence', s: '"2,090 kcal a day", then one line on what it means: "Daily burn minus 550, to lose 0.5 kg a week."' },
+        { i: '2', t: 'Plain words only', s: 'No TDEE, EWMA, deficit, confidence or step-mode names on screen. Use the Words table.' },
+        { i: '3', t: 'Maths is one tap away', s: 'Every computed number links to "How it\'s worked out". Main screens never show formulas, constants or blends.' },
+        { i: '4', t: 'Advanced stays hidden until asked for', s: 'PSMF appears only after Advanced diets is switched on. Refeeds, step handling and macro overrides sit under "More options".' }
+      ],
+      words: [
+        { a: 'E, TDEE', b: 'Daily burn' },
+        { a: 'E_base · c·W·s̄', b: 'Your body and daily life · Steps' },
+        { a: 'EWMA trend T', b: 'Weight trend, "82.6 kg now"' },
+        { a: 'ΔT over 7 days', b: '"You lost 0.52 kg"' },
+        { a: 'target kcal', b: '"Eat 2,090 kcal a day"' },
+        { a: 'deficit / surplus', b: '"Daily burn minus 550" / "plus 250"' },
+        { a: 'Cut · Maintain · Gain · Break', b: 'Lose · Maintain · Gain · Diet break' },
+        { a: 'PSMF', b: 'PSMF, only with Advanced diets on' },
+        { a: 'confidence High · Med · Low', b: 'Sure · Fairly sure · Rough guess' },
+        { a: 'counted days', b: 'Fully logged days' },
+        { a: 'water-shift exclusion', b: 'Water weight, not counted' },
+        { a: 'step mode Live · Next · Off', b: 'Add to today · Add tomorrow · Don\'t add' },
+        { a: 'planned steps', b: 'Daily step goal' }
+      ],
+      colours: [
+        { n: 'Ember', v: '#F25C05', bd: '0', s: 'Progress. Every lit tick, and steps bars that reached the goal. Never buttons, text, trend lines or warnings.' },
+        { n: 'Ember soft', v: '#FDEBDD', bd: '0', s: 'New. Only behind an ember icon, as on the check-in prompt.' },
+        { n: 'Ink', v: '#111111', bd: '0', s: 'Actions and choices: primary buttons, selected chips, switches on, the trend line, result-card border.' },
+        { n: 'Line', v: '#ECECE8', bd: '1px solid #D9D9D4', s: 'Unlit ticks, dividers, days not on target.' },
+        { n: 'Quiet', v: '#D9D9D4', bd: '0', s: 'New. Steps bars below goal, older burn bars, switch off.' }
+      ],
+      states: [
+        { a: 'First 3 weeks', b: 'Daily burn shows "Rough guess" and "Learning: 9 of 21 days". Targets lean on the formula guess and get surer each check-in.' },
+        { a: 'No weigh-ins this week', b: 'Check-in says "No weigh-ins, so targets stay the same" with one OK button.' },
+        { a: 'Check-in not opened', b: 'Targets stay. The Today prompt stays until opened, and is replaced by the next week\'s.' },
+        { a: 'Goal reached', b: 'Haptic H13. Progress card reads "You reached 78.0 kg". The next phase starts, or Maintain if none.' },
+        { a: 'No step data', b: 'Steps row and steps line hidden. Daily burn uses Activity level from Coach settings.' }
+      ],
+      haptics: [
+        { id: 'H11', m: 'Check-in applied', e: 'Confirm' },
+        { id: 'H12', m: 'New phase starts', e: 'THUD + CLICK' },
+        { id: 'H13', m: 'Goal weight reached', e: 'QUICK_RISE + CLICK' },
+        { id: 'H14', m: 'Steps pass the daily goal', e: 'Confirm' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

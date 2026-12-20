@@ -40,11 +40,11 @@ a{color:#111111}a:hover{color:#444444}
             <tr><th scope="row" class="mono" style="font-weight: 400">bg.sunken</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #F2F2F0; border: 1px solid #D9D9D4"></span><span class="mono">#F2F2F0</span></span></td><td>Icon circles, fields inside cards</td></tr>
             <tr><th scope="row" class="mono" style="font-weight: 400">bg.track</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #E6E6E2"></span><span class="mono">#E6E6E2</span></span></td><td>Segmented control track</td></tr>
             <tr><th scope="row" class="mono" style="font-weight: 400">line</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #ECECE8"></span><span class="mono">#ECECE8</span></span></td><td>Dividers, empty ticks</td></tr>
-            <tr><th scope="row" class="mono" style="font-weight: 400">ink.1</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #111111"></span><span class="mono">#111111</span></span></td><td>Text, primary buttons, dock, filled ticks</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">ink.1</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #111111"></span><span class="mono">#111111</span></span></td><td>Text, primary buttons, dock, selected chips</td></tr>
             <tr><th scope="row" class="mono" style="font-weight: 400">ink.2</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #6E6E69"></span><span class="mono">#6E6E69</span></span></td><td>Secondary text (5.1:1 on white, 4.6:1 on canvas)</td></tr>
             <tr><th scope="row" class="mono" style="font-weight: 400">ink.inverse</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #FFFFFF; border: 1px solid #D9D9D4"></span><span class="mono">#FFFFFF</span></span></td><td>Text and icons on ink.1</td></tr>
             <tr><th scope="row" class="mono" style="font-weight: 400">dock.idle</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #B5B5B0"></span><span class="mono">#B5B5B0</span></span></td><td>Idle dock icons (on ink.1)</td></tr>
-            <tr><th scope="row" class="mono" style="font-weight: 400">accent.ember</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #F25C05"></span><span class="mono">#F25C05</span></span></td><td>Calorie progress marks only. 3.3:1, never text</td></tr>
+            <tr><th scope="row" class="mono" style="font-weight: 400">accent.ember</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #F25C05"></span><span class="mono">#F25C05</span></span></td><td>Progress marks: every lit tick. 3.3:1, never text</td></tr>
             <tr><th scope="row" class="mono" style="font-weight: 400">danger</th><td><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 18px; border-radius: 9px; background: #B42318"></span><span class="mono">#B42318</span></span></td><td>Errors, delete, skipped rows (6.5:1)</td></tr>
           </tbody>
         </table>
@@ -120,14 +120,14 @@ a{color:#111111}a:hover{color:#444444}
         </svg>
         <svg width="512" height="12" viewBox="0 0 512 12" role="img" aria-label="Micronutrient tick bar example at 48%">
           <path d="{{mOff}}" stroke="#ECECE8" stroke-width="4" stroke-linecap="round"></path>
-          <path d="{{mOn}}" stroke="#111111" stroke-width="4" stroke-linecap="round"></path>
+          <path d="{{mOn}}" stroke="#F25C05" stroke-width="4" stroke-linecap="round"></path>
         </svg>
-        <span>Calories: 44 ticks, ember. Micronutrients and days logged: 40 / 30 ticks, ink.1. Gap between ticks is always at least 2.5 px, so they never merge.</span>
+        <span>Calories: 44 ticks. Micronutrients and days logged: 40 / 30 ticks. Lit ticks are always ember; unlit are line. Gap between ticks is always at least 2.5 px, so they never merge.</span>
       </section>
 
       <section style="background: #111111; color: #FFFFFF; border-radius: 30px; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
         <h2 style="margin: 0; font-size: 18px; font-weight: 400">The accent rule</h2>
-        <span>Ember means one thing: calories eaten toward today's target. It never colours buttons, links, trends, warnings or text. Everything else is ink on white.</span>
+        <span>Ember means one thing: progress. Every lit tick is ember (calories, macros, micronutrients, days logged, steps, goals). It never colours buttons, links, trend lines, warnings or text. Everything else is ink on white.</span>
       </section>
 
       <section style="background: #FFFFFF; border-radius: 30px; padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">

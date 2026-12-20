@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress with coach</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1520px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px">
+      <h1 style="margin: 0; flex: 1; font-size: 26px; font-weight: 400; letter-spacing: -0.5px">Progress</h1>
+      <button style="height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: #111111; color: #FFFFFF; font-size: 14px; font-weight: 500">Log weight</button>
+    </div>
+
+    <a href="#" style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; color: #111111; text-decoration: none">
+      <span style="height: 28px; display: flex; align-items: center; gap: 8px">
+        <span style="flex: 1; font-size: 15px; color: #6E6E69">Goal · lose to 78.0 kg</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+      </span>
+      <span style="display: flex; align-items: baseline; gap: 8px">
+        <span style="font-size: 52px; font-weight: 300; letter-spacing: -2px; line-height: 1">82.6</span>
+        <span style="font-size: 15px; color: #6E6E69">kg now</span>
+      </span>
+      <svg width="318" height="28" viewBox="0 0 318 28" role="img" aria-label="3.4 of 8.0 kg lost, 43%">
+        <path d="{{goalOff}}" stroke="#ECECE8" stroke-width="4" stroke-linecap="round"></path>
+        <path d="{{goalOn}}" stroke="#F25C05" stroke-width="4" stroke-linecap="round"></path>
+      </svg>
+      <span style="display: flex; justify-content: space-between; font-size: 14px"><span>3.4 kg lost</span><span style="color: #6E6E69">4.6 kg to go</span></span>
+      <span style="margin-top: 2px; padding-top: 12px; border-top: 1px solid #ECECE8; font-size: 15px; line-height: 1.4">Losing 0.52 kg a week, on plan.<br><span style="color: #6E6E69">At this pace you reach 78.0 kg around 24 Feb.</span></span>
+    </a>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 400">Weight</h2>
+        <div style="height: 36px; padding: 3px; box-sizing: border-box; border-radius: 18px; background: #F2F2F0; display: flex; gap: 2px">
+          <sc-for list="{{ranges}}" as="r" hint-placeholder-count="4"><button aria-pressed="{{r.on}}" style="width: 40px; border: 0; border-radius: 15px; background: {{r.bg}}; color: #111111; font-size: 13px">{{r.n}}</button></sc-for>
+        </div>
+      </div>
+      <svg width="318" height="190" viewBox="0 0 318 190" role="img" aria-label="Weight trend from 86.0 kg on 26 October to 82.6 kg on 21 December">
+        <sc-for list="{{grid}}" as="g" hint-placeholder-count="3">
+          <path d="M0 {{g.y}}H290" stroke="#ECECE8" stroke-width="1"></path>
+          <text x="318" y="{{g.ty}}" text-anchor="end" font-size="11" fill="#6E6E69">{{g.l}}</text>
+        </sc-for>
+        <path d="{{dotsOn}}" stroke="#B5B5B0" stroke-width="6" stroke-linecap="round"></path>
+        <path d="{{dotsOff}}" stroke="#B5B5B0" stroke-width="6" stroke-linecap="round"></path>
+        <path d="{{dotsOff}}" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></path>
+        <path d="{{trend}}" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <sc-for list="{{phases}}" as="p" hint-placeholder-count="4">
+          <rect x="{{p.x}}" y="166" width="{{p.w}}" height="24" rx="12" fill="#F2F2F0"></rect>
+          <text x="{{p.cx}}" y="182" text-anchor="middle" font-size="{{p.fs}}" fill="#111111">{{p.n}}</text>
+        </sc-for>
+      </svg>
+      <div style="display: flex; gap: 14px; font-size: 12px; color: #6E6E69; flex-wrap: wrap">
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 3px; background: #B5B5B0"></span>Weigh-in</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 3px; border-radius: 2px; background: #111111"></span>Trend</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 3px; height: 3px; border-radius: 3px; border: 1.5px solid #B5B5B0"></span>Water weight, not counted</span>
+      </div>
+    </section>
+
+    <a href="#" style="min-height: 72px; background: #FFFFFF; border-radius: 26px; padding: 12px 16px 12px 20px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Daily burn</span><span style="font-size: 13px; color: #6E6E69">What you burn on an average day</span></span>
+      <span style="font-size: 17px">2,640 <span style="font-size: 13px; color: #6E6E69">kcal</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 400">This week</h2>
+      <sc-for list="{{week}}" as="w" hint-placeholder-count="2">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="display: flex; justify-content: space-between; font-size: 15px"><span>{{w.n}}</span><span>{{w.v}} <span style="color: #6E6E69">of 7 days</span></span></span>
+          <div role="img" aria-label="{{w.aria}}" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+            <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7">
+              <span style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 100%; height: 10px; border-radius: 5px; background: {{d.c}}"></span><span style="font-size: 11px; color: #6E6E69">{{d.d}}</span></span>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 400">Steps</h2>
+        <span style="font-size: 14px; color: #6E6E69">last 14 days</span>
+      </div>
+      <svg width="318" height="120" viewBox="0 0 318 120" role="img" aria-label="Steps for the last 14 days; 12 days reached 10,000">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="14">
+          <rect x="{{s.x}}" y="{{s.y}}" width="16" height="{{s.h}}" rx="4" fill="{{s.c}}"></rect>
+        </sc-for>
+        <path d="M0 {{planY}}H318" stroke="#6E6E69" stroke-width="1" stroke-dasharray="3 4"></path>
+        <text x="0" y="{{planLabelY}}" font-size="11" fill="#6E6E69">Goal 10,000</text>
+      </svg>
+      <span style="font-size: 13px; color: #6E6E69">Orange days reached the goal. Last week averaged 11,400.</span>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 6px 20px; display: flex; flex-direction: column">
+      <sc-for list="{{body}}" as="b" hint-placeholder-count="2">
+        <a href="#" style="min-height: 72px; display: flex; align-items: center; gap: 12px; color: #111111; text-decoration: none; border-top: {{b.bt}}">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">{{b.n}}</span><span style="font-size: 13px; color: #6E6E69">{{b.s}}</span></span>
+          <svg width="96" height="32" viewBox="0 0 96 32" aria-hidden="true"><path d="{{b.line}}" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          <span style="width: 56px; text-align: right; font-size: 17px">{{b.v}}</span>
+        </a>
+      </sc-for>
+    </section>
+    <span style="font-size: 13px; color: #6E6E69; padding: 0 8px">The v1 weight log and body history follow below.</span>
+  </div>
+  <div style="position: absolute; left: 16px; bottom: 16px"><dc-import name="Dock" active="progress" hint-size="358px,64px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // 57 days: 26 Oct (day 0) to 21 Dec (day 56). Maintain 0-6, Lose 7-34, Break 35-41, Lose 42-56.
+    const T = d => d <= 6 ? 86.0
+      : d <= 34 ? 86.0 - 2.5 * (1 - Math.pow(1 - (d - 6) / 28, 1.25))
+      : d <= 41 ? 83.5 + 0.2 * (d - 34) / 7
+      : 83.7 - 1.1 * (d - 41) / 15;
+    const W = 290, H = 150, lo = 82, hi = 87;
+    const x = d => (d * W / 56).toFixed(1), y = v => (6 + (hi - v) / (hi - lo) * (H - 12)).toFixed(1);
+    let trend = '', dotsOn = '', dotsOff = '';
+    for (let d = 0; d <= 56; d++) {
+      trend += (d ? 'L' : 'M') + x(d) + ' ' + y(T(d));
+      if (d % 7 === 3) continue; // a missed weigh-in each week
+      const n = Math.sin(d * 12.9898) * 43758.5453, noise = (n - Math.floor(n) - 0.5) * 0.9;
+      const water = d >= 42 && d <= 48; // first week after the break: carbs dropped by 100 g or more
+      const s = 'M' + x(d) + ' ' + y(T(d) + noise + (water ? 0.5 : 0)) + 'h0';
+      if (water) dotsOff += s; else dotsOn += s;
+    }
+    const phases = [['Maintain', 0, 7], ['Lose', 7, 35], ['Break', 35, 42], ['Lose', 42, 57]].map(([n, a, b]) => {
+      const px = a * W / 57 + 1, pw = (b - a) * W / 57 - 2;
+      return { n: pw < 46 ? ({ Maintain: 'Maint' })[n] || n : n, fs: pw < 46 ? 10 : 11, x: px.toFixed(1), w: pw.toFixed(1), cx: (px + pw / 2).toFixed(1) };
+    });
+    const ticks = (n, f, w, y1, y2) => {
+      const kk = Math.round(n * Math.min(f, 1)); let a = '', b = '';
+      for (let i = 0; i < n; i++) { const s = 'M' + (2 + i * (w - 4) / (n - 1)).toFixed(1) + ' ' + y1 + 'V' + y2; if (i < kk) a += s; else b += s; }
+      return { on: a, off: b };
+    };
+    const g = ticks(44, 3.4 / 8.0, 318, 4, 24);
+    // 8-21 Dec; 14-20 Dec (index 6-12) averages 11,400
+    const sv = [9200, 12800, 10400, 8700, 11900, 13600, 11300, 10900, 12200, 10600, 11800, 12500, 10500, 14560];
+    const sy = v => 110 - v / 16000 * 104;
+    const dn = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const days = hits => dn.map((d, i) => ({ d, c: hits.includes(i) ? '#F25C05' : '#ECECE8' }));
+    const spark = vals => { const a = Math.min(...vals), b = Math.max(...vals); return 'M' + vals.map((v, i) => (4 + i * 88 / (vals.length - 1)).toFixed(1) + ' ' + (28 - (v - a) / ((b - a) || 1) * 24).toFixed(1)).join(' L'); };
+    return {
+      goalOn: g.on, goalOff: g.off,
+      ranges: ['1M', '3M', '6M', 'All'].map((n, i) => ({ n, on: i === 1 ? 'true' : 'false', bg: i === 1 ? '#FFFFFF' : 'transparent' })),
+      grid: [86, 84, 82].map(v => ({ y: y(v), ty: (+y(v) + 4).toFixed(1), l: v + '' })),
+      trend, dotsOn, dotsOff, phases,
+      week: [
+        { n: 'Calories on target', v: '6', aria: '6 of 7 days on calorie target', days: days([0, 1, 2, 3, 5, 6]) },
+        { n: 'Protein reached', v: '5', aria: '5 of 7 days reached protein', days: days([0, 2, 3, 5, 6]) }
+      ],
+      steps: sv.map((v, i) => ({ x: (i * 22.4 + 3).toFixed(1), y: sy(v).toFixed(1), h: (110 - sy(v)).toFixed(1), c: v >= 10000 ? '#F25C05' : '#D9D9D4' })),
+      planY: sy(10000).toFixed(1), planLabelY: (sy(10000) - 5).toFixed(1),
+      body: [
+        { n: 'Waist', s: '92 → 88 cm since 26 Oct', v: '88 cm', line: spark([92, 91.5, 90.6, 90, 89.4, 89.5, 88.6, 88]), bt: '0' },
+        { n: 'Body fat', s: '22.0 → 19.4% · optional', v: '19.4%', line: spark([22, 21.6, 21, 20.6, 20.2, 20.2, 19.8, 19.4]), bt: '1px solid #ECECE8' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

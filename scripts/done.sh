@@ -2,7 +2,7 @@
 # The exit condition. Exits 0 only when the app is done The agent works until it does.
 cd "$(dirname "$0")/.." || exit 1
 [ -f PROGRESS.md ] || { echo "PROGRESS.md missing"; exit 1; }
-ids="$(grep -oE '\*\*[A-Z][0-9]+\.' design/requirements.md | tr -d '*.') $(grep -oE '^\| H[0-9]+ ' AGENTS.md | tr -d '| ')"
+ids="$(grep -ohE '\*\*[A-Z][0-9]+\.' design/requirements.md design/v2-coach.md | tr -d '*.') $(grep -oE '^\| H[0-9]+ ' AGENTS.md | tr -d '| ')"
 missing=""
 for id in $ids; do grep -qE "^- \[x\] $id[ .:]" PROGRESS.md || missing="$missing $id"; done
 [ -z "$missing" ] || { echo "not ticked in PROGRESS.md:$missing"; exit 1; }
