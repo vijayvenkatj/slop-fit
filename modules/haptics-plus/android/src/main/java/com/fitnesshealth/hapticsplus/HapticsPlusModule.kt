@@ -58,6 +58,10 @@ class HapticsPlusModule : Module() {
               VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
               VibrationEffect.Composition.PRIMITIVE_CLICK
             )
+            "newPhase" -> v.areAllPrimitivesSupported(
+              VibrationEffect.Composition.PRIMITIVE_THUD,
+              VibrationEffect.Composition.PRIMITIVE_CLICK
+            )
             else -> false
           }
         }
@@ -111,6 +115,27 @@ class HapticsPlusModule : Module() {
         } else {
           val comp = VibrationEffect.startComposition()
           comp.addPrimitive(rise, 0.6f, 0)
+          comp.addPrimitive(click, 0.5f, 80)
+          v.vibrate(comp.compose())
+          true
+        }
+      }
+    }
+
+    Function("playNewPhase") {
+      if (!feedbackEnabled()) {
+        true
+      } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        false
+      } else {
+        val v = vibrator
+        val thud = VibrationEffect.Composition.PRIMITIVE_THUD
+        val click = VibrationEffect.Composition.PRIMITIVE_CLICK
+        if (v == null || !v.hasVibrator() || !v.areAllPrimitivesSupported(thud, click)) {
+          false
+        } else {
+          val comp = VibrationEffect.startComposition()
+          comp.addPrimitive(thud, 0.6f, 0)
           comp.addPrimitive(click, 0.5f, 80)
           v.vibrate(comp.compose())
           true

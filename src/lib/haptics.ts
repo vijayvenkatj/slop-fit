@@ -6,6 +6,7 @@ interface NativeHapticsPlus {
   isSystemFeedbackEnabled(): boolean;
   playGaugeTicks(ticks: number): boolean;
   playTargetCrossed(): boolean;
+  playNewPhase(): boolean;
 }
 
 let native: NativeHapticsPlus | null = null;
@@ -130,5 +131,37 @@ export function targetCrossed(): void {
   } catch {
     // fall through to expo-haptics
   }
+  play(AndroidHaptics.Confirm);
+}
+
+/** H11: Weekly check-in applied (Use). */
+export function checkinApplied(): void {
+  play(AndroidHaptics.Confirm);
+}
+
+/** H12: First open on the day a new phase starts. THUD then CLICK, once. */
+export function newPhaseStarted(): void {
+  if (!enabled) return;
+  try {
+    if (native && native.isSupported('newPhase') && native.playNewPhase()) return;
+  } catch {
+    // fall through to expo-haptics
+  }
+  play(AndroidHaptics.Confirm);
+}
+
+/** H13: Trend reaches a phase's end weight. QUICK_RISE then CLICK, once. */
+export function goalReached(): void {
+  if (!enabled) return;
+  try {
+    if (native && native.isSupported('crossed') && native.playTargetCrossed()) return;
+  } catch {
+    // fall through to expo-haptics
+  }
+  play(AndroidHaptics.Confirm);
+}
+
+/** H14: Steps pass the daily step goal, seen on the first open after. Confirm, once a day. */
+export function stepsGoalReached(): void {
   play(AndroidHaptics.Confirm);
 }

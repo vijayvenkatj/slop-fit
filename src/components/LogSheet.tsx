@@ -44,12 +44,12 @@ import {
   getLogSync,
   getRecipeSync,
   getSettingSync,
-  getTargetsSync,
   logsByDateSync,
   restoreLogSync,
   setSetting,
   updateLogSync,
 } from '@/db/repo';
+import { resolveTargetsForDateSync } from '@/db/coach';
 
 interface SourceInfo {
   name: string;
@@ -260,7 +260,7 @@ function buildInitialState(input: {
       }
     }
 
-    const targets = getTargetsSync();
+    const targets = resolveTargetsForDateSync(effectiveDate);
     const dayLogs = logsByDateSync(effectiveDate);
     const totalNow = sumLogs(dayLogs).kcal;
     const beforeKcal =
@@ -375,7 +375,7 @@ export function LogSheet({
 
   useFocusEffect(
     useCallback(() => {
-      const nextTargets = getTargetsSync();
+      const nextTargets = resolveTargetsForDateSync(existingLog?.date ?? date);
       setTargets((prev) => (prev && targetsEqual(prev, nextTargets) ? prev : nextTargets));
       if (!existingLog) return;
       const next = sumLogs(logsByDateSync(existingLog.date)).kcal - existingLog.nutrients.kcal;

@@ -25,7 +25,7 @@ export function tickBarPaths(
 export function TickBar({
   n,
   fraction,
-  color = C.ink1,
+  color = C.ember,
   width = 318,
   height = 12,
   strokeWidth = 4,

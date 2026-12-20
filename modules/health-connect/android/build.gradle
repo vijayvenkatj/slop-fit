@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.fitnesshealth.healthconnectplus'
+version = '1.0.0'
+
+android {
+  namespace "com.fitnesshealth.healthconnectplus"
+}
+
+dependencies {
+  implementation "androidx.health.connect:connect-client:1.2.0-alpha06"
+}

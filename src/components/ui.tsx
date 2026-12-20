@@ -86,7 +86,11 @@ export type IconName =
   | 'spice'
   | 'scoop'
   | 'drink'
-  | 'fish';
+  | 'fish'
+  | 'check'
+  | 'calendarCheck'
+  | 'dots'
+  | 'steps';
 
 export function Icon({
   name,
@@ -284,6 +288,35 @@ export function Icon({
       break;
     case 'fish':
       body = <Path d="M4 12c3-4 7-5 11-3l4-3-1 6 1 6-4-3c-4 2-8 1-11-3zM8 11v2" />;
+      break;
+    case 'check':
+      body = <Path d="m5 12 5 5 9-10" />;
+      break;
+    case 'calendarCheck':
+      body = (
+        <>
+          <Path d="M8 2v4M16 2v4M3 10h18" />
+          <Rect x="3" y="4" width="18" height="18" rx="3" />
+          <Path d="m9 16 2 2 4-4" />
+        </>
+      );
+      break;
+    case 'dots':
+      body = (
+        <>
+          <Circle cx="5" cy="12" r="1.8" fill={color} stroke="none" />
+          <Circle cx="12" cy="12" r="1.8" fill={color} stroke="none" />
+          <Circle cx="19" cy="12" r="1.8" fill={color} stroke="none" />
+        </>
+      );
+      break;
+    case 'steps':
+      body = (
+        <>
+          <Path d="M7 4c1.8 0 3 1.8 3 4.2 0 2-.8 3.3-1 5.3-.2 1.6-1 2.5-2.2 2.5S4.6 15 4.6 13c0-2 .7-3.6 1-5.2C5.8 6 6 4 7 4z" />
+          <Path d="M13 9c1.8 0 3 1.8 3 4.2 0 2-.8 3.3-1 5.3-.2 1.6-1 2.5-2.2 2.5S10.6 20 10.6 18c0-2 .7-3.6 1-5.2C11.8 11 12 9 13 9z" />
+        </>
+      );
       break;
   }
   return (

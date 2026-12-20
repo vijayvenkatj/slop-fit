@@ -7,12 +7,11 @@ import { Gauge } from '@/components/Gauge';
 import { TickBar } from '@/components/TickBar';
 import { RoundButton } from '@/components/Buttons';
 import { DatePickerModal } from '@/components/DatePickerModal';
-import { TrendsCard } from '@/components/TrendsCard';
+import { OptionSheet } from '@/components/OptionSheet';
 import { Reveal, ScalePressable } from '@/components/motion';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
-import { useSettings } from '@/state/Settings';
 import { useToast } from '@/state/Toast';
 import { consumeLogPulse, peekLogPulse } from '@/state/logPulse';
 import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
@@ -32,23 +31,23 @@ import {
   type Meal,
 } from '@/lib/dates';
 import { formatAmount, formatKcal, nutrientName } from '@/lib/nutrition';
-import { formatDisplayWeight } from '@/lib/weight';
 import { microRowsForDay, sumLogs, targetProgress } from '@/lib/analytics';
 import { foodIcon } from '@/lib/foodIcons';
-import type { LogEntry, Targets } from '@/lib/logs';
+import type { LogEntry } from '@/lib/logs';
 import { addLogsToList, addLogToList, removeLogsFromList, replaceLogInList } from '@/lib/logs';
 import {
   addLog,
   deleteLog,
   deleteLogSync,
-  getTargets,
   listLibraryFoods,
   listLibraryRecipes,
-  listLogs,
-  listWeights,
   logsByDate,
   restoreLogSync,
 } from '@/db/repo';
+import { loadCoachSnapshot, setDayIncomplete, type CoachSnapshot } from '@/db/coach';
+import { timelinePhaseForDate } from '@/lib/coach/plans';
+import { formatNumberGroup } from '@/lib/coach/words';
+import { handleCoachOpenHaptics } from '@/lib/coach/events';
 
 export default function TodayScreen() {
   const isFocused = useIsFocused();
@@ -59,12 +58,11 @@ export default function TodayScreen() {
   const initialDate = typeof params.date === 'string' && params.date ? params.date : todayKey();
   const [date, setDate] = useState(initialDate);
   const [allLogs, setAllLogs] = useState<LogEntry[]>([]);
-  const [targets, setTargets] = useState<Targets | null>(null);
-  const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
-  const [latestWeight, setLatestWeight] = useState<{ date: string; kg: number } | null>(null);
+  const [snapshot, setSnapshot] = useState<CoachSnapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [animLit, setAnimLit] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [dayOptionsOpen, setDayOptionsOpen] = useState(false);
   const animRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const animTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
@@ -73,7 +71,6 @@ export default function TodayScreen() {
   const prevDateRef = useRef<string | null>(null);
   const hasLoadedRef = useRef(false);
   const loadedDateRef = useRef<string | null>(null);
-  const { weightUnit } = useSettings();
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -138,23 +135,19 @@ export default function TodayScreen() {
 
   const load = useCallback(
     async (active: () => boolean) => {
-      const [t, weights, everyLog] = await Promise.all([getTargets(), listWeights(), listLogs()]);
+      const snap = await loadCoachSnapshot(todayKey());
       if (!active()) return;
-      setAllLogs(everyLog);
-      setTargets(t);
-      setWeights(weights);
-      const upToDate = weights.filter((w) => w.date <= date);
-      setLatestWeight(upToDate.length ? upToDate[upToDate.length - 1] : null);
+      setSnapshot(snap);
+      setAllLogs(snap.logs);
       setLoaded(true);
       hasLoadedRef.current = true;
       loadedDateRef.current = date;
-
-      const dayKcal = sumLogs(everyLog.filter((l) => l.date === date)).kcal;
-      const newLit = t && t.kcal > 0 ? targetProgress(dayKcal, t.kcal).lit : 0;
+      const dayTargets = snap.targetsForDate(date).targets;
+      const dayKcal = sumLogs(snap.logs.filter((l) => l.date === date)).kcal;
+      const newLit = dayTargets.kcal > 0 ? targetProgress(dayKcal, dayTargets.kcal).lit : 0;
       const pulse = consumeLogPulse(date);
       clearGaugeAnimation();
-      if (pulse !== null && t && t.kcal > 0) {
-        // Hold the gauge at the old level until the H9 tick burst starts.
+      if (pulse !== null && dayTargets.kcal > 0) {
         if (!reduceMotionRef.current) setAnimLit(0);
         animateGaugeTo(0, pulse, true);
         prevLitRef.current = pulse;
@@ -239,13 +232,50 @@ export default function TodayScreen() {
     return () => clearTimeout(timer);
   }, [loaded]);
 
+  useEffect(() => {
+    if (!snapshot || !isFocused) return;
+    handleCoachOpenHaptics(snapshot).catch(() => {});
+  }, [snapshot, isFocused]);
+
   const logs = useMemo(() => allLogs.filter((l) => l.date === date), [allLogs, date]);
 
   const today = todayKey();
   const yesterday = addDaysKey(today, -1);
-  const caption = date === today ? 'Today' : date === yesterday ? 'Yesterday' : WEEKDAYS[parseDateKey(date).getDay()];
+  const dayResolved = snapshot ? snapshot.targetsForDate(date) : null;
+  const targets = dayResolved?.targets ?? null;
+  const dayIncomplete = snapshot?.dayFlags.some((f) => f.date === date && f.incomplete) ?? false;
+  const baseCaption = date === today ? 'Today' : date === yesterday ? 'Yesterday' : WEEKDAYS[parseDateKey(date).getDay()];
+  const caption = dayIncomplete ? `${baseCaption} · not counted` : baseCaption;
   const longDate = formatLongDate(date);
-
+  const dayPhaseItem = snapshot?.timeline ? timelinePhaseForDate(snapshot.timeline, date) : null;
+  let phasePillText: string | null = null;
+  if (dayResolved?.mode) {
+    const label =
+      dayResolved.mode === 'cut'
+        ? 'Losing weight'
+        : dayResolved.mode === 'gain'
+          ? 'Gaining weight'
+          : dayResolved.mode === 'diet_break'
+            ? 'Diet break'
+            : dayResolved.mode === 'psmf'
+              ? 'PSMF'
+              : dayResolved.mode === 'maintain'
+                ? 'Maintain'
+                : 'Manual';
+    const weekIndex = dayPhaseItem?.startDate
+      ? Math.max(1, Math.floor(daysBetween(dayPhaseItem.startDate, date) / 7) + 1)
+      : 1;
+    phasePillText = dayResolved.refeed ? `${label} · refeed day` : `${label} · week ${weekIndex}`;
+  }
+  const stepMode = dayResolved?.stepMode ?? null;
+  const stepPlannedGoal = dayResolved?.params?.plannedSteps ?? snapshot?.stepGoal ?? 10000;
+  const todayStepsCount = snapshot?.hasStepData ? snapshot.stepMap.get(date)?.count ?? 0 : 0;
+  const stepTrendKg = snapshot ? snapshot.trendRate.weightKg ?? snapshot.burn.weightKg : 0;
+  const extraSteps = Math.max(0, todayStepsCount - stepPlannedGoal);
+  const extraStepsKcal =
+    stepMode === 'live' && snapshot ? Math.round(snapshot.profile.kcalPerStepKg * stepTrendKg * extraSteps) : 0;
+  const stepsGoalReached = stepPlannedGoal > 0 && todayStepsCount >= stepPlannedGoal;
+  const showCheckinPrompt = date === today && !!snapshot?.checkinDue;
   const totals = sumLogs(logs);
   const progress = targetProgress(totals.kcal, targets?.kcal ?? null);
   const microRows = microRowsForDay(totals, targets?.micros);
@@ -256,6 +286,14 @@ export default function TodayScreen() {
       .slice(0, 3)
       .map((r) => nutrientName(r.key))
       .join(' · ') + (lowCount > 3 ? ` +${lowCount - 3}` : '');
+
+  const toggleIncomplete = async () => {
+    const next = !dayIncomplete;
+    await setDayIncomplete(date, next);
+    haptics.tap();
+    notifyDataChanged();
+    showToast({ message: next ? 'Day marked incomplete' : 'Day marked complete' });
+  };
 
   const deleteEntry = (entry: LogEntry) => {
     if (!entry.id) return;
@@ -325,39 +363,21 @@ export default function TodayScreen() {
   const macroTiles = [
     {
       name: 'Protein',
-      icon: 'meat' as const,
       val: String(Math.round(totals.protein)),
-      unit: targets ? `/${Math.round(targets.protein)} g` : ' g',
+      target: targets ? Math.round(targets.protein) : null,
       fraction: targets && targets.protein > 0 ? totals.protein / targets.protein : 0,
-      showBar: true,
-      onPress: () => router.push({ pathname: '/nutrition', params: { date } } as never),
     },
     {
       name: 'Carbs',
-      icon: 'carbs' as const,
       val: String(Math.round(totals.carbs)),
-      unit: targets ? `/${Math.round(targets.carbs)} g` : ' g',
+      target: targets ? Math.round(targets.carbs) : null,
       fraction: targets && targets.carbs > 0 ? totals.carbs / targets.carbs : 0,
-      showBar: true,
-      onPress: () => router.push({ pathname: '/nutrition', params: { date } } as never),
     },
     {
       name: 'Fat',
-      icon: 'oil' as const,
       val: String(Math.round(totals.fat)),
-      unit: targets ? `/${Math.round(targets.fat)} g` : ' g',
+      target: targets ? Math.round(targets.fat) : null,
       fraction: targets && targets.fat > 0 ? totals.fat / targets.fat : 0,
-      showBar: true,
-      onPress: () => router.push({ pathname: '/nutrition', params: { date } } as never),
-    },
-    {
-      name: 'Weight',
-      icon: 'scale' as const,
-      val: latestWeight ? formatDisplayWeight(latestWeight.kg, weightUnit) : '—',
-      unit: latestWeight ? ` ${weightUnit}` : '',
-      fraction: 0,
-      showBar: false,
-      onPress: () => router.replace('/progress' as never),
     },
   ];
 
@@ -385,12 +405,37 @@ export default function TodayScreen() {
             label="Previous day"
             onPress={() => setDate(addDaysKey(date, -1))}
           />
-          <RoundButton icon="calendar" label="Pick a date" onPress={() => setPickerOpen(true)} />
+          <RoundButton icon="dots" label="Day options" onPress={() => setDayOptionsOpen(true)} />
         </View>
 
         {!loaded ? null : (
           <>
-            <Reveal delay={0}>
+            {showCheckinPrompt ? (
+              <Reveal delay={0}>
+                <ScalePressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Your weekly check-in is ready. See last week and set next week's calories"
+                  android_ripple={{ color: C.rippleDark }}
+                  scaleTo={0.985}
+                  onPress={() => {
+                    haptics.tap();
+                    router.push('/checkin');
+                  }}
+                  style={styles.checkinPrompt}
+                >
+                  <View style={styles.checkinIcon}>
+                    <Icon name="calendarCheck" size={22} color={C.ember} strokeWidth={1.8} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '500' }}>Your weekly check-in is ready</Text>
+                    <Text style={{ fontSize: 13, color: C.ink2 }}>See last week and set next week's calories</Text>
+                  </View>
+                  <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                </ScalePressable>
+              </Reveal>
+            ) : null}
+
+            <Reveal delay={showCheckinPrompt ? 20 : 0}>
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Calories detail"
@@ -404,7 +449,15 @@ export default function TodayScreen() {
             >
               <View style={styles.cardTitleRow}>
                 <Text style={styles.cardTitle}>Calories</Text>
-                <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                {phasePillText ? (
+                  <View style={styles.phasePill}>
+                    <Text style={{ fontSize: 13 }} numberOfLines={1}>
+                      {phasePillText}
+                    </Text>
+                  </View>
+                ) : (
+                  <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                )}
               </View>
               <Gauge eaten={totals.kcal} target={targets?.kcal ?? null} litOverride={animLit ?? undefined} />
               {targets && targets.kcal > 0 ? (
@@ -431,6 +484,11 @@ export default function TodayScreen() {
                   <Text style={{ fontSize: 14 }}>Set a target</Text>
                 </Pressable>
               )}
+              {dayResolved?.stepMode === 'live' && dayResolved.extraStepsKcal > 0 ? (
+                <Text style={{ marginTop: 8, fontSize: 13, color: C.ink2 }}>
+                  {`Includes ${formatNumberGroup(dayResolved.extraStepsKcal)} kcal for your extra steps`}
+                </Text>
+              ) : null}
             </ScalePressable>
             </Reveal>
 
@@ -439,52 +497,90 @@ export default function TodayScreen() {
                 <ScalePressable
                   key={t.name}
                   accessibilityRole="button"
-                  accessibilityLabel={`${t.name} ${t.val}${t.unit}`}
+                  accessibilityLabel={`${t.name} ${t.val}${t.target !== null ? `/${t.target} g` : ' g'}`}
                   android_ripple={{ color: C.rippleDark }}
                   scaleTo={0.96}
                   onPress={() => {
                     haptics.tap();
-                    t.onPress();
+                    router.push({ pathname: '/nutrition', params: { date } } as never);
                   }}
                   style={styles.tile}
                 >
-                  <View style={styles.tileTop}>
-                    <IconCircle name={t.icon} size={40} iconSize={19} />
+                  <Text style={{ fontSize: 15 }}>{t.name}</Text>
+                  <View style={{ gap: 6 }}>
                     <Text
-                      style={styles.tileVal}
+                      style={{ fontSize: 20, fontWeight: '300', letterSpacing: -0.4 }}
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.8}
                     >
                       {t.val}
-                      <Text style={{ color: C.ink2 }}>{t.unit}</Text>
+                      <Text style={{ fontSize: 12, color: C.ink2, letterSpacing: 0 }}>
+                        {t.target !== null ? ` / ${t.target} g` : ' g'}
+                      </Text>
                     </Text>
-                  </View>
-                  <View style={{ gap: 6 }}>
-                    <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                      {t.name}
-                    </Text>
-                    {t.showBar ? (
-                      <TickBar
-                        n={20}
-                        fraction={t.fraction}
-                        color={C.ink1}
-                        width={100}
-                        height={8}
-                        strokeWidth={3}
-                        y1={1.5}
-                        y2={6.5}
-                        accessibilityLabel={`${t.name} progress ${t.val}${t.unit}`}
-                      />
-                    ) : null}
+                    <TickBar
+                      n={14}
+                      fraction={t.fraction}
+                      color={C.ember}
+                      width={78}
+                      height={10}
+                      strokeWidth={3}
+                      y1={2}
+                      y2={8}
+                      accessibilityLabel={`${t.name} progress ${t.val}${t.target !== null ? ` of ${t.target} g` : ' g'}`}
+                    />
                   </View>
                 </ScalePressable>
               ))}
             </Reveal>
 
-            <Reveal delay={90}>
-              <TrendsCard logs={allLogs} weights={weights} targets={targets} weightUnit={weightUnit} />
-            </Reveal>
+            {snapshot?.hasStepData ? (
+              <Reveal delay={90}>
+                <ScalePressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    stepsGoalReached
+                      ? `Steps ${formatNumberGroup(todayStepsCount)} of ${formatNumberGroup(Math.max(0, stepPlannedGoal))}, goal reached`
+                      : `Steps ${formatNumberGroup(todayStepsCount)} of ${formatNumberGroup(Math.max(0, stepPlannedGoal))}`
+                  }
+                  android_ripple={{ color: C.rippleDark }}
+                  scaleTo={0.985}
+                  onPress={() => {
+                    haptics.tap();
+                    router.push('/steps');
+                  }}
+                  style={styles.stepsCard}
+                >
+                  <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Text style={{ fontSize: 17, flex: 1 }}>Steps</Text>
+                    <Text style={{ fontSize: 15 }}>
+                      {formatNumberGroup(todayStepsCount)}{' '}
+                      <Text style={{ color: C.ink2 }}>/ {formatNumberGroup(Math.max(0, stepPlannedGoal))}</Text>
+                    </Text>
+                    <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                  </View>
+                  <TickBar
+                    n={40}
+                    fraction={stepPlannedGoal > 0 ? todayStepsCount / stepPlannedGoal : 0}
+                    color={C.ember}
+                    width={318}
+                    height={12}
+                    strokeWidth={4}
+                    y1={2}
+                    y2={10}
+                    accessibilityLabel={stepsGoalReached ? 'Steps goal reached' : 'Steps progress'}
+                  />
+                  <Text style={{ fontSize: 13, color: C.ink2 }}>
+                    {stepsGoalReached
+                      ? extraStepsKcal > 0
+                        ? `Goal reached. The extra ${formatNumberGroup(extraSteps)} steps added ${formatNumberGroup(extraStepsKcal)} kcal.`
+                        : 'Goal reached.'
+                      : `${formatNumberGroup(Math.max(0, stepPlannedGoal - todayStepsCount))} steps to go.`}
+                  </Text>
+                </ScalePressable>
+              </Reveal>
+            ) : null}
 
             <Reveal delay={130}>
             <ScalePressable
@@ -498,14 +594,7 @@ export default function TodayScreen() {
               }}
               style={styles.microRow}
             >
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontSize: 17 }}>Micronutrients</Text>
-                {lowCount > 0 ? (
-                  <Text style={{ fontSize: 12, color: C.ink2 }} numberOfLines={1}>
-                    {lowNames}
-                  </Text>
-                ) : null}
-              </View>
+              <Text style={{ flex: 1, fontSize: 17 }}>Micronutrients</Text>
               {lowCount > 0 ? (
                 <View style={styles.lowChip}>
                   <Icon name="arrowDown" size={12} color={C.ink1} strokeWidth={2.4} />
@@ -675,6 +764,26 @@ export default function TodayScreen() {
         onClose={() => setPickerOpen(false)}
         onSelect={(d) => setDate(d)}
       />
+      <OptionSheet
+        visible={dayOptionsOpen}
+        title="Day options"
+        options={[
+          { label: 'Pick a date', value: 'date', sub: longDate },
+          {
+            label: dayIncomplete ? 'Mark day complete' : 'Mark day incomplete',
+            value: 'incomplete',
+            sub: dayIncomplete ? 'Count this day again' : 'Leave this day out of your daily burn',
+          },
+        ]}
+        onSelect={(value) => {
+          if (value === 'date') {
+            setPickerOpen(true);
+            return;
+          }
+          toggleIncomplete().catch(() => {});
+        }}
+        onClose={() => setDayOptionsOpen(false)}
+      />
       <Dock active="today" />
     </View>
   );
@@ -750,33 +859,58 @@ const styles = StyleSheet.create({
   },
   tileGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 10,
   },
   tile: {
-    width: '48.5%',
-    flexGrow: 1,
-    height: 118,
+    flex: 1,
+    height: 104,
     backgroundColor: C.bgCard,
     borderRadius: 26,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
-  tileTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  phasePill: {
+    height: 32,
+    maxWidth: 200,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: C.bgSunken,
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
-  tileVal: {
-    flexShrink: 1,
-    fontSize: 15,
-    textAlign: 'right',
+  checkinPrompt: {
+    minHeight: 72,
+    backgroundColor: C.bgCard,
+    borderRadius: 26,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingLeft: 12,
+    paddingRight: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    overflow: 'hidden',
   },
-  tileName: {
-    fontSize: 19,
+  checkinIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: C.emberSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepsCard: {
+    backgroundColor: C.bgCard,
+    borderRadius: 26,
+    paddingTop: 14,
+    paddingBottom: 16,
+    paddingLeft: 20,
+    paddingRight: 16,
+    gap: 10,
+    overflow: 'hidden',
   },
   microRow: {
     height: 60,

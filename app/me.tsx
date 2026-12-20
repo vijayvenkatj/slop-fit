@@ -269,11 +269,26 @@ export default function MeScreen() {
               haptics.tap();
               router.push('/body');
             }}
-            style={styles.navRow}
+            style={[styles.navRow, { borderTopWidth: 1, borderTopColor: C.line }]}
           >
             <View style={{ flex: 1, gap: 1 }}>
               <Text style={{ fontSize: 16 }}>Body</Text>
               <Text style={{ fontSize: 12, color: C.ink2 }}>Weight and measurements history</Text>
+            </View>
+            <Icon name="chevronRight" size={18} color={C.ink1} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Coach settings"
+            onPress={() => {
+              haptics.tap();
+              router.push('/coach-settings');
+            }}
+            style={[styles.navRow, { borderTopWidth: 1, borderTopColor: C.line }]}
+          >
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={{ fontSize: 16 }}>Coach settings</Text>
+              <Text style={{ fontSize: 12, color: C.ink2 }}>About you, steps, check-in day and Advanced diets</Text>
             </View>
             <Icon name="chevronRight" size={18} color={C.ink1} />
           </Pressable>

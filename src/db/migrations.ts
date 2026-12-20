@@ -80,10 +80,70 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
+export const MIGRATION_3 = `
+CREATE TABLE IF NOT EXISTS profile (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  sex TEXT NOT NULL DEFAULT 'male',
+  birth_year INTEGER NOT NULL DEFAULT 1998,
+  height_cm REAL NOT NULL DEFAULT 175,
+  activity TEXT NOT NULL DEFAULT 'light',
+  checkin_weekday INTEGER NOT NULL DEFAULT 1,
+  kcal_per_kg REAL NOT NULL DEFAULT 7700,
+  kcal_per_step_kg REAL NOT NULL DEFAULT 0.0005,
+  advanced_diets INTEGER NOT NULL DEFAULT 0,
+  step_goal INTEGER NOT NULL DEFAULT 10000,
+  body_fat REAL
+);
+INSERT OR IGNORE INTO profile (id) VALUES (1);
+CREATE TABLE IF NOT EXISTS plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS phases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  mode TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  end_weeks REAL,
+  end_weight_kg REAL,
+  end_date TEXT,
+  params_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_phases_plan ON phases(plan_id, position);
+CREATE TABLE IF NOT EXISTS checkins (
+  date TEXT PRIMARY KEY,
+  e_formula REAL,
+  e_observed REAL,
+  e_used REAL,
+  confidence TEXT,
+  counted_days INTEGER,
+  weigh_ins INTEGER,
+  trend_start REAL,
+  trend_end REAL,
+  proposed_json TEXT NOT NULL DEFAULT '{}',
+  decision TEXT,
+  applied_json TEXT
+);
+CREATE TABLE IF NOT EXISTS day_flags (
+  date TEXT PRIMARY KEY,
+  incomplete INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS steps (
+  date TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'manual',
+  updated_at TEXT NOT NULL
+);
+`;
+
 export const MIGRATIONS: { version: number; sql: string }[] = [
   { version: 1, sql: MIGRATION_1 },
   // Version 2 seeds RDA default targets / fills missing micro defaults in database.ts.
   { version: 2, sql: 'SELECT 1;' },
+  { version: 3, sql: MIGRATION_3 },
 ];
 
 export const CURRENT_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

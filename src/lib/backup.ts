@@ -2,8 +2,16 @@ import type { Food, Recipe, RecipeItem } from './foods';
 import type { LogEntry, Targets } from './logs';
 import type { WeightEntry } from './weight';
 import type { Measurements } from './weight';
+import type { CheckinRecord, DayFlag, Phase, Profile, StepEntry } from './coach/types';
 
 export type SettingRow = { key: string; value: string };
+
+export interface BackupPlan {
+  id?: number;
+  name: string;
+  active: boolean;
+  createdAt?: string;
+}
 
 export interface BackupData {
   version: 1;
@@ -16,6 +24,12 @@ export interface BackupData {
   measurements: { date: string; values: Measurements }[];
   targets: Targets | null;
   settings: SettingRow[];
+  profile?: Profile | null;
+  plans?: BackupPlan[];
+  phases?: Phase[];
+  checkins?: CheckinRecord[];
+  dayFlags?: DayFlag[];
+  steps?: StepEntry[];
 }
 
 export interface BackupInput {
@@ -27,6 +41,12 @@ export interface BackupInput {
   measurements: { date: string; values: Measurements }[];
   targets: Targets | null;
   settings: SettingRow[];
+  profile?: Profile | null;
+  plans?: BackupPlan[];
+  phases?: Phase[];
+  checkins?: CheckinRecord[];
+  dayFlags?: DayFlag[];
+  steps?: StepEntry[];
 }
 
 export function buildBackup(input: BackupInput, now: Date = new Date()): BackupData {
@@ -41,6 +61,12 @@ export function buildBackup(input: BackupInput, now: Date = new Date()): BackupD
     measurements: input.measurements,
     targets: input.targets,
     settings: input.settings,
+    profile: input.profile ?? null,
+    plans: input.plans ?? [],
+    phases: input.phases ?? [],
+    checkins: input.checkins ?? [],
+    dayFlags: input.dayFlags ?? [],
+    steps: input.steps ?? [],
   };
 }
 
@@ -65,5 +91,21 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
   if (obj.targets !== null && typeof obj.targets !== 'object') {
     return { ok: false, error: 'Backup targets are invalid.' };
   }
-  return { ok: true, data: obj as unknown as BackupData };
+  for (const key of ['plans', 'phases', 'checkins', 'dayFlags', 'steps']) {
+    if (obj[key] !== undefined && !Array.isArray(obj[key])) {
+      return { ok: false, error: `Backup ${key} are invalid.` };
+    }
+  }
+  return {
+    ok: true,
+    data: {
+      ...(obj as unknown as BackupData),
+      profile: (obj.profile as Profile | null | undefined) ?? null,
+      plans: (obj.plans as BackupPlan[] | undefined) ?? [],
+      phases: (obj.phases as Phase[] | undefined) ?? [],
+      checkins: (obj.checkins as CheckinRecord[] | undefined) ?? [],
+      dayFlags: (obj.dayFlags as DayFlag[] | undefined) ?? [],
+      steps: (obj.steps as StepEntry[] | undefined) ?? [],
+    },
+  };
 }

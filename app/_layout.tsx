@@ -17,6 +17,7 @@ import { SettingsProvider } from '@/state/Settings';
 import { ToastProvider } from '@/state/Toast';
 import { RecipeDraftProvider } from '@/state/RecipeDraft';
 import { AutoBackupWatcher } from '@/state/AutoBackupWatcher';
+import { HealthConnectWatcher } from '@/state/HealthConnectWatcher';
 import { C } from '@/theme';
 
 SplashScreen.setOptions({ duration: 320, fade: true });
@@ -55,6 +56,7 @@ export default function RootLayout() {
         <SettingsProvider>
           <ToastProvider>
             <AutoBackupWatcher />
+            <HealthConnectWatcher />
             <RecipeDraftProvider>
               <Stack
                 screenOptions={{

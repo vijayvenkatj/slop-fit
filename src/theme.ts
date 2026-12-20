@@ -14,6 +14,8 @@ export const C = {
   inkInverse: '#FFFFFF',
   dockIdle: '#B5B5B0',
   ember: '#F25C05',
+  emberSoft: '#FDEBDD',
+  quiet: '#D9D9D4',
   danger: '#B42318',
   dotIdle: '#CFCFCA',
   placeholder: '#9A9A94',

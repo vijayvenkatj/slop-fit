@@ -21,6 +21,7 @@ jest.mock('expo-modules-core', () => {
     isSystemFeedbackEnabled: jest.fn(() => true),
     playGaugeTicks: jest.fn(() => true),
     playTargetCrossed: jest.fn(() => true),
+    playNewPhase: jest.fn(() => true),
   };
   return { requireNativeModule: jest.fn(() => native), __mockNative: native };
 });
@@ -36,6 +37,7 @@ const modulesMock = jest.requireMock('expo-modules-core') as {
     isSystemFeedbackEnabled: jest.Mock;
     playGaugeTicks: jest.Mock;
     playTargetCrossed: jest.Mock;
+    playNewPhase: jest.Mock;
   };
 };
 const mockPerform = hapticsMock.performAndroidHapticsAsync;
@@ -51,6 +53,7 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
     mockNative.isSupported.mockClear();
     mockNative.playGaugeTicks.mockClear();
     mockNative.playTargetCrossed.mockClear();
+    mockNative.playNewPhase.mockClear();
     mockNative.isSupported.mockReturnValue(true);
     mockNative.playGaugeTicks.mockReturnValue(true);
     mockNative.playTargetCrossed.mockReturnValue(true);
@@ -111,6 +114,22 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
     expect(mockPerform).toHaveBeenLastCalledWith('confirm');
   });
 
+  it('routes H11-H14 and falls back when compositions are unsupported', () => {
+    haptics.checkinApplied();
+    expect(mockPerform).toHaveBeenLastCalledWith('confirm');
+    haptics.stepsGoalReached();
+    expect(mockPerform).toHaveBeenLastCalledWith('confirm');
+    haptics.newPhaseStarted();
+    expect(mockNative.playNewPhase).toHaveBeenCalled();
+    haptics.goalReached();
+    expect(mockNative.playTargetCrossed).toHaveBeenCalled();
+    mockNative.isSupported.mockReturnValue(false);
+    haptics.newPhaseStarted();
+    expect(mockPerform).toHaveBeenLastCalledWith('confirm');
+    haptics.goalReached();
+    expect(mockPerform).toHaveBeenLastCalledWith('confirm');
+  });
+
   it('reports the system touch feedback status from the native module', () => {
     expect(haptics.systemFeedbackEnabled()).toBe(true);
     mockNative.isSystemFeedbackEnabled.mockReturnValueOnce(false);
@@ -131,9 +150,14 @@ describe('haptics (H1-H10 routing, H7 throttle, mute)', () => {
     haptics.swipeThreshold();
     haptics.todayGauge(4);
     haptics.targetCrossed();
+    haptics.checkinApplied();
+    haptics.newPhaseStarted();
+    haptics.goalReached();
+    haptics.stepsGoalReached();
     expect(mockPerform).not.toHaveBeenCalled();
     expect(mockNative.playGaugeTicks).not.toHaveBeenCalled();
     expect(mockNative.playTargetCrossed).not.toHaveBeenCalled();
+    expect(mockNative.playNewPhase).not.toHaveBeenCalled();
     haptics.setEnabled(true);
   });
 });

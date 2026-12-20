@@ -11,7 +11,8 @@ import { formatMicroRowAmount, microRowsForDay, sumLogs } from '@/lib/analytics'
 import { formatKcal, nutrientName } from '@/lib/nutrition';
 import { formatShortDate, isValidDateKey, todayKey } from '@/lib/dates';
 import type { LogEntry, Targets } from '@/lib/logs';
-import { getTargets, logsByDate } from '@/db/repo';
+import { logsByDate } from '@/db/repo';
+import { loadCoachSnapshot } from '@/db/coach';
 import * as haptics from '@/lib/haptics';
 
 type Filter = 'all' | 'below';
@@ -28,11 +29,11 @@ export default function NutritionScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      Promise.all([logsByDate(date), getTargets()])
-        .then(([l, t]) => {
+      Promise.all([logsByDate(date), loadCoachSnapshot(todayKey())])
+        .then(([l, snap]) => {
           if (!active) return;
           setLogs(l);
-          setTargets(t);
+          setTargets(snap.targetsForDate(date).targets);
           setLoaded(true);
         })
         .catch(() => {});
@@ -154,7 +155,7 @@ export default function NutritionScreen() {
                   <TickBar
                     n={40}
                     fraction={row.fraction ?? 0}
-                    color={C.ink1}
+                    color={C.ember}
                     width={318}
                     height={14}
                     strokeWidth={4}

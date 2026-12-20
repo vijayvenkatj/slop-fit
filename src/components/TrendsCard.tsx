@@ -115,7 +115,7 @@ export function TrendsCard({
             <TickBar
               n={20}
               fraction={proteinFraction}
-              color={C.ink1}
+              color={C.ember}
               width={96}
               height={9}
               strokeWidth={3.5}
@@ -146,7 +146,7 @@ export function TrendsCard({
             <TickBar
               n={7}
               fraction={streak.last7 / 7}
-              color={C.ink1}
+              color={C.ember}
               width={96}
               height={10}
               strokeWidth={3.5}

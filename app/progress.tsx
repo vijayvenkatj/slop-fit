@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Dock } from '@/components/Dock';
 import { TickBar } from '@/components/TickBar';
+import { Sparkline } from '@/components/Sparkline';
 import { GrowBar, PopIn, Reveal, ScalePressable } from '@/components/motion';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -23,10 +24,452 @@ import {
   weeklyDeltas,
 } from '@/lib/analytics';
 import { nutrientName, nutrientUnit, formatKcal, formatWeight } from '@/lib/nutrition';
-import { formatSigned, kgToDisplay, weightSeries, type WeightRange } from '@/lib/weight';
-import { todayKey, formatWeekLabel, formatShortDate } from '@/lib/dates';
+import { cmToDisplay, formatSigned, kgToDisplay, weightSeries, type WeightRange } from '@/lib/weight';
+import { addDaysKey, daysBetween, todayKey, formatWeekLabel, formatShortDate } from '@/lib/dates';
 import type { LogEntry, Targets } from '@/lib/logs';
-import { getTargets, listLogs, listWeights } from '@/db/repo';
+import { loadCoachSnapshot, type CoachSnapshot, type GoalSnapshot } from '@/db/coach';
+import type { AdherenceWeek, BodyRow, StepChartData } from '@/lib/coach/metrics';
+import { formatNumberGroup } from '@/lib/coach/words';
+
+function kgText(kg: number, unit: 'kg' | 'lb', decimals = 1): string {
+  return kgToDisplay(kg, unit).toFixed(decimals);
+}
+
+function GoalCard({
+  snapshot,
+  goal,
+  weightUnit,
+  onPress,
+}: {
+  snapshot: CoachSnapshot;
+  goal: GoalSnapshot | null;
+  weightUnit: 'kg' | 'lb';
+  onPress: () => void;
+}) {
+  const percent = goal ? Math.round(goal.fraction * 100) : 0;
+  if (!goal) {
+    return (
+      <ScalePressable
+        accessibilityRole="button"
+        accessibilityLabel="Set a goal"
+        android_ripple={{ color: C.rippleDark }}
+        scaleTo={0.985}
+        onPress={onPress}
+        style={[styles.card, { paddingVertical: 20, gap: 8 }]}
+      >
+        <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>Goal</Text>
+          <Icon name="chevronRight" size={18} color={C.ink1} />
+        </View>
+        <Text style={{ fontSize: 26, letterSpacing: -0.6 }}>Set a goal</Text>
+        <Text style={{ fontSize: 14, color: C.ink2, lineHeight: 20 }}>
+          Lose, maintain or gain with a weekly check-in and a daily burn that learns from your own data.
+        </Text>
+      </ScalePressable>
+    );
+  }
+  const targetText = `${kgText(goal.targetWeightKg, weightUnit)} ${weightUnit}`;
+  const action = goal.actionWord;
+  const header = goal.reached
+    ? 'Goal · reached'
+    : action === 'Maintain'
+      ? `Goal · maintain at ${targetText}`
+      : `Goal · ${action.toLowerCase()} to ${targetText}`;
+  const isGain = action === 'Gain';
+  const progressValue = kgToDisplay(goal.progressKg, weightUnit).toFixed(1);
+  const toGoValue = kgToDisplay(goal.toGoKg, weightUnit).toFixed(1);
+  const startTrend = snapshot.trendRate.weightKg ?? goal.currentWeightKg;
+  const totalSpan = isGain
+    ? Math.abs(goal.targetWeightKg - (goal.startWeightKg ?? startTrend))
+    : Math.abs((goal.startWeightKg ?? startTrend) - goal.targetWeightKg);
+  const progressWord = isGain ? 'gained' : 'lost';
+  const a11y = goal.reached
+    ? `Goal reached. You reached ${targetText}.`
+    : `${kgText(goal.progressKg, weightUnit)} of ${kgText(totalSpan || goal.progressKg + goal.toGoKg, weightUnit)} ${weightUnit} ${progressWord}, ${percent}%`;
+  return (
+    <ScalePressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      android_ripple={{ color: C.rippleDark }}
+      scaleTo={0.985}
+      onPress={onPress}
+      style={[styles.card, { paddingVertical: 18, paddingHorizontal: 20, paddingBottom: 20, gap: 10 }]}
+    >
+      <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>{header}</Text>
+        <Icon name="chevronRight" size={18} color={C.ink1} />
+      </View>
+      {goal.reached ? (
+        <Text style={{ fontSize: 32, fontWeight: '300', letterSpacing: -1.2, lineHeight: 38 }}>
+          {`You reached ${targetText}`}
+        </Text>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ fontSize: 52, fontWeight: '300', letterSpacing: -2, lineHeight: 56 }}>
+            {kgText(goal.currentWeightKg, weightUnit)}
+          </Text>
+          <Text style={{ fontSize: 15, color: C.ink2 }}>{`${weightUnit} now`}</Text>
+        </View>
+      )}
+      <TickBar
+        n={44}
+        fraction={goal.fraction}
+        color={C.ember}
+        width={318}
+        height={28}
+        strokeWidth={4}
+        y1={4}
+        y2={24}
+        accessibilityLabel={a11y}
+      />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 14 }}>
+          {goal.reached ? `You reached ${targetText}` : `${progressValue} ${weightUnit} ${progressWord}`}
+        </Text>
+        <Text style={{ fontSize: 14, color: C.ink2 }}>
+          {goal.reached ? 'Goal reached' : `${toGoValue} ${weightUnit} to go`}
+        </Text>
+      </View>
+      <View style={{ marginTop: 2, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line, gap: 2 }}>
+        <Text style={{ fontSize: 15, lineHeight: 21 }}>{goal.rateText}</Text>
+        {goal.reached ? (
+          <Text style={{ fontSize: 15, color: C.ink2 }}>
+            {goal.kind === 'maintain_after_goal' ? 'Maintaining from here.' : 'Your next phase has started.'}
+          </Text>
+        ) : goal.goalDate ? (
+          <Text style={{ fontSize: 15, color: C.ink2, lineHeight: 21 }}>
+            {`At this pace you reach ${targetText} around ${formatShortDate(goal.goalDate)}.`}
+          </Text>
+        ) : null}
+      </View>
+    </ScalePressable>
+  );
+}
+
+const COACH_RANGES = [
+  { key: '1M', days: 30, label: '1 month' },
+  { key: '3M', days: 90, label: '3 months' },
+  { key: '6M', days: 180, label: '6 months' },
+  { key: 'All', days: 0, label: 'All time' },
+] as const;
+type CoachRangeKey = (typeof COACH_RANGES)[number]['key'];
+
+function CoachWeightCard({ snapshot, weightUnit }: { snapshot: CoachSnapshot; weightUnit: 'kg' | 'lb' }) {
+  const [rangeKey, setRangeKey] = useState<CoachRangeKey>('3M');
+  const rangeDef = COACH_RANGES.find((r) => r.key === rangeKey) ?? COACH_RANGES[1];
+  const today = snapshot.today;
+  const allSeries = snapshot.trendSeries;
+  const firstSeriesDate = allSeries[0]?.date ?? today;
+  const rangeStart =
+    rangeDef.days > 0 ? addDaysKey(today, -(rangeDef.days - 1)) : firstSeriesDate;
+  const startDate = rangeStart < firstSeriesDate && rangeDef.days > 0 ? rangeStart : rangeStart;
+  const points = allSeries.filter((p) => p.date >= startDate && p.date <= today);
+  const endDate = today;
+  const spanDays = Math.max(1, daysBetween(startDate, endDate));
+  const values = points.flatMap((p) => [p.trend, ...(p.weightKg !== null ? [p.weightKg] : [])]);
+  let min = values.length ? Math.min(...values) : 0;
+  let max = values.length ? Math.max(...values) : 0;
+  if (values.length) {
+    const pad = Math.max(0.5, (max - min) * 0.12);
+    min -= pad;
+    max += pad;
+  }
+  const xFor = (date: string) => 4 + (daysBetween(startDate, date) / spanDays) * 286;
+  const yFor = (v: number) => 6 + ((max - v) / Math.max(0.01, max - min)) * 138;
+  const trendPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xFor(p.date).toFixed(1)} ${yFor(p.trend).toFixed(1)}`)
+    .join(' ');
+  const weighIns = points.filter((p) => p.weightKg !== null);
+  const gridVals = [max, (max + min) / 2, min];
+  const gridLabels = gridVals.map((v) =>
+    Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1),
+  );
+  const phaseItems = (snapshot.timeline?.phases ?? [])
+    .filter((it) => it.startDate && (it.ended ? it.actualEndDate : it === snapshot.timeline?.current))
+    .map((it) => {
+      const s = it.startDate! < startDate ? startDate : it.startDate!;
+      const rawEnd = it.ended ? it.actualEndDate! : today;
+      const e = rawEnd > today ? today : rawEnd;
+      if (e < s || e < startDate || s > today) return null;
+      const x = xFor(s) + 1;
+      const w = Math.max(4, xFor(e) - xFor(s) - 2);
+      const fullName =
+        it.phase.mode === 'diet_break'
+          ? 'Break'
+          : it.phase.mode === 'maintain'
+            ? 'Maintain'
+            : it.phase.mode === 'cut'
+              ? 'Lose'
+              : it.phase.mode === 'gain'
+                ? 'Gain'
+                : it.phase.mode === 'psmf'
+                  ? 'PSMF'
+                  : 'Manual';
+      const name = w < 46 && fullName === 'Maintain' ? 'Maint' : fullName;
+      return { key: `${it.index}-${it.startDate}`, x, w, name, cx: x + w / 2, fs: w < 46 ? 10 : 11 };
+    })
+    .filter((p): p is NonNullable<typeof p> => !!p);
+  const firstTrend = points[0];
+  const lastTrend = points[points.length - 1];
+  const chartA11y =
+    points.length > 0 && firstTrend && lastTrend
+      ? `Weight trend from ${kgText(firstTrend.trend, weightUnit)} ${weightUnit} on ${formatShortDate(firstTrend.date)} to ${kgText(lastTrend.trend, weightUnit)} ${weightUnit} on ${formatShortDate(lastTrend.date)}`
+      : 'No weight entries for this range';
+  return (
+    <View style={[styles.card, { paddingVertical: 18, paddingHorizontal: 20, paddingBottom: 20, gap: 12 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 20 }}>Weight</Text>
+        <View style={{ height: 36, padding: 3, borderRadius: 18, backgroundColor: C.bgSunken, flexDirection: 'row', gap: 2 }}>
+          {COACH_RANGES.map((r) => {
+            const active = rangeKey === r.key;
+            return (
+              <Pressable
+                key={r.key}
+                accessibilityRole="button"
+                accessibilityLabel={r.label}
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  if (!active) {
+                    haptics.segmentTick();
+                    setRangeKey(r.key);
+                  }
+                }}
+                style={{
+                  width: 40,
+                  borderRadius: 15,
+                  backgroundColor: active ? C.bgCard : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 13 }}>{r.key}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      {points.length === 0 ? (
+        <View style={{ height: 190, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 14, color: C.ink2 }}>No weight entries for this range</Text>
+        </View>
+      ) : (
+        <Svg
+          width="100%"
+          height={200}
+          viewBox="0 0 318 190"
+          preserveAspectRatio="xMidYMid meet"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={chartA11y}
+        >
+          {gridVals.map((v, i) => (
+            <React.Fragment key={i}>
+              <Path d={`M0 ${yFor(v).toFixed(1)}H290`} stroke={C.line} strokeWidth={1} />
+              <SvgText x={318} y={(yFor(v) + 4).toFixed(1)} textAnchor="end" fontSize={11} fill={C.ink2}>
+                {gridLabels[i]}
+              </SvgText>
+            </React.Fragment>
+          ))}
+          {weighIns.map((p) => {
+            const water = snapshot.waterShiftDates.has(p.date);
+            return (
+              <Circle
+                key={p.date}
+                cx={xFor(p.date)}
+                cy={yFor(p.weightKg!)}
+                r={water ? 2.4 : 3}
+                fill={water ? C.bgCard : C.dockIdle}
+                stroke={water ? C.dockIdle : 'none'}
+                strokeWidth={water ? 1.5 : 0}
+              />
+            );
+          })}
+          {points.length > 1 ? (
+            <Path d={trendPath} fill="none" stroke={C.ink1} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          ) : null}
+          {phaseItems.map((p) => {
+            const labelFits = p.w >= p.name.length * p.fs * 0.6 + 8;
+            return (
+              <React.Fragment key={p.key}>
+                <Rect x={p.x} y={166} width={p.w} height={24} rx={12} fill={C.bgSunken} />
+                {labelFits ? (
+                  <SvgText x={p.cx} y={182} textAnchor="middle" fontSize={p.fs} fill={C.ink1}>
+                    {p.name}
+                  </SvgText>
+                ) : null}
+              </React.Fragment>
+            );
+          })}
+        </Svg>
+      )}
+      <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.dockIdle }} />
+          <Text style={{ fontSize: 12, color: C.ink2 }}>Weigh-in</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: C.ink1 }} />
+          <Text style={{ fontSize: 12, color: C.ink2 }}>Trend</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, borderWidth: 1.5, borderColor: C.dockIdle }} />
+          <Text style={{ fontSize: 12, color: C.ink2 }}>Water weight, not counted</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function CoachThisWeekCard({ week }: { week: AdherenceWeek }) {
+  const rows = [
+    { name: 'Calories on target', value: week.onTargetCount, hits: week.days.map((d) => d.onTarget), a11y: 'on calorie target' },
+    { name: 'Protein reached', value: week.proteinCount, hits: week.days.map((d) => d.proteinHit), a11y: 'reached protein' },
+  ];
+  return (
+    <View style={[styles.card, { paddingVertical: 18, paddingHorizontal: 20, gap: 14 }]}>
+      <Text style={{ fontSize: 20 }}>This week</Text>
+      {rows.map((w) => (
+        <View key={w.name} style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 15 }}>{w.name}</Text>
+            <Text style={{ fontSize: 15 }}>
+              {w.value}{' '}
+              <Text style={{ color: C.ink2 }}>of 7 days</Text>
+            </Text>
+          </View>
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`${w.value} of 7 days ${w.a11y}`}
+            style={{ flexDirection: 'row', gap: 6 }}
+          >
+            {week.days.map((d, i) => (
+              <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                <View
+                  style={{
+                    width: '100%',
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: w.hits[i] ? C.ember : C.line,
+                  }}
+                />
+                <Text style={{ fontSize: 11, color: C.ink2 }}>{d.initial}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function CoachStepsCard({ chart, onPress }: { chart: StepChartData; onPress: () => void }) {
+  const maxVal = Math.max(chart.goal * 1.6, ...chart.days.map((d) => d.count), 1);
+  const sy = (v: number) => 110 - (v / maxVal) * 104;
+  const planY = sy(chart.goal);
+  const planLabelY = Math.max(11, planY - 5);
+  return (
+    <ScalePressable
+      accessibilityRole="button"
+      accessibilityLabel={`Steps for the last 14 days; ${chart.reachedCount} days reached ${formatNumberGroup(chart.goal)}`}
+      android_ripple={{ color: C.rippleDark }}
+      scaleTo={0.985}
+      onPress={onPress}
+      style={[styles.card, { paddingVertical: 18, paddingHorizontal: 20, gap: 12 }]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <Text style={{ fontSize: 20 }}>Steps</Text>
+        <Text style={{ fontSize: 14, color: C.ink2 }}>last 14 days</Text>
+      </View>
+      <Svg width="100%" height={128} viewBox="0 0 318 120" preserveAspectRatio="xMidYMid meet">
+        {chart.days.map((d, i) => {
+          const y = sy(d.count);
+          return (
+            <Rect
+              key={d.date}
+              x={i * 22.4 + 3}
+              y={y}
+              width={16}
+              height={Math.max(1, 110 - y)}
+              rx={4}
+              fill={d.reached ? C.ember : C.quiet}
+            />
+          );
+        })}
+        <Path d={`M0 ${planY.toFixed(1)}H318`} stroke={C.ink2} strokeWidth={1} strokeDasharray="3 4" />
+        <SvgText x={0} y={planLabelY.toFixed(1)} fontSize={11} fill={C.ink2}>
+          {`Goal ${formatNumberGroup(chart.goal)}`}
+        </SvgText>
+      </Svg>
+      <Text style={{ fontSize: 13, color: C.ink2 }}>
+        {chart.reachedCount > 0 ? 'Orange days reached the goal.' : 'No days reached the goal yet.'}
+        {chart.lastWeekAverage !== null
+          ? ` Last week averaged ${formatNumberGroup(Math.round(chart.lastWeekAverage))}.`
+          : ''}
+      </Text>
+    </ScalePressable>
+  );
+}
+
+function CoachBodyCard({
+  rows,
+  lengthUnit,
+  onPress,
+}: {
+  rows: BodyRow[];
+  lengthUnit: 'cm' | 'in';
+  onPress: () => void;
+}) {
+  const visible = rows.filter((r) => r.values.length > 0);
+  if (visible.length === 0) return null;
+  const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
+  return (
+    <View style={{ backgroundColor: C.bgCard, borderRadius: 30, paddingHorizontal: 20, paddingVertical: 6 }}>
+      {visible.map((r, idx) => {
+        const isWaist = r.key === 'waist';
+        const vals = r.values.map((v) => (isWaist ? cmToDisplay(v.value, lengthUnit) : v.value));
+        const first = vals[0];
+        const latest = vals[vals.length - 1];
+        const unit = isWaist ? ` ${lengthUnit}` : '%';
+        const sub =
+          vals.length > 1
+            ? `${fmt(first)} → ${fmt(latest)}${unit}${isWaist ? ` since ${formatShortDate(r.values[0].date)}` : ' · optional'}`
+            : `${fmt(latest)}${unit}${isWaist ? '' : ' · optional'}`;
+        return (
+          <Pressable
+            key={r.key}
+            accessibilityRole="button"
+            accessibilityLabel={`${r.label} ${fmt(latest)}${unit}`}
+            android_ripple={{ color: C.rippleDark }}
+            onPress={() => {
+              haptics.tap();
+              onPress();
+            }}
+            style={{
+              minHeight: 72,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              borderTopWidth: idx === 0 ? 0 : 1,
+              borderTopColor: C.line,
+            }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 16 }}>{r.label}</Text>
+              <Text style={{ fontSize: 13, color: C.ink2 }} numberOfLines={1}>
+                {sub}
+              </Text>
+            </View>
+            <View style={{ width: 96 }}>
+              <Sparkline values={vals} width={96} height={32} strokeWidth={2} color={C.ink1} />
+            </View>
+            <Text style={{ width: 62, textAlign: 'right', fontSize: 17 }}>{`${fmt(latest)}${unit}`}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 const RANGE_LABELS: Record<WeightRange, string> = {
   '7': 'Last 7 days',
@@ -39,8 +482,9 @@ const RANGE_ORDER: WeightRange[] = ['7', '30', '90', 'all'];
 export default function ProgressScreen() {
   useTabBack();
   const insets = useSafeAreaInsets();
-  const { weightUnit } = useSettings();
+  const { weightUnit, lengthUnit } = useSettings();
   const [range, setRange] = useState<WeightRange>('30');
+  const [snapshot, setSnapshot] = useState<CoachSnapshot | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
   const [targets, setTargets] = useState<Targets | null>(null);
@@ -48,11 +492,12 @@ export default function ProgressScreen() {
   const [showAllGaps, setShowAllGaps] = useState(false);
 
   const loadAll = useCallback(async (active: () => boolean = () => true) => {
-    const [l, w, t] = await Promise.all([listLogs(), listWeights(), getTargets()]);
+    const snap = await loadCoachSnapshot(todayKey());
     if (!active()) return;
-    setLogs(l);
-    setWeights(w);
-    setTargets(t);
+    setSnapshot(snap);
+    setLogs(snap.logs);
+    setWeights(snap.weights);
+    setTargets(snap.todayTargets.targets);
     setLoaded(true);
   }, []);
 
@@ -214,92 +659,102 @@ export default function ProgressScreen() {
           <Text style={styles.title}>Progress</Text>
           <ScalePressable
             accessibilityRole="button"
-            accessibilityLabel={`Range ${RANGE_LABELS[range]}, tap to change`}
+            accessibilityLabel="Log weight"
             scaleTo={0.94}
-            onPress={cycleRange}
-            style={styles.rangeBtn}
+            onPress={() => {
+              haptics.tap();
+              router.push('/weight');
+            }}
+            style={styles.logWeightBtn}
           >
-            <Text style={{ fontSize: 14, color: C.inkInverse }}>{RANGE_LABELS[range]}</Text>
-            <Icon name="chevronDown" size={14} color={C.inkInverse} strokeWidth={2} />
+            <Text style={{ fontSize: 14, fontWeight: '500', color: C.inkInverse }}>Log weight</Text>
           </ScalePressable>
         </View>
 
         {!loaded ? null : (
           <>
-            <Reveal delay={0}>
-            <View style={styles.card}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <IconCircle name="scale" size={44} iconSize={20} />
-                <Text style={{ flex: 1, fontSize: 22 }}>Weight</Text>
-                <ScalePressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Log weight"
-                  scaleTo={0.94}
-                  onPress={() => {
-                    haptics.tap();
-                    router.push('/weight');
-                  }}
-                  style={styles.smallPill}
-                >
-                  <Text style={{ fontSize: 14 }}>+ Log</Text>
-                </ScalePressable>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-                <Text style={{ fontSize: 12, color: C.ink2 }}>Dots: daily · Line: 7-day trend</Text>
-                {rangeMin !== null && rangeMax !== null ? (
-                  <Text style={{ fontSize: 12, color: C.ink2 }}>
-                    {`${formatWeight(kgToDisplay(rangeMin, weightUnit))}–${formatWeight(kgToDisplay(rangeMax, weightUnit))} ${weightUnit}`}
-                  </Text>
-                ) : null}
-              </View>
-              {series.points.length === 0 ? (
-                <View style={{ height: chartH, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 14, color: C.ink2 }}>No weight entries for this range</Text>
-                </View>
-              ) : (
-                <>
-                  <Svg
-                    width="100%"
-                    height={chartH}
-                    viewBox={`0 0 ${chartW} ${chartH}`}
-                    preserveAspectRatio="xMidYMid meet"
-                    accessible
-                    accessibilityRole="image"
-                    accessibilityLabel={weightChartA11y}
+            {snapshot ? (
+              <>
+                <Reveal delay={0}>
+                  <GoalCard
+                    snapshot={snapshot}
+                    goal={snapshot.goal}
+                    weightUnit={weightUnit}
+                    onPress={() => {
+                      haptics.tap();
+                      if (snapshot.activePlan) router.push('/plan');
+                      else router.push('/goal');
+                    }}
+                  />
+                </Reveal>
+
+                <Reveal delay={40}>
+                  <CoachWeightCard snapshot={snapshot} weightUnit={weightUnit} />
+                </Reveal>
+
+                <Reveal delay={70}>
+                  <ScalePressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Daily burn ${formatNumberGroup(snapshot.burnDisplay)} kcal`}
+                    android_ripple={{ color: C.rippleDark }}
+                    scaleTo={0.985}
+                    onPress={() => {
+                      haptics.tap();
+                      router.push('/burn');
+                    }}
+                    style={{
+                      minHeight: 72,
+                      backgroundColor: C.bgCard,
+                      borderRadius: 26,
+                      paddingVertical: 12,
+                      paddingLeft: 20,
+                      paddingRight: 16,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
                   >
-                    {dots.map((d, i) => (
-                      <Circle key={i} cx={d.x} cy={d.y} r={3} fill={C.dotIdle} />
-                    ))}
-                    {series.points.length > 1 ? (
-                      <Path d={trendPath} fill="none" stroke={C.ink1} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-                    ) : null}
-                  </Svg>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -4 }}>
-                    <Text style={{ fontSize: 11, color: C.ink2 }}>{firstDate ? formatShortDate(firstDate) : ''}</Text>
-                    <Text style={{ fontSize: 11, color: C.ink2 }}>{lastDate ? formatShortDate(lastDate) : ''}</Text>
-                  </View>
-                </>
-              )}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 4 }}>
-                <Text style={{ fontSize: 56, fontWeight: '300', letterSpacing: -2, lineHeight: 58 }}>
-                  {latest ? formatWeight(kgToDisplay(latest.kg, weightUnit)) : '—'}
-                  <Text style={{ fontSize: 20, color: C.ink2, letterSpacing: 0 }}>{` ${weightUnit}`}</Text>
-                </Text>
-                <View style={{ alignItems: 'flex-end' }}>
-                  {changeDisplay !== null ? (
-                    <Text style={{ fontSize: 14, color: C.ink2 }}>
-                      {`${formatSigned(changeDisplay)} ${weightUnit} in ${range === 'all' ? `${series.days} days` : `${range} days`}`}
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ fontSize: 17 }}>Daily burn</Text>
+                      <Text style={{ fontSize: 13, color: C.ink2 }}>What you burn on an average day</Text>
+                    </View>
+                    <Text style={{ fontSize: 17 }}>
+                      {formatNumberGroup(snapshot.burnDisplay)}{' '}
+                      <Text style={{ fontSize: 13, color: C.ink2 }}>kcal</Text>
                     </Text>
-                  ) : (
-                    <Text style={{ fontSize: 14, color: C.ink2 }}>Not enough entries yet</Text>
-                  )}
-                  {perWeekDisplay !== null ? (
-                    <Text style={{ fontSize: 16 }}>{`${formatSigned(perWeekDisplay)} ${weightUnit} / week`}</Text>
-                  ) : null}
-                </View>
-              </View>
-            </View>
-            </Reveal>
+                    <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                  </ScalePressable>
+                </Reveal>
+
+                <Reveal delay={100}>
+                  <CoachThisWeekCard week={snapshot.thisWeek} />
+                </Reveal>
+
+                {snapshot.hasStepData ? (
+                  <Reveal delay={130}>
+                    <CoachStepsCard
+                      chart={snapshot.stepsChart}
+                      onPress={() => {
+                        haptics.tap();
+                        router.push('/steps');
+                      }}
+                    />
+                  </Reveal>
+                ) : null}
+
+                <Reveal delay={160}>
+                  <CoachBodyCard
+                    rows={snapshot.bodyRows}
+                    lengthUnit={lengthUnit}
+                    onPress={() => router.push('/body')}
+                  />
+                </Reveal>
+
+                <Text style={{ fontSize: 13, color: C.ink2, paddingHorizontal: 8 }}>
+                  The v1 weight log and body history follow below.
+                </Text>
+              </>
+            ) : null}
 
             <Reveal delay={50}>
             <View style={styles.card}>
@@ -419,7 +874,7 @@ export default function ProgressScreen() {
                       <TickBar
                         n={40}
                         fraction={r.fraction}
-                        color={C.ink1}
+                        color={C.ember}
                         width={318}
                         height={12}
                         strokeWidth={4}
@@ -526,7 +981,7 @@ export default function ProgressScreen() {
                       <TickBar
                         n={40}
                         fraction={g.fraction}
-                        color={C.ink1}
+                        color={C.ember}
                         width={318}
                         height={12}
                         strokeWidth={4}
@@ -585,7 +1040,7 @@ export default function ProgressScreen() {
                         width: 26,
                         height: 26,
                         borderRadius: 13,
-                        backgroundColor: logged ? C.ink1 : C.bgSunken,
+                        backgroundColor: logged ? C.ember : C.bgSunken,
                         borderWidth: isToday ? 2 : 0,
                         borderColor: logged ? C.ink2 : C.ink1,
                       }}
@@ -601,6 +1056,51 @@ export default function ProgressScreen() {
                 A day counts when at least one food is logged.
               </Text>
             </View>
+            </Reveal>
+
+            <Reveal delay={280}>
+              <View style={[styles.card, { gap: 8 }]}>
+                <Text style={{ fontSize: 20 }}>Check-in history</Text>
+                {snapshot &&
+                snapshot.checkins.filter((c) => c.decision === 'use' || c.decision === 'keep' || c.decision === 'change')
+                  .length > 0 ? (
+                  [...snapshot.checkins]
+                    .filter((c) => c.decision === 'use' || c.decision === 'keep' || c.decision === 'change')
+                    .sort((a, b) => b.date.localeCompare(a.date))
+                    .map((c, idx) => {
+                      const decisionWord =
+                        c.decision === 'use' ? 'Used new targets' : c.decision === 'keep' ? 'Kept targets' : 'Changed plan';
+                      const burnValue = c.proposed?.burnNew ?? c.eUsed;
+                      const kcalValue = c.applied?.targets?.kcal ?? c.proposed?.newTargets?.kcal;
+                      return (
+                        <View
+                          key={c.date}
+                          style={{
+                            minHeight: 48,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                            borderTopWidth: idx === 0 ? 0 : 1,
+                            borderTopColor: C.line,
+                          }}
+                        >
+                          <View style={{ flex: 1, gap: 1 }}>
+                            <Text style={{ fontSize: 15 }}>{formatShortDate(c.date)}</Text>
+                            <Text style={{ fontSize: 12, color: C.ink2 }}>
+                              {decisionWord}
+                              {burnValue != null ? ` · daily burn ${formatNumberGroup(Math.round(burnValue))} kcal` : ''}
+                              {kcalValue != null ? ` · ${formatNumberGroup(Math.round(kcalValue))} kcal a day` : ''}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })
+                ) : (
+                  <Text style={{ fontSize: 14, color: C.ink2 }}>
+                    No check-ins yet. Your weekly check-in appears on Today.
+                  </Text>
+                )}
+              </View>
             </Reveal>
           </>
         )}
@@ -629,14 +1129,13 @@ const styles = StyleSheet.create({
     fontSize: 26,
     letterSpacing: -0.5,
   },
-  rangeBtn: {
+  logWeightBtn: {
     height: 44,
     paddingHorizontal: 16,
     borderRadius: 22,
     backgroundColor: C.ink1,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
   card: {
     backgroundColor: C.bgCard,

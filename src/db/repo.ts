@@ -5,6 +5,7 @@ import { normalizeNameKey, foodToLibraryItem } from '@/lib/foods';
 import { rdaTargets } from '@/lib/rda';
 import { recipeToLibraryItem } from '@/lib/recipes';
 import type { LogEntry, LogMealRef, Targets } from '@/lib/logs';
+import type { PhaseMode, PhaseParams } from '@/lib/coach/types';
 import {
   invalidateFoodsCache,
   invalidateLibraryCache,
@@ -842,7 +843,8 @@ export async function setSetting(key: string, value: string): Promise<void> {
 
 export async function getAllSettings(): Promise<SettingRow[]> {
   const db = await getDb();
-  return db.getAllAsync<SettingRow>('SELECT key, value FROM settings ORDER BY key');
+  const rows = await db.getAllAsync<SettingRow>('SELECT key, value FROM settings ORDER BY key');
+  return rows.filter((r) => !r.key.startsWith('healthConnectLastRead'));
 }
 
 export async function getUnitSettings(): Promise<{
@@ -865,21 +867,137 @@ export async function getUnitSettings(): Promise<{
 // ---------- backup and restore ----------
 
 export async function exportBackupInput(): Promise<BackupInput> {
-  const [foods, recipes, foodLog, weights, measurements, targets, settings] = await Promise.all([
-    listFoods(),
-    listRecipes(),
-    listLogs(),
-    listWeights(),
-    listMeasurements(),
-    getTargets(),
-    getAllSettings(),
-  ]);
+  const db = await getDb();
+  const [foods, recipes, foodLog, weights, measurements, targets, settings, profileRow, planRows, phaseRows, checkinRows, flagRows, stepRows] =
+    await Promise.all([
+      listFoods(),
+      listRecipes(),
+      listLogs(),
+      listWeights(),
+      listMeasurements(),
+      getTargets(),
+      getAllSettings(),
+      db.getFirstAsync<{
+        sex: string;
+        birth_year: number;
+        height_cm: number;
+        activity: string;
+        checkin_weekday: number;
+        kcal_per_kg: number;
+        kcal_per_step_kg: number;
+        advanced_diets: number;
+        step_goal: number;
+        body_fat: number | null;
+      }>('SELECT * FROM profile WHERE id = 1'),
+      db.getAllAsync<{ id: number; name: string; active: number; created_at: string }>(
+        'SELECT * FROM plans ORDER BY id ASC',
+      ),
+      db.getAllAsync<{
+        id: number;
+        plan_id: number;
+        position: number;
+        mode: string;
+        start_date: string;
+        end_weeks: number | null;
+        end_weight_kg: number | null;
+        end_date: string | null;
+        params_json: string;
+      }>('SELECT * FROM phases ORDER BY plan_id ASC, position ASC, id ASC'),
+      db.getAllAsync<{
+        date: string;
+        e_formula: number | null;
+        e_observed: number | null;
+        e_used: number | null;
+        confidence: string | null;
+        counted_days: number | null;
+        weigh_ins: number | null;
+        trend_start: number | null;
+        trend_end: number | null;
+        proposed_json: string;
+        decision: string | null;
+        applied_json: string | null;
+      }>('SELECT * FROM checkins ORDER BY date ASC'),
+      db.getAllAsync<{ date: string; incomplete: number }>('SELECT date, incomplete FROM day_flags ORDER BY date ASC'),
+      db.getAllAsync<{ date: string; count: number; source: string }>('SELECT date, count, source FROM steps ORDER BY date ASC'),
+    ]);
   const recipeItems: RecipeItem[] = [];
   const recipesBase = recipes.map((r) => {
     for (const it of r.items) recipeItems.push({ ...it, recipeId: r.id });
     return { ...r, items: [] };
   });
-  return { foods, recipes: recipesBase, recipeItems, foodLog, weights, measurements, targets, settings };
+  const safe = <T,>(text: string | null | undefined, fallback: T): T => {
+    if (!text) return fallback;
+    try {
+      return (JSON.parse(text) ?? fallback) as T;
+    } catch {
+      return fallback;
+    }
+  };
+  const profile = profileRow
+    ? {
+        sex: profileRow.sex === 'female' ? ('female' as const) : ('male' as const),
+        birthYear: profileRow.birth_year,
+        heightCm: profileRow.height_cm,
+        activity: (['sedentary', 'light', 'moderate', 'active'].includes(profileRow.activity)
+          ? profileRow.activity
+          : 'light') as 'sedentary' | 'light' | 'moderate' | 'active',
+        checkinWeekday: profileRow.checkin_weekday,
+        kcalPerKg: profileRow.kcal_per_kg,
+        kcalPerStepKg: profileRow.kcal_per_step_kg,
+        advancedDiets: !!profileRow.advanced_diets,
+        stepGoal: profileRow.step_goal,
+        bodyFatPct: profileRow.body_fat,
+      }
+    : null;
+  const plans = planRows.map((p) => ({ id: p.id, name: p.name, active: !!p.active, createdAt: p.created_at }));
+  const phases = phaseRows.map((p) => ({
+    id: p.id,
+    planId: p.plan_id,
+    position: p.position,
+    mode: p.mode as PhaseMode,
+    startDate: p.start_date,
+    endWeeks: p.end_weeks,
+    endWeightKg: p.end_weight_kg,
+    endDate: p.end_date,
+    params: safe<PhaseParams>(p.params_json, {}),
+  }));
+  const checkins = checkinRows.map((c) => ({
+    date: c.date,
+    eFormula: c.e_formula,
+    eObserved: c.e_observed,
+    eUsed: c.e_used,
+    confidence:
+      c.confidence === 'high' || c.confidence === 'medium' || c.confidence === 'low'
+        ? (c.confidence as 'high' | 'medium' | 'low')
+        : null,
+    countedDays: c.counted_days,
+    weighIns: c.weigh_ins,
+    trendStart: c.trend_start,
+    trendEnd: c.trend_end,
+    proposed: safe(c.proposed_json, null),
+    decision: c.decision,
+    applied: safe(c.applied_json, null),
+  }));
+  return {
+    foods,
+    recipes: recipesBase,
+    recipeItems,
+    foodLog,
+    weights,
+    measurements,
+    targets,
+    settings,
+    profile,
+    plans,
+    phases,
+    checkins,
+    dayFlags: flagRows.map((f) => ({ date: f.date, incomplete: !!f.incomplete })),
+    steps: stepRows.map((s) => ({
+      date: s.date,
+      count: s.count,
+      source: s.source === 'health_connect' ? ('health_connect' as const) : ('manual' as const),
+    })),
+  };
 }
 
 export async function restoreBackupData(data: BackupData): Promise<void> {
@@ -995,6 +1113,81 @@ export async function restoreBackupData(data: BackupData): Promise<void> {
     for (const s of data.settings) {
       await txn.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', s.key, String(s.value));
     }
+    // v2 coach tables (kept in the same backup; old backups clear them to defaults).
+    await txn.execAsync('DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;');
+    if (data.profile) {
+      const p = data.profile;
+      await txn.runAsync(
+        `INSERT INTO profile (id, sex, birth_year, height_cm, activity, checkin_weekday, kcal_per_kg, kcal_per_step_kg, advanced_diets, step_goal, body_fat)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        p.sex,
+        p.birthYear,
+        p.heightCm,
+        p.activity,
+        p.checkinWeekday,
+        p.kcalPerKg,
+        p.kcalPerStepKg,
+        p.advancedDiets ? 1 : 0,
+        p.stepGoal,
+        p.bodyFatPct ?? null,
+      );
+    } else {
+      await txn.execAsync('INSERT OR IGNORE INTO profile (id) VALUES (1)');
+    }
+    for (const plan of data.plans ?? []) {
+      await txn.runAsync(
+        'INSERT INTO plans (id, name, active, created_at) VALUES (?, ?, ?, ?)',
+        plan.id ?? null,
+        plan.name,
+        plan.active ? 1 : 0,
+        plan.createdAt ?? now,
+      );
+    }
+    for (const p of data.phases ?? []) {
+      await txn.runAsync(
+        `INSERT INTO phases (id, plan_id, position, mode, start_date, end_weeks, end_weight_kg, end_date, params_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        p.id ?? null,
+        p.planId ?? null,
+        p.position,
+        p.mode,
+        p.startDate,
+        p.endWeeks ?? null,
+        p.endWeightKg ?? null,
+        p.endDate ?? null,
+        JSON.stringify(p.params ?? {}),
+      );
+    }
+    for (const c of data.checkins ?? []) {
+      await txn.runAsync(
+        `INSERT INTO checkins (date, e_formula, e_observed, e_used, confidence, counted_days, weigh_ins, trend_start, trend_end, proposed_json, decision, applied_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        c.date,
+        c.eFormula,
+        c.eObserved,
+        c.eUsed,
+        c.confidence,
+        c.countedDays,
+        c.weighIns,
+        c.trendStart,
+        c.trendEnd,
+        JSON.stringify(c.proposed ?? {}),
+        c.decision,
+        c.applied ? JSON.stringify(c.applied) : null,
+      );
+    }
+    for (const f of data.dayFlags ?? []) {
+      await txn.runAsync('INSERT INTO day_flags (date, incomplete) VALUES (?, ?)', f.date, f.incomplete ? 1 : 0);
+    }
+    for (const s of data.steps ?? []) {
+      await txn.runAsync(
+        'INSERT INTO steps (date, count, source, updated_at) VALUES (?, ?, ?, ?)',
+        s.date,
+        s.count,
+        s.source,
+        now,
+      );
+    }
   });
   invalidateLibraryCache();
 }
@@ -1002,7 +1195,10 @@ export async function restoreBackupData(data: BackupData): Promise<void> {
 export async function clearAllData(): Promise<void> {
   const db = await getDb();
   await db.execAsync(
-    'DELETE FROM recipe_items; DELETE FROM recipes; DELETE FROM foods; DELETE FROM food_log; DELETE FROM weights; DELETE FROM measurements; DELETE FROM targets; DELETE FROM settings;',
+    `DELETE FROM recipe_items; DELETE FROM recipes; DELETE FROM foods; DELETE FROM food_log; DELETE FROM weights;
+     DELETE FROM measurements; DELETE FROM targets; DELETE FROM settings;
+     DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;
+     INSERT OR IGNORE INTO profile (id) VALUES (1);`,
   );
   invalidateLibraryCache();
 }
