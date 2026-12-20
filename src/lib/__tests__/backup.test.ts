@@ -49,6 +49,7 @@ const input: BackupInput = {
   targets: { kcal: 2200, protein: 150, carbs: 230, fat: 70, micros: { vitamin_d: 15 } },
   settings: [
     { key: 'weightUnit', value: 'kg' },
+    { key: 'trainingDayLabels', value: '{"2026-12-22":"training"}' },
     { key: 'trainingHistory', value: '[{"from":"2026-12-22","weekdays":27,"pct":10,"kcal":null}]' },
   ],
   profile: {

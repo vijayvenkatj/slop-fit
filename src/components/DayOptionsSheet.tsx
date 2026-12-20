@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text } from './ui';
+import { Icon, Text } from './ui';
 import { C } from '@/theme';
 import * as haptics from '@/lib/haptics';
 
@@ -12,6 +12,7 @@ export interface SwapEffectDay {
 }
 
 export interface SwapOption {
+  otherType: 'rest' | 'training';
   label: string;
   sentence: string;
   effect: SwapEffectDay[];
@@ -74,7 +75,7 @@ export function DayOptionsSheet({
                   style={styles.swapCard}
                 >
                   <View style={styles.swapIcon}>
-                    <Text style={{ fontSize: 20 }}>☾</Text>
+                    <Icon name={swap.otherType === 'rest' ? 'moon' : 'dumbbell'} size={21} />
                   </View>
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={{ fontSize: 16, fontWeight: '500' }}>{swap.label}</Text>
@@ -126,7 +127,7 @@ export function DayOptionsSheet({
                   <Text style={{ fontSize: 16 }}>{r.title}</Text>
                   <Text style={{ fontSize: 13, color: C.ink2 }}>{r.sub}</Text>
                 </View>
-                <Text style={{ fontSize: 18, color: C.ink1 }}>›</Text>
+                <Icon name="chevronRight" size={18} />
               </Pressable>
             ))}
           </ScrollView>

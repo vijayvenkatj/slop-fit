@@ -1,4 +1,4 @@
-import { addDaysKey, formatShortDate, parseDateKey } from '../dates';
+import { addDaysKey, formatShortDate, parseDateKey, weekdayShort } from '../dates';
 import { lastNDateKeys } from '../analytics';
 import type { LogEntry, Targets } from '../logs';
 import type { Measurements, WeightEntry } from '../weight';
@@ -6,8 +6,6 @@ import { trendOnDate, type TrendPoint } from './trend';
 import { phaseActionWord, type PlanTimeline } from './plans';
 import { stepsMap } from './burn';
 import type { StepEntry } from './types';
-
-export const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export interface AdherenceDay {
   date: string;
@@ -29,7 +27,7 @@ export interface AdherenceWeek {
   daysLogged: number;
 }
 
-/** M4: Monday-first week; calories on target ±10%, protein at 90%+. Refeed days use their target. */
+/** M4: Check-in week; calories on target ±10%, protein at 90%+. Refeed days use their target. */
 export function adherenceWeek(
   logs: LogEntry[],
   weekStart: string,
@@ -39,7 +37,7 @@ export function adherenceWeek(
   const days: AdherenceDay[] = [];
   for (let i = 0; i < 7; i++) {
     const date = addDaysKey(weekStart, i);
-    const initial = WEEKDAY_INITIALS[i];
+    const initial = weekdayShort(date)[0];
     if (date > today) {
       days.push({
         date,

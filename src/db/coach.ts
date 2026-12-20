@@ -1,3 +1,4 @@
+import { readDayLabels, type DayLabels } from '../lib/coach/weekView';
 import { getDb, getDbSync } from './database';
 import {
   listLogs,
@@ -30,11 +31,9 @@ import type {
   TrainingHistoryEntry,
 } from '../lib/coach/types';
 import {
-  dayTypeForDate,
   hasBalancedTrainingDays,
   trainingConfigForDate,
   weekTargets,
-  weekdayMonIndex,
   type DayMacros,
   type DaySwap,
   type RefeedMap,
@@ -741,7 +740,8 @@ export interface CoachSnapshot {
     formulaMethod: 'katch' | 'mifflin';
   } | null;
   todayTargets: ResolvedTargets;
-  targetsForDate: (date: string) => ResolvedTargets;
+  targetsForDate: (date: string, preview?: DaySwap) => ResolvedTargets;
+  dayLabels: DayLabels;
   dayTypes: Record<string, 'training' | 'rest'>;
   trainingBase: DayMacros;
   todayIncomplete: boolean;
@@ -918,20 +918,18 @@ function phaseNewsText(
 }
 
 export async function loadCoachSnapshot(today: string = todayKey()): Promise<CoachSnapshot> {
-  const [tables, logs, weights, measurements, hcSetting] = await Promise.all([
+  const [tables, logs, weights, measurements, hcSetting, labels] = await Promise.all([
     loadCoachTables(),
     listLogs(),
     listWeights(),
     listMeasurements(),
     getSetting('healthConnectSteps', 'on'),
+    getSetting('trainingDayLabels'),
   ]);
   const { profile, plans, checkins, dayFlags, v1Targets } = tables;
   const steps = hcSetting === 'off' ? tables.steps.filter((s) => s.source === 'manual') : tables.steps;
-  const dayTypeMap = new Map<string, 'training' | 'rest'>();
-  for (const row of tables.dayTypes) dayTypeMap.set(row.date, row.type);
-  const dayTypeSwaps: DaySwap[] = tables.dayTypes.map((r) => ({ date: r.date, type: r.type }));
-  const dayTypesRecord: Record<string, 'training' | 'rest'> = {};
-  for (const [k, v] of dayTypeMap) dayTypesRecord[k] = v;
+  const dayTypeSwaps: DaySwap[] = tables.dayTypes;
+  const dayTypesRecord = Object.fromEntries(dayTypeSwaps.map(({ date, type }) => [date, type]));
   const activePlan = plans.find((p) => p.active) ?? null;
   const trendSeries = buildTrendSeries(weights, today);
   const todayTrend = trendOnDate(trendSeries, today);
@@ -989,9 +987,9 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
 
   const stepMap = stepsMap(steps);
   const targetCache = new Map<string, ResolvedTargets>();
-  const targetsForDate = (date: string): ResolvedTargets => {
+  const targetsForDate = (date: string, preview?: DaySwap): ResolvedTargets => {
     const cached = targetCache.get(date);
-    if (cached) return cached;
+    if (!preview && cached) return cached;
     const phaseItem = timeline ? timelinePhaseForDate(timeline, date) : null;
     const phase = phaseItem?.phase ?? null;
     const trendForDate = trendOnDate(trendSeries, date) ?? trendKg;
@@ -1009,9 +1007,9 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
         todaySteps: stepMap.get(date)?.count ?? null,
         yesterdaySteps: stepMap.get(addDaysKey(date, -1))?.count ?? null,
       },
-      swaps: dayTypeSwaps,
+      swaps: preview ? [...dayTypeSwaps.filter((day) => day.date !== preview.date), preview] : dayTypeSwaps,
     });
-    targetCache.set(date, resolved);
+    if (!preview) targetCache.set(date, resolved);
     return resolved;
   };
   const todayTargets = targetsForDate(today);
@@ -1208,7 +1206,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   // Headline of last-week summary is folded into UI from proposal; no stored headline needed.
 
   const rate = trendRate(trendSeries, today);
-  const weekStart = startOfWeekKey(today);
+  const weekStart = weekStartForDate(today, profile.checkinWeekday);
   const week = adherenceWeek(logs, weekStart, today, (d) => targetsForDate(d).targets);
   const chart = stepsChartData(steps, today, profile.stepGoal, 14);
   const bodies = bodyRows(sortedMeasurements);
@@ -1341,6 +1339,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     todayTargets,
     targetsForDate,
     dayTypes: dayTypesRecord,
+    dayLabels: readDayLabels(labels),
     trainingBase,
     todayIncomplete: dayFlags.some((f) => f.date === today && f.incomplete),
     todaySteps: stepMap.get(today)?.count ?? null,

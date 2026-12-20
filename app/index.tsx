@@ -7,7 +7,7 @@ import { Gauge } from '@/components/Gauge';
 import { TickBar } from '@/components/TickBar';
 import { RoundButton } from '@/components/Buttons';
 import { DatePickerModal } from '@/components/DatePickerModal';
-import { DayOptionsSheet, type SwapOption } from '@/components/DayOptionsSheet';
+import { DayOptionsSheet } from '@/components/DayOptionsSheet';
 import { Reveal, ScalePressable } from '@/components/motion';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Icon, IconCircle, Text } from '@/components/ui';
@@ -46,21 +46,10 @@ import {
 import { deleteDayType, loadCoachSnapshot, setDayIncomplete, setDayType, type CoachSnapshot } from '@/db/coach';
 import { timelinePhaseForDate } from '@/lib/coach/plans';
 import { formatNumberGroup } from '@/lib/coach/words';
-import {
-  dayTypeForDate,
-  formatDeltaKcal,
-  trainingConfigForDate,
-  weekTargets,
-  weekdayMonIndex,
-  type DayMacros,
-  type DaySwap,
-  type RefeedMap,
-} from '@/lib/coach/training';
+import { dayTypeForDate, trainingConfigForDate } from '@/lib/coach/training';
+import { describeSwap, weekView } from '@/lib/coach/weekView';
 import { handleCoachOpenHaptics } from '@/lib/coach/events';
-
-const WEEK_STRIP_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const WEEKDAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+import { DayDot } from '@/components/DayDot';
 
 export default function TodayScreen() {
   const isFocused = useIsFocused();
@@ -180,7 +169,11 @@ export default function TodayScreen() {
   }
   const cyclingActive = !!(dayResolved?.cyclingActive && dayResolved.week);
   const weekCycle = dayResolved?.week ?? null;
-  const todayDayType = dayResolved?.dayType ?? null;
+  const week = useMemo(() => snapshot && weekCycle
+    ? weekView(weekCycle, snapshot.targetsForDate, today, snapshot.dayLabels)
+    : null, [snapshot, weekCycle, today]);
+  const selectedDay = week?.days.find((d) => d.date === date);
+  const todayDayType = selectedDay?.label ?? dayResolved?.dayType ?? null;
   const canSwapToday = !!(
     snapshot &&
     date === today &&
@@ -212,89 +205,12 @@ export default function TodayScreen() {
       .map((r) => nutrientName(r.key))
       .join(' · ') + (lowCount > 3 ? ` +${lowCount - 3}` : '');
 
-  const swapPreview = useMemo((): (SwapOption & {
-    otherType: 'training' | 'rest';
-    toastMessage: string;
-  }) | null => {
-    if (!snapshot || !canSwapToday || !weekCycle || !todayDayType) return null;
-    const cfg = trainingConfigForDate(snapshot.profile, date);
-    const beforeDay = weekCycle.days.find((d) => d.date === date) ?? weekCycle.days[0];
-    const otherType: 'training' | 'rest' = todayDayType === 'training' ? 'rest' : 'training';
-    const base: DayMacros = weekCycle.base;
-    const overrides = dayResolved?.params?.overrides ?? {};
-    const swaps: DaySwap[] = [];
-    for (const [d, t] of Object.entries(snapshot.dayTypes)) {
-      if (d >= weekCycle.weekStart && d <= weekCycle.weekEnd && d !== date) swaps.push({ date: d, type: t });
-    }
-    if (otherType !== dayTypeForDate(cfg.weekdays, date)) swaps.push({ date, type: otherType });
-    const refeeds: RefeedMap = {};
-    for (const d of weekCycle.days) {
-      if (d.refeed) refeeds[d.date] = { kcal: d.kcal, protein: d.protein, carbs: d.carbs, fat: d.fat };
-    }
-    const preview = weekTargets(
-      weekCycle.weekStart,
-      base,
-      {
-        trainingWeekdays: cfg.weekdays,
-        trainingShiftPct: cfg.pct,
-        trainingShiftKcal: cfg.kcal,
-        cycling: true,
-        overrides,
-      },
-      swaps,
-      refeeds,
-    );
-    const afterDay = preview.days.find((d) => d.date === date) ?? preview.days[0];
-    const beforeKcal = beforeDay.kcal;
-    const afterKcal = afterDay.kcal;
-    const diff = afterKcal - beforeKcal;
-    const deltaList = preview.days.map((d, i) => d.kcal - weekCycle.days[i].kcal);
-    const todayIdx = weekdayMonIndex(date);
-    const laterIdx = weekCycle.days.map((_, i) => i).filter((i) => i > todayIdx && !weekCycle.days[i].refeed);
-    const range = laterIdx.length === 1
-      ? WEEKDAY_SHORT[laterIdx[0]]
-      : laterIdx.length > 1
-        ? `${WEEKDAY_SHORT[laterIdx[0]]}–${WEEKDAY_SHORT[laterIdx[laterIdx.length - 1]]}`
-        : '';
-    const share = laterIdx.length > 0 && Math.abs(diff) > 0
-      ? Math.round(Math.abs(diff) / laterIdx.length / 10) * 10
-      : 0;
-    let sentence: string;
-    let toastMessage: string;
-    if (laterIdx.length === 0) {
-      sentence = `Today goes from ${formatNumberGroup(beforeKcal)} to ${formatNumberGroup(afterKcal)}. There are no days left this week, so the week changes by ${formatDeltaKcal(preview.weekTotal - weekCycle.weekTotal)}.`;
-      toastMessage = `${WEEKDAY_FULL[todayIdx]} is a ${otherType} day now. The week changes by ${formatDeltaKcal(preview.weekTotal - weekCycle.weekTotal)}.`;
-    } else if (diff < 0) {
-      sentence = `Today goes from ${formatNumberGroup(beforeKcal)} to ${formatNumberGroup(afterKcal)}. The ${formatNumberGroup(Math.abs(diff))} kcal moves to ${range}, about ${formatNumberGroup(share)} more each day. Your week stays at ${formatNumberGroup(preview.weekTotal)}.`;
-      toastMessage = `${WEEKDAY_FULL[todayIdx]} is a ${otherType} day now. ${range} got about ${formatNumberGroup(share)} more.`;
-    } else if (diff > 0) {
-      sentence = `Today goes from ${formatNumberGroup(beforeKcal)} to ${formatNumberGroup(afterKcal)}. The ${formatNumberGroup(diff)} kcal comes from ${range}, about ${formatNumberGroup(share)} less each day. Your week stays at ${formatNumberGroup(preview.weekTotal)}.`;
-      toastMessage = `${WEEKDAY_FULL[todayIdx]} is a ${otherType} day now. ${range} got about ${formatNumberGroup(share)} less.`;
-    } else {
-      sentence = `Today goes from ${formatNumberGroup(beforeKcal)} to ${formatNumberGroup(afterKcal)}. Your week stays at ${formatNumberGroup(preview.weekTotal)}.`;
-      toastMessage = `${WEEKDAY_FULL[todayIdx]} is a ${otherType} day now.`;
-    }
-    const effect = preview.days.map((_, i) => ({
-      label: WEEKDAY_SHORT[i],
-      value: formatDeltaKcal(deltaList[i]),
-      bold: i === todayIdx && Math.abs(deltaList[i]) > 0,
-    }));
-    const effectParts = preview.days
-      .map((_, i) =>
-        Math.round(deltaList[i]) === 0
-          ? null
-          : `${WEEKDAY_FULL[i]} ${deltaList[i] > 0 ? 'plus' : 'minus'} ${Math.abs(Math.round(deltaList[i]))}`,
-      )
-      .filter(Boolean);
-    return {
-      label: `Make today a ${otherType} day`,
-      sentence,
-      effect,
-      effectA11y: `Effect on the week: ${effectParts.join(', ')}`,
-      otherType,
-      toastMessage,
-    };
-  }, [snapshot, canSwapToday, weekCycle, todayDayType, date, dayResolved]);
+  const swapPreview = useMemo(() => {
+    if (!dayOptionsOpen || !snapshot || !canSwapToday || !week || !weekCycle) return null;
+    const type = todayDayType === 'training' ? 'rest' : 'training';
+    const preview = weekView(weekCycle, (d) => snapshot.targetsForDate(d, { date, type }), today, snapshot.dayLabels);
+    return describeSwap(week, preview, date, type);
+  }, [dayOptionsOpen, snapshot, canSwapToday, week, weekCycle, todayDayType, today, date]);
 
   const swapToday = async () => {
     if (!snapshot || !swapPreview) return;
@@ -321,7 +237,6 @@ export default function TodayScreen() {
   const toggleIncomplete = async () => {
     const next = !dayIncomplete;
     await setDayIncomplete(date, next);
-    haptics.tap();
     setDayOptionsOpen(false);
     notifyDataChanged();
     showToast({ message: next ? 'Day marked incomplete' : 'Day marked complete' });
@@ -555,7 +470,11 @@ export default function TodayScreen() {
                   <Text style={{ fontSize: 14 }}>Set a target</Text>
                 </Pressable>
               )}
-              {cyclingActive && todayDayType ? (
+              {selectedDay?.relabeled ? (
+                <Text style={{ marginTop: 8, textAlign: 'center', fontSize: 13, color: C.ink2 }}>
+                  Day label changed. Targets stayed the same.
+                </Text>
+              ) : cyclingActive && todayDayType ? (
                 <View style={{ marginTop: 8, alignItems: 'center', gap: 2 }}>
                   <Text style={{ fontSize: 13, color: C.ink2 }}>
                     {dayResolved?.dayType === 'training'
@@ -576,15 +495,12 @@ export default function TodayScreen() {
             </ScalePressable>
             </Reveal>
 
-            {cyclingActive && weekCycle ? (
+            {cyclingActive && weekCycle && week ? (
               <Reveal delay={25}>
                 <ScalePressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Week of ${formatLongDate(weekCycle.weekStart)}: ${weekCycle.days
-                    .map(
-                      (d, i) =>
-                        `${WEEKDAY_FULL[i]} ${d.dayType}${d.date === today ? ' (today)' : ''}`,
-                    )
+                  accessibilityLabel={`Week of ${formatLongDate(week.weekStart)}: ${week.days
+                    .map((d) => `${d.name} ${d.refeed ? 'refeed' : d.label ?? 'unscheduled'}${d.date === today ? ' (today)' : ''}`)
                     .join(', ')}`}
                   android_ripple={{ color: C.rippleDark }}
                   scaleTo={0.985}
@@ -602,58 +518,14 @@ export default function TodayScreen() {
                     <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
                   </View>
                   <View style={{ flexDirection: 'row', gap: 4 }}>
-                    {weekCycle.days.map((d, i) => {
-                      const isToday = d.date === today;
-                      const isTraining = d.dayType === 'training';
-                      return (
-                        <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                          <Text
-                            style={{
-                              fontSize: 12,
-                              color: isToday ? C.ink1 : C.ink2,
-                              fontWeight: isToday ? '500' : '400',
-                            }}
-                          >
-                            {WEEK_STRIP_LETTERS[i]}
-                          </Text>
-                          {isToday ? (
-                            <View style={styles.weekTodayRing}>
-                              <View
-                                style={[
-                                  styles.weekCircleInner,
-                                  { backgroundColor: isTraining ? C.ink1 : C.bgSunken },
-                                ]}
-                              >
-                                <Text
-                                  style={{
-                                    fontSize: 13,
-                                    color: isTraining ? C.inkInverse : C.ink1,
-                                  }}
-                                >
-                                  {parseDateKey(d.date).getDate()}
-                                </Text>
-                              </View>
-                            </View>
-                          ) : (
-                            <View
-                              style={[
-                                styles.weekCircle,
-                                { backgroundColor: isTraining ? C.ink1 : C.bgSunken },
-                              ]}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 13,
-                                  color: isTraining ? C.inkInverse : C.ink1,
-                                }}
-                              >
-                                {parseDateKey(d.date).getDate()}
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
+                    {week.days.map((d) => (
+                      <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                        <Text style={{ fontSize: 12, color: d.date === today ? C.ink1 : C.ink2 }}>
+                          {d.name[0]}
+                        </Text>
+                        <DayDot date={d.date} today={today} type={d.label} compact />
+                      </View>
+                    ))}
                   </View>
                   <View style={{ flexDirection: 'row', gap: 16 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -952,21 +824,12 @@ export default function TodayScreen() {
         dateTitle={`${longDate}`}
         subtitle={
           cyclingActive && todayDayType
-            ? `${dayResolved?.refeed ? 'Refeed day' : todayDayType === 'training' ? 'Training day' : 'Rest day'} · ${formatNumberGroup(Math.round(weekCycle?.days.find((d) => d.date === date)?.kcal ?? targets?.kcal ?? 0))} kcal`
+            ? `${dayResolved?.refeed ? 'Refeed day' : todayDayType === 'training' ? 'Training day' : 'Rest day'} · ${formatNumberGroup(Math.round(targets?.kcal ?? 0))} kcal`
             : undefined
         }
-        swap={
-          swapPreview
-            ? {
-                label: swapPreview.label,
-                sentence: swapPreview.sentence,
-                effect: swapPreview.effect,
-                effectA11y: swapPreview.effectA11y,
-              }
-            : null
-        }
+        swap={swapPreview}
         onSwap={() => {
-          swapToday().catch(() => {});
+          swapToday().catch(() => showToast({ message: 'Couldn’t change this day. Try again.' }));
         }}
         incompleteLabel={dayIncomplete ? 'Mark day complete' : 'Mark day incomplete'}
         incompleteSub={dayIncomplete ? 'Count this day again' : 'Leave this day out of your daily burn'}
@@ -1112,30 +975,6 @@ const styles = StyleSheet.create({
     paddingLeft: 20,
     paddingRight: 16,
     gap: 12,
-  },
-  weekCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekTodayRing: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 2,
-    borderColor: C.ink1,
-    backgroundColor: C.bgCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekCircleInner: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   checkinPrompt: {
     minHeight: 72,

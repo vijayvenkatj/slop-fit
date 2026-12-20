@@ -251,7 +251,9 @@ export function weekTargets(
     }
   }
 
+  const firstWeekday = weekdayMonIndex(weekStart);
   const days: WeekDayTarget[] = weekDates.map((date, idx) => {
+    const weekday = (firstWeekday + idx) % 7;
     const patternType = pattern.get(date) as DayType;
     const isRefeed = refeedSet.has(date);
     const dayType: DayType = isRefeed ? patternType : swapMap.get(date) ?? patternType;
@@ -261,7 +263,7 @@ export function weekTargets(
       const macros: DayMacros = { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat };
       return {
         date,
-        weekday: idx,
+        weekday,
         dayType,
         patternType,
         swapped: false,
@@ -278,7 +280,7 @@ export function weekTargets(
     if (!balanced) {
       return {
         date,
-        weekday: idx,
+        weekday,
         dayType: patternType,
         patternType,
         swapped: false,
@@ -294,12 +296,11 @@ export function weekTargets(
     }
     const normalKcal = typeKcal(dayType);
     const reb = rebalance.get(date) ?? 0;
-    const targetKcal = hasOverKcal ? (overrides.kcal as number) : normalKcal + reb;
     const macros = macrosForKcal(base, hasOverKcal ? (overrides.kcal as number) : normalKcal + reb, overrides);
     const rebalanceKcal = macros.kcal - normalKcal;
     return {
       date,
-      weekday: idx,
+      weekday,
       dayType,
       patternType,
       swapped,
