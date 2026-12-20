@@ -54,6 +54,8 @@ export type IconName =
   | 'export'
   | 'restore'
   | 'doc'
+  | 'shield'
+  | 'folder'
   | 'alert'
   | 'scale'
   | 'protein'
@@ -142,6 +144,12 @@ export function Icon({
       break;
     case 'doc':
       body = <Path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" />;
+      break;
+    case 'shield':
+      body = <Path d="M12 3l7 3v5c0 4.5-2.8 7.9-7 9-4.2-1.1-7-4.5-7-9V6l7-3zM9 12l2 2 4-4" />;
+      break;
+    case 'folder':
+      body = <Path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />;
       break;
     case 'alert':
       body = (

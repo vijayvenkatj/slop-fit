@@ -9,14 +9,26 @@ import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { useToast } from '@/state/Toast';
-import { onDataChanged } from '@/state/dataEvents';
+import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
 import { useTabBack } from '@/hooks/useTabBack';
 import * as haptics from '@/lib/haptics';
 import { formatKcal } from '@/lib/nutrition';
 import { formatShortDate, isValidDateKey, todayKey } from '@/lib/dates';
 import { exportFoodsCSV } from '@/lib/csv';
+import { formatBackupTime } from '@/lib/autoBackup';
 import { serializeBackup, parseBackup } from '@/lib/backup';
 import { shareTextFile, pickTextFile } from '@/lib/files';
+import {
+  clearAutoBackupFiles,
+  getAutoBackupFolderUri,
+  getAutoBackupOverview,
+  isAutoBackupEnabled,
+  onAutoBackupChanged,
+  runAutoBackup,
+  setAutoBackupEnabled,
+  setAutoBackupFolderUri,
+  type AutoBackupOverview,
+} from '@/lib/backupFiles';
 import { listFoods, clearAllData, exportBackupInput, getSetting, getTargets, restoreBackupData, setSetting } from '@/db/repo';
 
 export default function MeScreen() {
@@ -28,11 +40,16 @@ export default function MeScreen() {
   const [targetSummary, setTargetSummary] = useState('Set your daily targets');
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [autoOverview, setAutoOverview] = useState<AutoBackupOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const [systemFeedback, setSystemFeedback] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
-    const [t, last] = await Promise.all([getTargets(), getSetting('lastBackup', null)]);
+    const [t, last, overview] = await Promise.all([
+      getTargets(),
+      getSetting('lastBackup', null),
+      getAutoBackupOverview(),
+    ]);
     if (t) {
       setTargetSummary(
         `${formatKcal(t.kcal)} kcal · P ${Math.round(t.protein)} · C ${Math.round(t.carbs)} · F ${Math.round(t.fat)}`,
@@ -41,10 +58,12 @@ export default function MeScreen() {
       setTargetSummary('Set your daily targets');
     }
     setLastBackup(last);
+    setAutoOverview(overview);
     setSystemFeedback(haptics.systemFeedbackEnabled());
   }, []);
 
   useEffect(() => onDataChanged(() => load().catch(() => {})), [load]);
+  useEffect(() => onAutoBackupChanged(() => load().catch(() => {})), [load]);
 
   useFocusEffect(
     useCallback(() => {
@@ -62,6 +81,23 @@ export default function MeScreen() {
     }
   };
 
+  const onToggleAutoBackup = async (next: boolean) => {
+    if (busy) return;
+    if (next) haptics.toggleOn();
+    else haptics.toggleOff();
+    setAutoOverview((prev) => (prev ? { ...prev, enabled: next } : prev));
+    try {
+      await setAutoBackupEnabled(next);
+      if (next) await runAutoBackup({ force: true });
+      showToast({ message: next ? 'Automatic backup on' : 'Automatic backup off' });
+      await load();
+    } catch {
+      haptics.reject();
+      showToast({ message: 'Could not change automatic backup' });
+      await load();
+    }
+  };
+
   const onBackup = async () => {
     if (busy) return;
     setBusy(true);
@@ -72,6 +108,8 @@ export default function MeScreen() {
       await shareTextFile(filename, json, 'application/json');
       await setSetting('lastBackup', todayKey());
       setLastBackup(todayKey());
+      await runAutoBackup().catch(() => {});
+      await load();
       haptics.confirm();
       showToast({ message: `Backup saved · ${filename}` });
     } catch {
@@ -92,9 +130,18 @@ export default function MeScreen() {
         showToast({ message: parsed.error });
         return;
       }
+      // Keep a safety snapshot and the backup switch/folder before a manual restore.
+      const keepEnabled = await isAutoBackupEnabled();
+      const keepFolder = await getAutoBackupFolderUri();
+      if (keepEnabled) {
+        await runAutoBackup({ force: true }).catch(() => {});
+      }
       await restoreBackupData(parsed.data);
+      await setAutoBackupEnabled(keepEnabled);
+      await setAutoBackupFolderUri(keepFolder);
       await reload();
       await load();
+      notifyDataChanged();
       haptics.confirm();
       showToast({ message: 'Restored from backup' });
     } catch {
@@ -125,9 +172,12 @@ export default function MeScreen() {
       return;
     }
     setConfirmDelete(false);
+    const folderUri = await getAutoBackupFolderUri().catch(() => '');
     await clearAllData();
+    await clearAutoBackupFiles(folderUri).catch(() => {});
     await reload();
     await load();
+    notifyDataChanged();
     haptics.tap();
     showToast({ message: 'All data deleted' });
   };
@@ -135,11 +185,31 @@ export default function MeScreen() {
   const lastBackupLabel =
     lastBackup && isValidDateKey(lastBackup) ? ` · last ${formatShortDate(lastBackup)}` : lastBackup ? ` · last ${lastBackup}` : '';
 
+  const autoStatus = autoOverview
+    ? autoOverview.enabled
+      ? autoOverview.latest
+        ? `Last ${formatBackupTime(autoOverview.latest.exportedAt)} · ${autoOverview.count} snapshot${
+            autoOverview.count === 1 ? '' : 's'
+          }`
+        : 'Waiting for first snapshot'
+      : 'Off · rolling snapshots of your data'
+    : 'Rolling snapshots after changes';
+
+  const snapshotsDesc = autoOverview
+    ? `${autoOverview.count} snapshot${autoOverview.count === 1 ? '' : 's'} on this phone${
+        autoOverview.folderUri
+          ? autoOverview.folderConnected
+            ? ` · ${autoOverview.folderLabel}`
+            : ' · folder needs reconnecting'
+          : ''
+      }`
+    : 'Automatic snapshots and restore';
+
   const dataRows = [
     {
       key: 'backup',
       title: 'Back up now',
-      desc: `Saves a .json file to Files or iCloud${lastBackupLabel}`,
+      desc: `Shares a .json backup to Files or iCloud${lastBackupLabel}`,
       icon: 'import' as const,
       onPress: onBackup,
     },
@@ -296,6 +366,42 @@ export default function MeScreen() {
               </Pressable>
             </View>
           ) : null}
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.unitRow}>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={{ fontSize: 16 }}>Automatic backup</Text>
+              <Text style={{ fontSize: 12, color: C.ink2 }}>{autoStatus}</Text>
+            </View>
+            <Switch
+              accessibilityLabel="Automatic backup"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: autoOverview?.enabled ?? true }}
+              value={autoOverview?.enabled ?? true}
+              onValueChange={(v) => onToggleAutoBackup(v).catch(() => {})}
+              trackColor={{ false: C.bgTrack, true: C.ink1 }}
+              thumbColor={C.bgCard}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Backups"
+            onPress={() => {
+              haptics.tap();
+              router.push('/backups');
+            }}
+            style={[styles.dataRow, { borderTopWidth: 1, borderTopColor: C.line }]}
+          >
+            <IconCircle name="shield" size={40} iconSize={18} bg={C.bgSunken} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={{ fontSize: 16 }}>Backups</Text>
+              <Text style={{ fontSize: 12, color: C.ink2 }} numberOfLines={1}>
+                {snapshotsDesc}
+              </Text>
+            </View>
+            <Icon name="chevronRight" size={18} color={C.ink1} />
+          </Pressable>
         </View>
 
         <View style={styles.card}>

@@ -16,6 +16,7 @@ import { SettingsProvider } from '@/state/Settings';
 import { ToastProvider } from '@/state/Toast';
 import { RecipeDraftProvider } from '@/state/RecipeDraft';
 import { OverlayProvider } from '@/state/Overlay';
+import { AutoBackupWatcher } from '@/state/AutoBackupWatcher';
 import { C } from '@/theme';
 
 SplashScreen.setOptions({ duration: 320, fade: true });
@@ -52,6 +53,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <SettingsProvider>
           <ToastProvider>
+            <AutoBackupWatcher />
             <RecipeDraftProvider>
               <OverlayProvider>
                 <Stack

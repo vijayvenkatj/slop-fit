@@ -5,7 +5,8 @@ import { rdaTargets } from '../lib/rda';
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync('fitness.db');
+  // enableChangeListener powers automatic backups and live screen refreshes.
+  const db = await SQLite.openDatabaseAsync('fitness.db', { enableChangeListener: true });
   await db.execAsync('PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const oldVersion = row?.user_version ?? 0;
