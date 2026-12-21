@@ -677,6 +677,29 @@ describe('coach check-in and metrics (C1-C4, M4, M6, M7, M8)', () => {
     });
   });
 
+  it('uses the first blended check-in estimate directly without double smoothing toward the formula', () => {
+    const asOf = '2026-12-20';
+    const window = last28(asOf);
+    const logs = window.map((d) => log(d, 2000));
+    const weights = window.map((date, i) => ({ date, kg: 85 - i * 0.05 }));
+    const trendSeries = buildTrendSeries(weights, asOf);
+    const res = estimateCheckinBurn({
+      profile,
+      dueDate: '2026-12-21',
+      logs,
+      weights,
+      trendSeries,
+      dayFlags: [],
+      waterShiftDatesFor: () => [],
+      steps: [],
+      bodyFatPct: 19.4,
+      previousE: null,
+    });
+    expect(res.burn.observed).not.toBeNull();
+    expect(res.newE).toBe(Math.round(res.rawBlended));
+    expect(res.rawBlended).not.toBeCloseTo(res.formula, 0);
+  });
+
   it('estimates the check-in burn with halfway smoothing', () => {
     const res = estimateCheckinBurn({
       profile,

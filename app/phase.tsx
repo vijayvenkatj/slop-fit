@@ -385,22 +385,35 @@ export default function PhaseScreen() {
     const p = buildParams();
     const eff = normalizePhaseParams(mode, p);
     const trendKg = snapshot.trendRate.weightKg ?? snapshot.burn.weightKg;
-    const base = computePhaseTargets(mode, eff, {
-      e: snapshot.currentE,
-      trendKg,
-      bodyFatPct: eff.bodyFatPct ?? snapshot.bodyFatPct,
-      refeed: false,
-      kcalPerKg: snapshot.profile.kcalPerKg,
-      overrides: eff.overrides,
-    });
-    const refeed = computePhaseTargets(mode, eff, {
-      e: snapshot.currentE,
-      trendKg,
-      bodyFatPct: eff.bodyFatPct ?? snapshot.bodyFatPct,
-      refeed: true,
-      kcalPerKg: snapshot.profile.kcalPerKg,
-      overrides: eff.overrides,
-    });
+    const hasBasis = trendKg > 0 && snapshot.currentE > 0;
+    const fallback = {
+      kcal: snapshot.v1Targets.kcal,
+      protein: snapshot.v1Targets.protein,
+      carbs: snapshot.v1Targets.carbs,
+      fat: snapshot.v1Targets.fat,
+      intendedKcal: snapshot.v1Targets.kcal,
+      carbsZeroedByBudget: false,
+    };
+    const base = hasBasis
+      ? computePhaseTargets(mode, eff, {
+          e: snapshot.currentE,
+          trendKg,
+          bodyFatPct: eff.bodyFatPct ?? snapshot.bodyFatPct,
+          refeed: false,
+          kcalPerKg: snapshot.profile.kcalPerKg,
+          overrides: eff.overrides,
+        })
+      : fallback;
+    const refeed = hasBasis
+      ? computePhaseTargets(mode, eff, {
+          e: snapshot.currentE,
+          trendKg,
+          bodyFatPct: eff.bodyFatPct ?? snapshot.bodyFatPct,
+          refeed: true,
+          kcalPerKg: snapshot.profile.kcalPerKg,
+          overrides: eff.overrides,
+        })
+      : fallback;
     const leanKg = trendKg * (1 - (bodyFatForPreview ?? 20) / 100);
     const rateKg = eff.rateType === 'percent' ? (trendKg * eff.rate) / 100 : eff.rate;
     const targetWeight = parseOptional(endWeightText);

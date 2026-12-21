@@ -71,6 +71,7 @@ export default function PlanScreen() {
     if (!snapshot) return 0;
     const eff = normalizePhaseParams(phase.mode, phase.params);
     const trendKg = snapshot.trendRate.weightKg ?? snapshot.burn.weightKg;
+    if (snapshot.currentE <= 0 || trendKg <= 0) return snapshot.v1Targets.kcal;
     const base = computePhaseTargets(phase.mode, eff, {
       e: snapshot.currentE,
       trendKg,

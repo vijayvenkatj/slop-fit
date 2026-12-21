@@ -90,6 +90,7 @@ export default function BurnScreen() {
   }
 
   const burn = snapshot.burn;
+  const hasWeight = burn.weightKg > 0;
   const split = snapshot.burnValues;
   const totalDisplay = Math.max(1, snapshot.burnDisplay);
   const bodyW = snapshot.hasStepData ? Math.max(0, (310 - 2) * (split.body / totalDisplay)) : 310;
@@ -128,7 +129,7 @@ export default function BurnScreen() {
         <CoachCard style={{ paddingVertical: 20, paddingHorizontal: 20, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
             <Text style={{ fontSize: 52, fontWeight: '300', letterSpacing: -2, lineHeight: 56 }}>
-              {formatNumberGroup(snapshot.burnDisplay)}
+              {hasWeight ? formatNumberGroup(snapshot.burnDisplay) : '—'}
             </Text>
             <Text style={{ fontSize: 15, color: C.ink2 }}>kcal a day</Text>
             <View style={{ marginLeft: 'auto' }}>
@@ -136,9 +137,11 @@ export default function BurnScreen() {
             </View>
           </View>
           <Text style={{ fontSize: 15, lineHeight: 21, color: C.ink2 }}>
-            What you burn on an average day, steps included. Your calorie target is built from this.
+            {hasWeight
+              ? 'What you burn on an average day, steps included. Your calorie target is built from this.'
+              : 'Log your first weigh-in to calculate your daily burn.'}
           </Text>
-          {snapshot.hasStepData ? (
+          {!hasWeight ? null : snapshot.hasStepData ? (
             <>
               <View style={{ marginTop: 10 }}>
                 <Svg
@@ -221,7 +224,7 @@ export default function BurnScreen() {
             op="="
             label="Daily burn"
             sub="kcal a day"
-            value={formatNumberGroup(snapshot.burnDisplay)}
+            value={hasWeight ? formatNumberGroup(snapshot.burnDisplay) : '—'}
             strong
             topLine
           />
@@ -230,7 +233,7 @@ export default function BurnScreen() {
             {waterCount > 0
               ? ' The 7 days after a big carb change are left out because the change there was water.'
               : ''}
-            {` Before you have 3 weeks of logs, a formula guess is mixed in (yours: ${formatNumberGroup(Math.round(burn.formula))}).`}
+            {hasWeight ? ` Before you have 3 weeks of logs, a formula guess is mixed in (yours: ${formatNumberGroup(Math.round(burn.formula))}).` : ''}
           </Text>
         </CoachCard>
 

@@ -163,7 +163,8 @@ export function rawWeightTrend(weights: WeightEntry[], windowDates: string[], to
   const spanDays = x[x.length - 1] - x[0];
   // Require a meaningful span and a recent weigh-in so a stale reading cannot set the slope.
   if (spanDays < 7) return null;
-  if (lastDate < addDaysKey(today, -6)) return null;
+  // Allow a weekly weigher to keep their estimate between weigh-ins (up to 10 days).
+  if (lastDate < addDaysKey(today, -9)) return null;
   const slopes: number[] = [];
   for (let i = 0; i < x.length; i++) {
     for (let j = i + 1; j < x.length; j++) {

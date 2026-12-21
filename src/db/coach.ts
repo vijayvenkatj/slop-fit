@@ -974,9 +974,11 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     .sort((a, b) => appliedFromOf(a)!.localeCompare(appliedFromOf(b)!));
   const lastAppliedCheckin = appliedCheckins.length ? appliedCheckins[appliedCheckins.length - 1] : null;
   const lastAppliedE = lastAppliedCheckin ? eUsedOf(lastAppliedCheckin) : null;
+  // targetE is the last accepted check-in estimate that targets resolve from;
+  // live burn is today's actual estimate and updates as logs and weigh-ins arrive.
   const currentEUnrounded = lastAppliedE !== null ? lastAppliedE : burn.blended;
   const currentE = currentEUnrounded;
-  const burnDisplay = roundE(currentE);
+  const burnDisplay = roundE(burn.blended);
 
   const appliedEForDate = (date: string): number => {
     let value = burn.blended;
@@ -1017,7 +1019,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   };
   const todayTargets = targetsForDate(today);
   let trainingBase: DayMacros;
-  if (currentPhase) {
+  if (currentPhase && appliedEForDate(today) > 0 && trendKg > 0) {
     const baseParams = normalizePhaseParams(currentPhase.phase.mode, currentPhase.phase.params);
     const raw = computePhaseTargets(currentPhase.phase.mode, baseParams, {
       e: appliedEForDate(today),
@@ -1304,7 +1306,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
       const proposed = row.proposed;
       value = e !== null ? roundE(e) : proposed ? roundE(proposed.burnNew) : null;
     } else if (isCurrent) {
-      value = roundE(currentE);
+      value = burnDisplay;
     }
     return { weekStart: ws, label: formatWeekLabel(ws), value, current: isCurrent };
   });
@@ -1317,7 +1319,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
     currentPhase && todayTargets.mode
       ? targetRuleSentence(
           currentPhase.phase.mode,
-          burnDisplay,
+          roundE(currentE),
           todayTargets.targets.kcal,
           aimSignedForRule !== null ? Math.abs(aimSignedForRule) : 0,
         )

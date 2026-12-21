@@ -58,6 +58,7 @@ export default function GoalScreen() {
   );
 
   const currentWeight = snapshot ? snapshot.trendRate.weightKg ?? snapshot.burn.weightKg : 0;
+  const hasWeight = currentWeight > 0;
   const defaultGoalFor = (k: GoalKind): string => {
     if (!(currentWeight > 0)) return '';
     if (k === 'lose') return Math.max(0, round1(currentWeight - 5)).toFixed(1);
@@ -97,21 +98,30 @@ export default function GoalScreen() {
     });
     const trendKg = currentWeight;
     const e = snapshot.burnDisplay;
-    const base = computePhaseTargets(mode, params, {
-      e,
-      trendKg,
-      bodyFatPct: snapshot.bodyFatPct,
-      refeed: false,
-      kcalPerKg: snapshot.profile.kcalPerKg,
-    });
+    const base = hasWeight
+      ? computePhaseTargets(mode, params, {
+          e,
+          trendKg,
+          bodyFatPct: snapshot.bodyFatPct,
+          refeed: false,
+          kcalPerKg: snapshot.profile.kcalPerKg,
+        })
+      : {
+          kcal: snapshot.v1Targets.kcal,
+          protein: snapshot.v1Targets.protein,
+          carbs: snapshot.v1Targets.carbs,
+          fat: snapshot.v1Targets.fat,
+          intendedKcal: snapshot.v1Targets.kcal,
+          carbsZeroedByBudget: false,
+        };
     const rateKg = kind === 'maintain' ? 0 : rateType === 'percent' ? (trendKg * parsedRate) / 100 : parsedRate;
     const goalDate =
-      parsedGoal !== null && rateKg > 0
+      hasWeight && parsedGoal !== null && rateKg > 0
         ? goalDateForWeight(trendKg, parsedGoal, rateKg, snapshot.today)
         : null;
-    const deltaKcal = Math.round(Math.abs(e - base.kcal));
+    const deltaKcal = hasWeight ? Math.round(Math.abs(e - base.kcal)) : 0;
     return { base, rateKg, goalDate, deltaKcal, mode, params };
-  }, [snapshot, kind, rateType, parsedRate, parsedGoal, currentWeight, defaultStepMode]);
+  }, [snapshot, kind, rateType, parsedRate, parsedGoal, currentWeight, hasWeight, defaultStepMode]);
 
   const diffKg = parsedGoal !== null ? Math.abs(parsedGoal - currentWeight) : null;
   const goalDirectionWord = kind === 'lose' ? 'lose' : kind === 'gain' ? 'gain' : 'maintain';
@@ -209,8 +219,9 @@ export default function GoalScreen() {
       : preview?.goalDate
         ? `Reach ${parsedGoal !== null ? parsedGoal.toFixed(1) : '—'} kg around ${formatShortDate(preview.goalDate)}.`
         : `Reach ${parsedGoal !== null ? parsedGoal.toFixed(1) : '—'} kg at your own pace.`;
-  const ruleLine =
-    kind === 'maintain'
+  const ruleLine = !hasWeight
+    ? 'Log your first weigh-in to personalise this plan. Default targets apply until then.'
+    : kind === 'maintain'
       ? `Eat your daily burn, ${formatNumberGroup(snapshot.burnDisplay)} kcal. Checked every ${checkinDay} and adjusted to how your weight actually moves.`
       : preview
         ? `Daily burn ${formatNumberGroup(snapshot.burnDisplay)} ${kind === 'lose' ? 'minus' : 'plus'} ${formatNumberGroup(preview.deltaKcal)}. Checked every ${checkinDay} and adjusted to how your weight actually moves.`
