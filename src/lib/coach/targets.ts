@@ -204,7 +204,7 @@ export function computePhaseTargets(
 
   if (mode === 'psmf') {
     const bfRaw = params.bodyFatPct ?? opts.bodyFatPct;
-    const bf = typeof bfRaw === 'number' && bfRaw > 14 && bfRaw < 70 ? bfRaw : 20;
+    const bf = typeof bfRaw === 'number' && Number.isFinite(bfRaw) && bfRaw > 0 && bfRaw < 100 ? bfRaw : 20;
     const lean = trendKg * (1 - bf / 100);
     const protein = Math.round(params.psmfProteinPerKg * lean);
     if (refeed) {
@@ -319,8 +319,10 @@ export function applyStepAdjustment(
     delta = cW * (effective - avg);
     extraOverPlan = cW * Math.max(0, today - planned);
   } else if (mode === 'next') {
-    const yesterday = steps.yesterdaySteps ?? planned;
-    delta = cW * (yesterday - planned);
+    const yesterday = steps.yesterdaySteps;
+    if (yesterday === null) return { targets: base, stepKcal: 0, extraStepsKcal: 0 };
+    const avg = steps.averageSteps ?? 0;
+    delta = cW * (yesterday - avg);
   }
   if (delta === 0) {
     return { targets: base, stepKcal: 0, extraStepsKcal: extraOverPlan };
@@ -379,23 +381,25 @@ const EMPTY_V3_FIELDS = {
 /** Resolution by date: phase, cycling/swaps/refeed, overrides, then live steps (v3). */
 export function resolveTargetsForDate(input: ResolveTargetsInput): ResolvedTargets {
   const { phase, date, profile, v1Targets, e, trendKg, bodyFatPct, steps } = input;
-  if (!phase) {
+  if (!phase || e <= 0 || trendKg <= 0) {
     return {
       targets: v1Targets,
-      mode: null,
+      mode: phase?.mode ?? null,
       refeed: false,
       stepMode: null,
       stepKcal: 0,
       extraStepsKcal: 0,
       overridesApplied: false,
-      params: null,
+      params: phase ? normalizePhaseParams(phase.mode, phase.params) : null,
       ...EMPTY_V3_FIELDS,
     };
   }
   const params = normalizePhaseParams(phase.mode, phase.params);
   const cfg = input.training ?? trainingConfigForDate(profile, date);
   const cyclingOn = cyclingInEffect(params, date);
-  const cyclingActive = cyclingOn && hasBalancedTrainingDays(cfg.weekdays);
+  // PSMF's base sits at its carb/fat caps, so cycling cannot move carbs within them.
+  const cyclingActive =
+    cyclingOn && phase.mode !== 'psmf' && phase.mode !== 'manual' && hasBalancedTrainingDays(cfg.weekdays);
   if (cyclingActive) {
     const weekStart = weekStartForDate(date, profile.checkinWeekday);
     const weekDates = Array.from({ length: 7 }, (_, i) => addDaysKey(weekStart, i));

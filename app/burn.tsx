@@ -114,7 +114,7 @@ export default function BurnScreen() {
         : trendDelta !== null && trendDelta > 0.005
           ? `${trendAbs.toFixed(2)} kg in ${burn.windowDays} days, so it lowered the total`
           : `in ${burn.windowDays} days`
-      : `over ${burn.windowDays} days`;
+      : `not enough weigh-ins in this window`;
   const waterCount = snapshot.waterShiftDates.size;
   const avgSteps = snapshot.averageSteps;
 

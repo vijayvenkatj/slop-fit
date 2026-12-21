@@ -33,7 +33,9 @@ export function adherenceWeek(
   weekStart: string,
   today: string,
   targetsForDate: (date: string) => Targets | null,
+  dayFlags: { date: string; incomplete: boolean }[] = [],
 ): AdherenceWeek {
+  const incomplete = new Set(dayFlags.filter((f) => f.incomplete).map((f) => f.date));
   const days: AdherenceDay[] = [];
   for (let i = 0; i < 7; i++) {
     const date = addDaysKey(weekStart, i);
@@ -55,7 +57,7 @@ export function adherenceWeek(
     const dayLogs = logs.filter((l) => l.date === date);
     const kcal = dayLogs.reduce((s, l) => s + (l.nutrients.kcal ?? 0), 0);
     const protein = dayLogs.reduce((s, l) => s + (l.nutrients.protein ?? 0), 0);
-    const logged = dayLogs.length > 0;
+    const logged = dayLogs.length > 0 && !incomplete.has(date);
     const target = targetsForDate(date);
     const targetKcal = target && target.kcal > 0 ? target.kcal : null;
     const targetProtein = target && target.protein > 0 ? target.protein : null;
@@ -153,7 +155,7 @@ export interface PhaseHistoryRow {
   name: string;
   dates: string;
   summary: string;
-  kgChange: number;
+  kgChange: number | null;
   startDate: string;
   endDate: string;
   avgIntakeKcal: number | null;
@@ -173,14 +175,19 @@ export function phaseHistoryRows(
   timeline: PlanTimeline,
   series: TrendPoint[],
   logs: LogEntry[],
+  dayFlags: { date: string; incomplete: boolean }[] = [],
 ): PhaseHistoryRow[] {
+  const incomplete = new Set(dayFlags.filter((f) => f.incomplete).map((f) => f.date));
   const rows: PhaseHistoryRow[] = [];
   for (const item of timeline.done) {
     if (!item.startDate || !item.actualEndDate) continue;
-    const startTrend = trendOnDate(series, item.startDate);
+    const startTrend =
+      trendOnDate(series, addDaysKey(item.startDate, -1)) ?? trendOnDate(series, item.startDate);
     const endTrend = trendOnDate(series, item.actualEndDate);
-    const kgChange = startTrend !== null && endTrend !== null ? endTrend - startTrend : 0;
-    const phaseLogs = logs.filter((l) => l.date >= item.startDate! && l.date <= item.actualEndDate!);
+    const kgChange = startTrend !== null && endTrend !== null ? endTrend - startTrend : null;
+    const phaseLogs = logs.filter(
+      (l) => l.date >= item.startDate! && l.date <= item.actualEndDate! && !incomplete.has(l.date),
+    );
     const dates = new Set(phaseLogs.map((l) => l.date));
     const avgIntakeKcal =
       dates.size > 0
@@ -210,7 +217,8 @@ export function phaseHistoryRows(
   return rows.reverse();
 }
 
-export function formatKgChange(kg: number): string {
+export function formatKgChange(kg: number | null): string {
+  if (kg === null || !Number.isFinite(kg)) return '—';
   const rounded = Math.round(kg * 10) / 10;
   if (Math.abs(rounded) < 0.05) return '0.0 kg';
   return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(1)} kg`;

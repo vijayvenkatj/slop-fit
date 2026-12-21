@@ -2,6 +2,7 @@ import { addDaysKey } from '../../dates';
 import type { LogEntry } from '../../logs';
 import { buildTrendSeries, findTrendCrossing, trendOnDate, trendRate } from '../trend';
 import {
+  averageStepsForDates,
   blendBurn,
   burnSplit,
   confidenceFromCounts,
@@ -151,14 +152,15 @@ describe('coach burn estimate (E2, E3, E5, E6, E7, N3, N4)', () => {
     expect(windowDates).toHaveLength(21);
     const logs: LogEntry[] = windowDates.map((d) => log(d, 2050));
     // linear downward trend so the included 21 days sum to -1.61 kg
+    const trendAtOffset = (date: string) => {
+      const offset = Math.round((new Date(today + 'T00:00:00').getTime() - new Date(date + 'T00:00:00').getTime()) / 86400000);
+      return 84.21 + (offset * 1.61) / 21;
+    };
     const trendSeries = Array.from({ length: 40 }, (_, i) => {
       const date = addDaysKey('2026-11-12', i);
-      const offset = Math.round((new Date(today + 'T00:00:00').getTime() - new Date(date + 'T00:00:00').getTime()) / 86400000);
-      return { date, trend: 84.21 + (offset * 1.61) / 21, weightKg: null };
+      return { date, trend: trendAtOffset(date), weightKg: null };
     }).filter((p) => p.date <= today);
-    const weights = Array.from({ length: 18 }, (_, i) => ({ date: windowDates[i * 1], kg: 82.6 })).filter(
-      (w, i, arr) => arr.findIndex((x) => x.date === w.date) === i,
-    );
+    const weights = windowDates.map((date) => ({ date, kg: trendAtOffset(date) }));
     const burn = estimateBurn({
       profile,
       today,
@@ -177,6 +179,85 @@ describe('coach burn estimate (E2, E3, E5, E6, E7, N3, N4)', () => {
     expect(burn.observed).toBeCloseTo(2050 + (1.61 * 7700) / 21, 2);
     expect(Math.round(burn.observed!)).toBe(2640);
     expect(burn.confidence).toBe('high');
+  });
+
+  it('does not turn one weigh-in and a flat carried trend into observed burn', () => {
+    const today = '2026-12-21';
+    const window = last28(today);
+    const logs = window.slice(-21).map((d) => log(d, 1800));
+    const weights = [{ date: today, kg: 80 }];
+    const trendSeries = buildTrendSeries(weights, today);
+    const burn = estimateBurn({
+      profile,
+      today,
+      logs,
+      weights,
+      trendSeries,
+      dayFlags: [],
+      waterShiftDates: [],
+      steps: [],
+      bodyFatPct: 19.4,
+    });
+    expect(burn.countedDays).toBe(21);
+    expect(burn.weighIns).toBe(1);
+    expect(burn.observed).toBeNull();
+    expect(burn.effectiveTrendChange).toBeNull();
+    expect(burn.blended).toBeCloseTo(burn.formula, 6);
+  });
+
+  it('does not use a weigh-in pair that only brackets an excluded water-shift week', () => {
+    const today = '2026-12-21';
+    const waterDates = new Set<string>();
+    for (let i = 0; i < 7; i++) waterDates.add(addDaysKey('2026-12-14', i));
+    const windowDates = last28(today).filter((d) => !waterDates.has(d));
+    const logs = windowDates.map((d) => log(d, 2050));
+    // Only one included day (today) has a weigh-in; the prior reading is inside the excluded week.
+    const weights = [
+      { date: '2026-12-13', kg: 83 },
+      { date: '2026-12-20', kg: 81.5 },
+    ];
+    const trendSeries = buildTrendSeries(weights, today);
+    const burn = estimateBurn({
+      profile,
+      today,
+      logs,
+      weights,
+      trendSeries,
+      dayFlags: [],
+      waterShiftDates: waterDates,
+      steps: [],
+      bodyFatPct: 19.4,
+    });
+    expect(burn.weighIns).toBe(1);
+    expect(burn.observed).toBeNull();
+    expect(burn.blended).toBeCloseTo(burn.formula, 6);
+  });
+
+  it('averages steps over days with readings and gates sparse step history', () => {
+    const today = '2026-12-21';
+    const dates = last28(today);
+    const steps: StepEntry[] = dates.slice(-7).map((date) => ({
+      date,
+      count: 10000,
+      source: 'health_connect',
+    }));
+    expect(averageStepsForDates(steps, dates)).toEqual({ average: 10000, hasData: true, daysWithData: 7 });
+    const logs = dates.map((d) => log(d, 2000));
+    const weights = dates.map((date, i) => ({ date, kg: 84 - i * 0.05 }));
+    const trendSeries = buildTrendSeries(weights, today);
+    const burn = estimateBurn({
+      profile,
+      today,
+      logs,
+      weights,
+      trendSeries,
+      dayFlags: [],
+      waterShiftDates: [],
+      steps,
+      bodyFatPct: 19.4,
+    });
+    expect(burn.hasStepData).toBe(false);
+    expect(burn.averageSteps).toBeNull();
   });
 
   it('blends over 21 days, smooths halfway and labels confidence by the lower count', () => {
@@ -237,6 +318,19 @@ describe('coach target engine (G5, G6, G7, G8, G9, N3, N5, N6)', () => {
     expect(t.fat).toBe(20);
     expect(t.kcal).toBe(990);
     expect(t.kcal).toBeCloseTo(4 * 173 + 4 * 30 + 9 * 20, -1);
+  });
+
+  it('uses lean body-fat values at or below 14% instead of coercing them to 20%', () => {
+    const psmf = defaultPhaseParams('psmf');
+    const twelve = computePhaseTargets('psmf', psmf, {
+      e: 2640, trendKg: 82.6, bodyFatPct: 12, refeed: false, kcalPerKg: 7700,
+    });
+    const fourteen = computePhaseTargets('psmf', psmf, {
+      e: 2640, trendKg: 82.6, bodyFatPct: 14, refeed: false, kcalPerKg: 7700,
+    });
+    expect(twelve.protein).toBe(Math.round(2.6 * 82.6 * 0.88));
+    expect(fourteen.protein).toBe(Math.round(2.6 * 82.6 * 0.86));
+    expect(twelve.protein).not.toBe(Math.round(2.6 * 82.6 * 0.8));
   });
 
   it('supports PSMF refeed days, rate in %, and gain / maintain / diet break rules', () => {
@@ -386,6 +480,35 @@ describe('coach target engine (G5, G6, G7, G8, G9, N3, N5, N6)', () => {
       steps: { ...steps, hasStepData: false, averageSteps: null },
     });
     expect(noData.targets.kcal).toBe(2090);
+
+    // Next-day is anchored to the measured average, not an arbitrary planned goal.
+    const sameAsUsual = resolveTargetsForDate({
+      phase: nextPhase,
+      date: '2026-12-21',
+      profile,
+      v1Targets: { kcal: 2000, protein: 50, carbs: 275, fat: 78, micros: {} },
+      e: 2640,
+      trendKg: 82.6,
+      bodyFatPct: 19.4,
+      steps: { hasStepData: true, averageSteps: 5000, todaySteps: 5000, yesterdaySteps: 5000 },
+    });
+    expect(sameAsUsual.targets.kcal).toBe(2090);
+  });
+
+  it('falls back to v1 targets when no weigh-in exists yet', () => {
+    const v1 = { kcal: 2000, protein: 50, carbs: 275, fat: 78, micros: {} };
+    const res = resolveTargetsForDate({
+      phase: phase({ mode: 'cut' }),
+      date: '2026-12-21',
+      profile,
+      v1Targets: v1,
+      e: 0,
+      trendKg: 0,
+      bodyFatPct: null,
+      steps: { hasStepData: false, averageSteps: null, todaySteps: null, yesterdaySteps: null },
+    });
+    expect(res.targets).toEqual(v1);
+    expect(res.mode).toBe('cut');
   });
 
   it('exposes the editable PSMF micronutrient preset as resolved targets', () => {
@@ -482,6 +605,20 @@ describe('coach plans and phases (G2, G4, G5, G11, M5)', () => {
     expect(shifts.has('2026-12-13')).toBe(true);
     expect(shifts.has('2026-12-14')).toBe(false);
   });
+
+  it('does not extend the current phase into dates after its estimated end', () => {
+    const plan: Plan = {
+      name: 'Plan',
+      active: true,
+      phases: [
+        phase({ position: 0, mode: 'cut', startDate: '2026-11-02', endWeeks: 4, params: { rate: 0.5 } }),
+        phase({ position: 1, mode: 'maintain', startDate: '2026-11-30' }),
+      ],
+    };
+    const timeline = resolvePlanTimeline(plan, series, '2026-11-20');
+    expect(timelinePhaseForDate(timeline, '2026-11-29')?.phase.mode).toBe('cut');
+    expect(timelinePhaseForDate(timeline, '2026-11-30')).toBeNull();
+  });
 });
 
 describe('coach check-in and metrics (C1-C4, M4, M6, M7, M8)', () => {
@@ -518,6 +655,16 @@ describe('coach check-in and metrics (C1-C4, M4, M6, M7, M8)', () => {
     expect(text.headline).toBe("You lost 0.52 kg.\nThat's on plan.");
     expect(text.aimLine).toBe('Your aim was 0.5 kg a week.');
     expect(lastWeekHeadline(null, 0.5, false).headline).toBe('No weigh-ins last week.');
+
+    const skipped = lastWeekSummary(
+      [log('2026-12-14', 2000), log('2026-12-15', 2500)],
+      [{ date: '2026-12-14', kg: 83.2 }, { date: '2026-12-17', kg: 82.9 }, { date: '2026-12-20', kg: 82.7 }],
+      series,
+      '2026-12-21',
+      [{ date: '2026-12-15', incomplete: true }],
+    );
+    expect(skipped.daysLogged).toBe(1);
+    expect(skipped.avgEatenKcal).toBe(2000);
   });
 
   it('describes burn changes from steps', () => {
@@ -560,6 +707,13 @@ describe('coach check-in and metrics (C1-C4, M4, M6, M7, M8)', () => {
     expect(week.daysLogged).toBe(3);
     expect(week.days[0].onTarget).toBe(true);
     expect(week.days[1].onTarget).toBe(false);
+
+    const marked = adherenceWeek(logs, '2026-12-14', '2026-12-20', () => target, [
+      { date: '2026-12-16', incomplete: true },
+    ]);
+    expect(marked.daysLogged).toBe(2);
+    expect(marked.days[2].logged).toBe(false);
+    expect(marked.onTargetCount).toBe(1);
   });
 
   it('builds steps chart data and body sparkline rows (M6, M7)', () => {
@@ -599,6 +753,6 @@ describe('coach check-in and metrics (C1-C4, M4, M6, M7, M8)', () => {
     const rows = phaseHistoryRows(timeline, series, [log('2026-11-10', 2000)]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ name: 'Lose weight', dates: '2 – 29 Nov' });
-    expect(rows[0].kgChange).toBeLessThan(0);
+    expect(rows[0].kgChange).toBeCloseTo(-2.24, 6);
   });
 });

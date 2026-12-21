@@ -193,9 +193,10 @@ export function weekTargets(
   const pattern = new Map<string, DayType>();
   for (const d of weekDates) pattern.set(d, dayTypeForDate(mask, d));
 
-  const nonRefeed = weekDates.filter((d) => !refeedSet.has(d));
-  const nTrain = nonRefeed.filter((d) => pattern.get(d) === 'training').length;
-  const nRest = nonRefeed.filter((d) => pattern.get(d) === 'rest').length;
+  // Balance from the weekday pattern. A refeed day replaces only its own target;
+  // it must not tilt every other rest day's target.
+  const nTrain = weekDates.filter((d) => pattern.get(d) === 'training').length;
+  const nRest = weekDates.filter((d) => pattern.get(d) === 'rest').length;
   const balanced = cycling && nTrain > 0 && nRest > 0 && hasBalancedTrainingDays(mask);
   const simpleBase = applyOverridesSimple(base, overrides);
 

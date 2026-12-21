@@ -51,6 +51,7 @@ import {
 } from '../lib/coach/checkin';
 import {
   averageStepsForDates,
+  MIN_STEP_DAYS,
   burnSplit,
   confidenceFromCounts,
   estimateBurn,
@@ -1099,7 +1100,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
           proposedPhase.params?.bodyFatPct ?? bodyFatPct,
         )
       : null;
-    const lastWeek = lastWeekSummary(logs, weights, trendSeries, dueCheckinDate);
+    const lastWeek = lastWeekSummary(logs, weights, trendSeries, dueCheckinDate, dayFlags);
     const phaseForAim = timeline ? timelinePhaseForDate(timeline, addDaysKey(dueCheckinDate, -1))?.phase ?? currentPhase?.phase ?? null : null;
     const aimSigned = phaseForAim ? signedAimRate(phaseForAim, trendAtDue, bodyFatPct) : null;
     const noWeighIns = lastWeek.weighIns === 0;
@@ -1209,10 +1210,10 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
 
   const rate = trendRate(trendSeries, today);
   const weekStart = weekStartForDate(today, profile.checkinWeekday);
-  const week = adherenceWeek(logs, weekStart, today, (d) => targetsForDate(d).targets);
+  const week = adherenceWeek(logs, weekStart, today, (d) => targetsForDate(d).targets, dayFlags);
   const chart = stepsChartData(steps, today, profile.stepGoal, 14);
   const bodies = bodyRows(sortedMeasurements);
-  const history = timeline ? phaseHistoryRows(timeline, trendSeries, logs) : [];
+  const history = timeline ? phaseHistoryRows(timeline, trendSeries, logs, dayFlags) : [];
 
   // Goal snapshot. Explicit Maintain phases use the plan summary card instead.
   let goal: GoalSnapshot | null = null;
@@ -1445,6 +1446,7 @@ export function resolveTargetsForDateSync(date: string): Targets {
     const windowDates: string[] = [];
     for (let i = 27; i >= 0; i--) windowDates.push(addDaysKey(today, -i));
     const avg = averageStepsForDates(steps, windowDates);
+    const hasSteps = avg.hasData && avg.daysWithData >= Math.min(MIN_STEP_DAYS, windowDates.length);
     const map = stepsMap(steps);
     const syncDayTypes = db
       .getAllSync<{ date: string; type: string }>('SELECT date, type FROM day_types ORDER BY date ASC')
@@ -1459,8 +1461,8 @@ export function resolveTargetsForDateSync(date: string): Targets {
       trendKg,
       bodyFatPct,
       steps: {
-        hasStepData: avg.hasData,
-        averageSteps: avg.average,
+        hasStepData: hasSteps,
+        averageSteps: hasSteps ? avg.average : null,
         todaySteps: map.get(date)?.count ?? null,
         yesterdaySteps: map.get(addDaysKey(date, -1))?.count ?? null,
       },

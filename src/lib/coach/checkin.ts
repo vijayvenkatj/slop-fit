@@ -45,11 +45,13 @@ export function lastWeekSummary(
   weights: WeightEntry[],
   series: TrendPoint[],
   dueDate: string,
+  dayFlags: { date: string; incomplete: boolean }[] = [],
 ): LastWeekSummary {
   const { fromDate, toDate, label } = checkinWeekRange(dueDate);
+  const incomplete = new Set(dayFlags.filter((f) => f.incomplete).map((f) => f.date));
   const byDate = new Map<string, { sum: number; count: number }>();
   for (const l of logs) {
-    if (l.date < fromDate || l.date > toDate) continue;
+    if (l.date < fromDate || l.date > toDate || incomplete.has(l.date)) continue;
     const cur = byDate.get(l.date) ?? { sum: 0, count: 0 };
     cur.sum += l.nutrients.kcal ?? 0;
     cur.count += 1;
@@ -201,7 +203,10 @@ export function estimateCheckinBurn(input: CheckinEngineInput): CheckinEngineRes
     steps,
     bodyFatPct: input.bodyFatPct,
   });
-  const newE = smoothWeeklyEstimate(input.previousE ?? burn.formula, burn.blended);
+  // The blend already moves from the formula toward the observed value; only
+  // smooth from an earlier estimate when one exists.
+  const newE =
+    input.previousE === null ? burn.blended : smoothWeeklyEstimate(input.previousE, burn.blended);
   return {
     asOfDate,
     burn,

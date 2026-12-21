@@ -339,7 +339,7 @@ export default function PhaseScreen() {
       refeedDays,
       refeedCount: refeedCount !== null ? refeedCount : 0,
       stepMode,
-      cycling,
+      cycling: mode === 'psmf' || mode === 'manual' ? false : cycling,
       plannedSteps: planned,
       bodyFatPct: psmfBf,
       overrides,
@@ -984,7 +984,7 @@ export default function PhaseScreen() {
           {!showPsmf && openOption === 'refeed' ? <View style={{ paddingTop: 4 }}>{renderRefeedEditor()}</View> : null}
           {moreRow('steps', 'Extra steps', stepModeWord(stepMode))}
           {openOption === 'steps' ? <View style={{ paddingTop: 4 }}>{renderStepsEditor()}</View> : null}
-          {snapshot.profile.trainingWeekdays ? (
+          {!showPsmf && snapshot.profile.trainingWeekdays ? (
             <>
               {moreRow('cycling', 'Training and rest days', cycling ? 'On' : 'Off')}
               {openOption === 'cycling' ? (

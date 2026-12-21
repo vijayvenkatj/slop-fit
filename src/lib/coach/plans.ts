@@ -359,7 +359,7 @@ export function timelinePhaseForDate(timeline: PlanTimeline, date: string): Time
     if (item.ended && item.actualEndDate) {
       if (date >= item.startDate && date <= item.actualEndDate) return item;
     } else if (item === timeline.current) {
-      if (date >= item.startDate) return item;
+      if (date >= item.startDate && (!item.estimatedEndDate || date <= item.estimatedEndDate)) return item;
     }
   }
   return null;

@@ -481,15 +481,19 @@ export default function TodayScreen() {
                       ? `Rest days are ${formatNumberGroup(Math.round(dayResolved?.restKcal ?? 0))}. Your week averages ${formatNumberGroup(Math.round(dayResolved?.weekBaseKcal ?? 0))}.`
                       : `Training days are ${formatNumberGroup(Math.round(dayResolved?.trainingKcal ?? 0))}. Your week averages ${formatNumberGroup(Math.round(dayResolved?.weekBaseKcal ?? 0))}.`}
                   </Text>
-                  {dayResolved?.stepMode === 'live' && dayResolved.extraStepsKcal > 0 ? (
+                  {dayResolved?.stepMode === 'live' && dayResolved.stepKcal !== 0 ? (
                     <Text style={{ fontSize: 13, color: C.ink2 }}>
-                      {`Includes ${formatNumberGroup(dayResolved.extraStepsKcal)} kcal for your extra steps`}
+                      {dayResolved.stepKcal > 0
+                        ? `Includes ${formatNumberGroup(dayResolved.stepKcal)} kcal for extra steps`
+                        : `Uses ${formatNumberGroup(Math.abs(dayResolved.stepKcal))} kcal less for fewer steps than usual`}
                     </Text>
                   ) : null}
                 </View>
-              ) : dayResolved?.stepMode === 'live' && dayResolved.extraStepsKcal > 0 ? (
+              ) : dayResolved?.stepMode === 'live' && dayResolved.stepKcal !== 0 ? (
                 <Text style={{ marginTop: 8, fontSize: 13, color: C.ink2 }}>
-                  {`Includes ${formatNumberGroup(dayResolved.extraStepsKcal)} kcal for your extra steps`}
+                  {dayResolved.stepKcal > 0
+                    ? `Includes ${formatNumberGroup(dayResolved.stepKcal)} kcal for extra steps`
+                    : `Uses ${formatNumberGroup(Math.abs(dayResolved.stepKcal))} kcal less for fewer steps than usual`}
                 </Text>
               ) : null}
             </ScalePressable>

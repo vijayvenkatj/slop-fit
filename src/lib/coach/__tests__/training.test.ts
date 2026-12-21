@@ -77,11 +77,11 @@ describe('weekTargets (v3 B1-B7)', () => {
       { '2026-12-23': refeedWed },
     );
     expect(withWed.nTrain).toBe(4);
-    expect(withWed.nRest).toBe(2);
-    expect(withWed.restKcal).toBe(1670);
+    expect(withWed.nRest).toBe(3);
+    expect(withWed.restKcal).toBe(1810);
     expect(withWed.days[2].refeed).toBe(true);
     expect(withWed.days[2].kcal).toBe(2640);
-    expect(withWed.weekTotal).toBe(4 * 2300 + 2 * 1670 + 2640);
+    expect(withWed.weekTotal).toBe(4 * 2300 + 2 * 1810 + 2640);
 
     const withTue = weekTargets(
       WEEK,
@@ -90,11 +90,12 @@ describe('weekTargets (v3 B1-B7)', () => {
       [],
       { '2026-12-22': refeedWed },
     );
-    expect(withTue.nTrain).toBe(3);
+    expect(withTue.nTrain).toBe(4);
     expect(withTue.nRest).toBe(3);
-    expect(withTue.restKcal).toBe(1880);
+    expect(withTue.restKcal).toBe(1810);
     expect(withTue.days[1].refeed).toBe(true);
     expect(withTue.days[1].kcal).toBe(2640);
+    expect(withTue.weekTotal).toBe(3 * 2300 + 3 * 1810 + 2640);
   });
 
   it('0 and 7 training days leave every day at the base; only 1-6 days balance', () => {
@@ -237,6 +238,30 @@ describe('v3 integration (B5, B6)', () => {
     });
     expect(wed.dayType).toBe('rest');
     expect(wed.targets.kcal).toBe(1810);
+
+    const psmfPhase: Phase = {
+      position: 0,
+      mode: 'psmf',
+      startDate: '2026-12-21',
+      endWeeks: null,
+      endWeightKg: null,
+      endDate: null,
+      params: { cycling: true, bodyFatPct: 19.4 },
+    };
+    const psmfDay = resolveTargetsForDate({
+      phase: psmfPhase,
+      date: '2026-12-22',
+      profile,
+      v1Targets,
+      e: 2640,
+      trendKg: 82.6,
+      bodyFatPct: 19.4,
+      steps,
+    });
+    expect(psmfDay.cyclingActive).toBe(false);
+    expect(psmfDay.targets.carbs).toBe(30);
+    expect(psmfDay.targets.fat).toBe(20);
+    expect(psmfDay.targets.kcal).toBe(990);
   });
 
   it('defaults cycling on except PSMF and Manual, and applies a switch from tomorrow', () => {
