@@ -354,16 +354,32 @@ export function resolvePlanTimeline(plan: Plan, series: TrendPoint[], today: str
 
 /** Which phase is active on a given date (past, today or still-current future day). */
 export function timelinePhaseForDate(timeline: PlanTimeline, date: string): TimelinePhase | null {
+  if (date > timeline.today) {
+    const current = timeline.current;
+    const crossed = current && timeline.goalReached?.phase === current.phase;
+    // A weight projection alone is never a boundary. Only a recorded crossing
+    // or an actual calendar end can advance a preview into the next phase.
+    if (current && !crossed && (current.endReason === 'weight' ||
+        !current.estimatedEndDate || date <= current.estimatedEndDate)) return current;
+    const startDate = current
+      ? addDaysKey(crossed ? timeline.today : current.estimatedEndDate!, 1)
+      : timeline.phases.find(item => !item.ended)?.startDate;
+    if (!startDate || date < startDate) return null;
+    const offset = current ? current.index + 1 : 0;
+    const phases = [...timeline.plan.phases].sort((a, b) => a.position - b.position).slice(offset);
+    const implicit = crossed && !phases.length;
+    if (implicit) phases.push(syntheticMaintain(timeline.plan, offset, startDate));
+    if (!phases.length) return null;
+    phases[0] = { ...phases[0], startDate };
+    const projected = resolvePlanTimeline({ ...timeline.plan, phases }, [], date).current;
+    return projected ? { ...projected, index: offset + projected.index, implicit: !!implicit } : null;
+  }
   for (const item of timeline.phases) {
     if (item.startDate === null) continue;
     if (item.ended && item.actualEndDate) {
       if (date >= item.startDate && date <= item.actualEndDate) return item;
-    } else if (item === timeline.current) {
-      // A weight-ended phase has no calendar boundary; its estimated end is only
-      // a projection and the phase keeps running until the trend reaches the goal.
-      const withinEstimated =
-        item.endReason === 'weight' || !item.estimatedEndDate || date <= item.estimatedEndDate;
-      if (date >= item.startDate && withinEstimated) return item;
+    } else if (item === timeline.current && date >= item.startDate) {
+      return item;
     }
   }
   return null;

@@ -9,8 +9,8 @@ import { C } from '@/theme';
 import { notifyDataChanged } from '@/state/dataEvents';
 import * as haptics from '@/lib/haptics';
 import { todayKey } from '@/lib/dates';
-import { loadCoachSnapshot, saveCheckin, type CoachSnapshot } from '@/db/coach';
-import type { CheckinDecision, CheckinRecord } from '@/lib/coach/types';
+import { loadCoachSnapshot, saveCheckin, checkinRecord, type CoachSnapshot } from '@/db/coach';
+import type { CheckinDecision } from '@/lib/coach/types';
 import { checkinWeekRange } from '@/lib/coach/checkin';
 import { normalizePhaseParams, rateKgPerWeek } from '@/lib/coach/targets';
 import { timelinePhaseForDate } from '@/lib/coach/plans';
@@ -53,69 +53,31 @@ export default function CheckinScreen() {
     if (!snapshot.checkinBurn) return;
     setSaving(true);
     try {
-      const useNew = decision === 'use';
-      const eUsed = useNew ? proposal.burnNew : proposal.burnOld;
-      const appliedTargets = useNew ? proposal.newTargets : proposal.oldTargets ?? proposal.newTargets;
-      const record: CheckinRecord = {
-        date: dueDate,
-        eFormula: snapshot.checkinBurn.formula,
-        eObserved: snapshot.checkinBurn.observed,
-        eUsed,
-        confidence: snapshot.checkinBurn.confidence,
-        countedDays: snapshot.checkinBurn.countedDays,
-        weighIns: snapshot.checkinBurn.weighIns,
-        trendStart: snapshot.checkinBurn.trendStart,
-        trendEnd: snapshot.checkinBurn.trendEnd,
-        proposed: proposal,
-        decision,
-        applied: {
-          appliedFrom: todayKey(),
-          eUsed,
-          targets: appliedTargets,
-        },
-      };
-      await saveCheckin(record);
-      notifyDataChanged();
-      if (decision === 'use') {
-        haptics.checkinApplied();
-      } else {
+      if (decision === 'change') {
+        if (!snapshot.activePlan?.id) return;
+        const item = snapshot.timeline ? timelinePhaseForDate(snapshot.timeline, dueDate) : null;
         haptics.tap();
-      }
-      if (decision === 'change' && snapshot.activePlan?.id) {
-        const tl = snapshot.timeline;
-        const phaseItem = tl ? timelinePhaseForDate(tl, dueDate) ?? tl.current : null;
-        const index = phaseItem
-          ? snapshot.activePlan.phases.findIndex((p) => p.id === phaseItem.phase.id || p.position === phaseItem.phase.position)
-          : -1;
         router.replace({
           pathname: '/phase',
-          params:
-            index >= 0
-              ? {
-                  index: String(index),
-                  planId: String(snapshot.activePlan.id),
-                  proposed: '1',
-                  kcal: String(proposal.newTargets.kcal),
-                  protein: String(proposal.newTargets.protein),
-                  carbs: String(proposal.newTargets.carbs),
-                  fat: String(proposal.newTargets.fat),
-                }
-              : {
-                  index: 'new',
-                  mode: phaseItem?.phase.mode ?? 'maintain',
-                  planId: String(snapshot.activePlan.id),
-                  proposed: '1',
-                  kcal: String(proposal.newTargets.kcal),
-                  protein: String(proposal.newTargets.protein),
-                  carbs: String(proposal.newTargets.carbs),
-                  fat: String(proposal.newTargets.fat),
-                },
-        } as never);
+          params: {
+            index: item && !item.implicit ? String(item.index) : 'new',
+            mode: item?.phase.mode ?? 'maintain',
+            planId: String(snapshot.activePlan.id),
+            proposed: '1',
+            dueDate,
+            kcal: String(proposal.newTargets.kcal),
+            protein: String(proposal.newTargets.protein),
+            carbs: String(proposal.newTargets.carbs),
+            fat: String(proposal.newTargets.fat),
+          },
+        });
         return;
       }
-      if (decision === 'use' && snapshot.activePlan?.id) {
-        // check-in applied; back to Today/Progress
-      }
+      if (!decision) return;
+      await saveCheckin(checkinRecord(snapshot, decision));
+      notifyDataChanged();
+      if (decision === 'use') haptics.checkinApplied();
+      else haptics.tap();
       if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch {

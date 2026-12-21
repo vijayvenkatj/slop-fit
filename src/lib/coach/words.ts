@@ -70,3 +70,16 @@ export function targetRuleSentence(
   if (mode === 'psmf') return 'Protein, carbs and fat add up to this.';
   return 'Your own numbers.';
 }
+
+/** Both Today surfaces describe the adjustment actually applied to the day. */
+export function stepAdjustmentCopy(day: { stepMode: StepMode | null; stepKcal: number } | null) {
+  if (day?.stepMode !== 'live' || !day.stepKcal) return { header: null, reached: 'Goal reached.' };
+  const value = formatNumberGroup(Math.abs(day.stepKcal));
+  const positive = day.stepKcal > 0;
+  return {
+    header: positive
+      ? `Includes ${value} kcal for extra steps`
+      : `Uses ${value} kcal less for fewer steps than usual`,
+    reached: `Goal reached. Step adjustment ${positive ? '+' : '−'}${value} kcal.`,
+  };
+}

@@ -1,5 +1,7 @@
 # SlopFit — summary
 
+2026-12-21 — N5, C3, G4, G11, M1. Today now shares one adjustment across both cards. Change plan defers the decision until the phase save transaction. The log sheet and coach ignore invalid legacy starts consistently. Progress distinguishes a pending handoff from active maintenance, and date previews follow queued phases. Verified with 163 tests, typecheck and release build (.verify/verified-flow.log). On fitness_pixel10 the same day changed from 58 vs 97 to 58 in both places (.verify/flow-before.png, flow-after.png). Progress showed the active Maintain phase (.verify/flow-progress.png). A mocked Change plan press opened the editor without writing (.verify/check-change.cjs). Check-in save and phase boundary coverage is automated rather than a live check-in on the existing emulator plan.
+
 Lose plan fixes (2026-12-21): a Lose (or any) plan started before the first weigh-in no longer pins a zero start check-in, and legacy zero starts are ignored, so the first weigh-in personalises the plan instead of leaving default targets stuck. Weight-ended Lose phases now keep applying past their projected end date until the weight goal is actually reached; only weeks/date-ended phases stop at their calendar boundary. 158 Jest tests pass; strict TypeScript and release build are clean; `scripts/done.sh` exits 0.
 
 Burn display and planning fix (2026-12-21): Progress and Daily burn now show today's live blended burn estimate while targets remain pinned to the last applied check-in until you accept a new check-in; the Daily burn breakdown now matches the headline number and updates as logs and weigh-ins arrive. Goal, plan, phase and training previews fall back to the default targets instead of showing 0 kcal when no weigh-in exists, and Goal personalisation waits for the first weigh-in. The weigh-in recency gate allows a weekly weigher up to 10 days between readings so the estimate does not snap back to the formula every check-in morning. 157 Jest tests pass; strict TypeScript and release build are clean; `scripts/done.sh` exits 0.
@@ -33,7 +35,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Done. Step-source aggregation/selector and the Progress goal card are fixed and verified on fitness_pixel10; scripts/done.sh exits 0 and no further work is queued.
+Done. The five plan-flow fixes passed scripts/done.sh and the release is installed on fitness_pixel10.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)

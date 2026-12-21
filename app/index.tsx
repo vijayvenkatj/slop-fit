@@ -45,7 +45,7 @@ import {
 } from '@/db/repo';
 import { deleteDayType, loadCoachSnapshot, setDayIncomplete, setDayType, type CoachSnapshot } from '@/db/coach';
 import { timelinePhaseForDate } from '@/lib/coach/plans';
-import { formatNumberGroup } from '@/lib/coach/words';
+import { formatNumberGroup, stepAdjustmentCopy } from '@/lib/coach/words';
 import { dayTypeForDate, trainingConfigForDate } from '@/lib/coach/training';
 import { describeSwap, weekView } from '@/lib/coach/weekView';
 import { handleCoachOpenHaptics } from '@/lib/coach/events';
@@ -182,13 +182,9 @@ export default function TodayScreen() {
     !dayResolved?.refeed &&
     weekCycle
   );
-  const stepMode = dayResolved?.stepMode ?? null;
+  const stepCopy = stepAdjustmentCopy(dayResolved);
   const stepPlannedGoal = dayResolved?.params?.plannedSteps ?? snapshot?.stepGoal ?? 10000;
   const todayStepsCount = snapshot?.hasStepData ? snapshot.stepMap.get(date)?.count ?? 0 : 0;
-  const stepTrendKg = snapshot ? snapshot.trendRate.weightKg ?? snapshot.burn.weightKg : 0;
-  const extraSteps = Math.max(0, todayStepsCount - stepPlannedGoal);
-  const extraStepsKcal =
-    stepMode === 'live' && snapshot ? Math.round(snapshot.profile.kcalPerStepKg * stepTrendKg * extraSteps) : 0;
   const stepsGoalReached = stepPlannedGoal > 0 && todayStepsCount >= stepPlannedGoal;
   const showCheckinPrompt = date === today && !!snapshot?.checkinDue;
   const totals = useMemo(() => sumLogs(logs), [logs]);
@@ -481,19 +477,15 @@ export default function TodayScreen() {
                       ? `Rest days are ${formatNumberGroup(Math.round(dayResolved?.restKcal ?? 0))}. Your week averages ${formatNumberGroup(Math.round(dayResolved?.weekBaseKcal ?? 0))}.`
                       : `Training days are ${formatNumberGroup(Math.round(dayResolved?.trainingKcal ?? 0))}. Your week averages ${formatNumberGroup(Math.round(dayResolved?.weekBaseKcal ?? 0))}.`}
                   </Text>
-                  {dayResolved?.stepMode === 'live' && dayResolved.stepKcal !== 0 ? (
+                  {stepCopy.header ? (
                     <Text style={{ fontSize: 13, color: C.ink2 }}>
-                      {dayResolved.stepKcal > 0
-                        ? `Includes ${formatNumberGroup(dayResolved.stepKcal)} kcal for extra steps`
-                        : `Uses ${formatNumberGroup(Math.abs(dayResolved.stepKcal))} kcal less for fewer steps than usual`}
+                      {stepCopy.header}
                     </Text>
                   ) : null}
                 </View>
-              ) : dayResolved?.stepMode === 'live' && dayResolved.stepKcal !== 0 ? (
+              ) : stepCopy.header ? (
                 <Text style={{ marginTop: 8, fontSize: 13, color: C.ink2 }}>
-                  {dayResolved.stepKcal > 0
-                    ? `Includes ${formatNumberGroup(dayResolved.stepKcal)} kcal for extra steps`
-                    : `Uses ${formatNumberGroup(Math.abs(dayResolved.stepKcal))} kcal less for fewer steps than usual`}
+                  {stepCopy.header}
                 </Text>
               ) : null}
             </ScalePressable>
@@ -630,12 +622,8 @@ export default function TodayScreen() {
                   />
                   <Text style={{ fontSize: 13, color: C.ink2 }}>
                     {stepsGoalReached
-                      ? extraStepsKcal > 0
-                        ? `Goal reached. The extra ${formatNumberGroup(extraSteps)} steps added ${formatNumberGroup(extraStepsKcal)} kcal.`
-                        : 'Goal reached.'
-                      : cyclingActive && stepMode === 'live'
-                        ? `Steps over ${formatNumberGroup(Math.max(0, stepPlannedGoal))} add to today's target.`
-                        : `${formatNumberGroup(Math.max(0, stepPlannedGoal - todayStepsCount))} steps to go.`}
+                      ? stepCopy.reached
+                      : `${formatNumberGroup(Math.max(0, stepPlannedGoal - todayStepsCount))} steps to go.`}
                   </Text>
                 </ScalePressable>
               </Reveal>

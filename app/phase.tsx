@@ -19,7 +19,7 @@ import { useToast } from '@/state/Toast';
 import { notifyDataChanged } from '@/state/dataEvents';
 import * as haptics from '@/lib/haptics';
 import { addDaysKey, formatShortDate, todayKey } from '@/lib/dates';
-import { getActivePlan, getPlan, replacePlanPhases, loadCoachSnapshot, type CoachSnapshot } from '@/db/coach';
+import { getActivePlan, getPlan, checkinRecord, replacePlanPhases, loadCoachSnapshot, type CoachSnapshot } from '@/db/coach';
 import { getSetting } from '@/db/repo';
 import type { Phase, PhaseMode, PhaseParams, Plan, RateUnit, StepMode } from '@/lib/coach/types';
 import {
@@ -81,6 +81,7 @@ export default function PhaseScreen() {
     index?: string;
     planId?: string;
     proposed?: string;
+    dueDate?: string;
     kcal?: string;
     protein?: string;
     carbs?: string;
@@ -466,7 +467,16 @@ export default function PhaseScreen() {
       if (existing) phases[editIndex] = nextPhase;
       else phases.push(nextPhase);
       const normalized = phases.map((ph, idx) => ({ ...ph, position: idx }));
-      await replacePlanPhases(plan.id!, normalized);
+      let checkin;
+      if (params.dueDate) {
+        if (snapshot?.dueCheckinDate !== params.dueDate || snapshot.activePlan?.id !== plan.id || !preview) {
+          showToast({ message: 'Check-in changed. Reopen it from Today.' });
+          return;
+        }
+        const { kcal, protein, carbs, fat } = preview.base;
+        checkin = checkinRecord(snapshot, 'change', { kcal, protein, carbs, fat });
+      }
+      await replacePlanPhases(plan.id!, normalized, checkin);
       notifyDataChanged();
       haptics.confirm();
       if (router.canGoBack()) router.back();

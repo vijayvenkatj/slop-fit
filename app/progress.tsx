@@ -1,3 +1,4 @@
+import { transitionMessage } from '@/lib/coach/flow';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -139,7 +140,7 @@ function GoalCard({
         <Text style={{ fontSize: 15, lineHeight: 21 }}>{goal.rateText}</Text>
         {goal.reached ? (
           <Text style={{ fontSize: 15, color: C.ink2 }}>
-            {goal.kind === 'maintain_after_goal' ? 'Maintaining from here.' : 'Your next phase has started.'}
+            {transitionMessage(goal.kind === 'maintain_after_goal', !!snapshot.timeline?.next?.phase)}
           </Text>
         ) : goal.goalDate ? (
           <Text style={{ fontSize: 15, color: C.ink2, lineHeight: 21 }}>

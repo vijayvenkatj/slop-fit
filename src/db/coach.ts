@@ -1,3 +1,4 @@
+import { appliedEstimate, appliedFromOf, appliedHistory, eUsedOf } from '../lib/coach/flow';
 import { getDb, getDbSync } from './database';
 import { readDayLabels, type DayLabels } from '../lib/coach/weekView';
 import { SAMSUNG_CACHE_KEY, STEP_SOURCE_KEY, selectedSteps, stepSource } from '../lib/stepSource';
@@ -413,7 +414,7 @@ export async function createPlan(name: string, phases: Phase[]): Promise<Plan> {
   return plan!;
 }
 
-export async function replacePlanPhases(planId: number, phases: Phase[]): Promise<void> {
+export async function replacePlanPhases(planId: number, phases: Phase[], checkin?: CheckinRecord): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM phases WHERE plan_id = ?', planId);
@@ -432,6 +433,7 @@ export async function replacePlanPhases(planId: number, phases: Phase[]): Promis
         JSON.stringify(p.params ?? {}),
       );
     }
+    if (checkin) await saveCheckin(checkin);
   });
 }
 
@@ -501,6 +503,28 @@ export async function getCheckin(date: string): Promise<CheckinRecord | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<CheckinRow>('SELECT * FROM checkins WHERE date = ?', date);
   return row ? rowToCheckin(row) : null;
+}
+
+export function checkinRecord(
+  snapshot: CoachSnapshot,
+  decision: 'use' | 'keep' | 'change',
+  edited?: CheckinApplied['targets'],
+): CheckinRecord {
+  const { dueCheckinDate: date, checkinProposal: proposed, checkinBurn: burn } = snapshot;
+  if (!date || !proposed || !burn) throw new Error('No pending check-in');
+  const eUsed = decision === 'use' ? proposed.burnNew : proposed.burnOld;
+  const targets = edited ?? (decision === 'keep' ? proposed.oldTargets ?? proposed.newTargets : proposed.newTargets);
+  return {
+    date, decision, proposed, eUsed,
+    eFormula: burn.formula,
+    eObserved: burn.observed,
+    confidence: burn.confidence,
+    countedDays: burn.countedDays,
+    weighIns: burn.weighIns,
+    trendStart: burn.trendStart,
+    trendEnd: burn.trendEnd,
+    applied: { appliedFrom: todayKey(), eUsed, targets },
+  };
 }
 
 export async function saveCheckin(record: CheckinRecord): Promise<void> {
@@ -765,18 +789,6 @@ export interface CoachSnapshot {
   burnAimRateSigned: number | null;
 }
 
-function appliedFromOf(record: CheckinRecord): string | null {
-  const applied = record.applied as CheckinApplied | null;
-  return applied && typeof applied.appliedFrom === 'string' ? applied.appliedFrom : null;
-}
-
-function eUsedOf(record: CheckinRecord): number | null {
-  if (typeof record.eUsed === 'number' && Number.isFinite(record.eUsed)) return record.eUsed;
-  const applied = record.applied as CheckinApplied | null;
-  if (applied && typeof applied.eUsed === 'number' && Number.isFinite(applied.eUsed)) return applied.eUsed;
-  return null;
-}
-
 function signedAimRate(phase: Phase | null, trendKg: number, bodyFatPct: number | null): number | null {
   if (!phase) return null;
   if (phase.mode === 'manual' || phase.mode === 'psmf') return null;
@@ -969,15 +981,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   });
   const split = burnSplit(burn.blended, trendKg, burn.averageSteps, profile.kcalPerStepKg, burn.hasStepData);
   const orderedCheckins = [...checkins].sort((a, b) => a.date.localeCompare(b.date));
-  const appliedCheckins = orderedCheckins
-    .filter((c) => {
-      if (!c.decision || !appliedFromOf(c)) return false;
-      const e = eUsedOf(c);
-      // Legacy starts before the first weigh-in stored 0; ignore them so the
-      // first real weigh-in drives the plan instead of pinning zero forever.
-      return c.decision !== 'start' || (e !== null && e > 0);
-    })
-    .sort((a, b) => appliedFromOf(a)!.localeCompare(appliedFromOf(b)!));
+  const appliedCheckins = appliedHistory(orderedCheckins);
   const lastAppliedCheckin = appliedCheckins.length ? appliedCheckins[appliedCheckins.length - 1] : null;
   const lastAppliedE = lastAppliedCheckin ? eUsedOf(lastAppliedCheckin) : null;
   // targetE is the last accepted check-in estimate that targets resolve from;
@@ -986,15 +990,7 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   const currentE = currentEUnrounded;
   const burnDisplay = roundE(burn.blended);
 
-  const appliedEForDate = (date: string): number => {
-    let value = burn.blended;
-    for (const c of appliedCheckins) {
-      const from = appliedFromOf(c);
-      const eUsed = eUsedOf(c);
-      if (from && from <= date && eUsed !== null) value = eUsed;
-    }
-    return value;
-  };
+  const appliedEForDate = (date: string) => appliedEstimate(appliedCheckins, date) ?? burn.blended;
 
   const stepMap = stepsMap(steps);
   const targetCache = new Map<string, ResolvedTargets>();
@@ -1425,13 +1421,7 @@ export function resolveTargetsForDateSync(date: string): Targets {
     const checkinRows = db.getAllSync<CheckinRow>(
       'SELECT * FROM checkins WHERE decision IS NOT NULL ORDER BY date ASC',
     );
-    let eUsed: number | null = null;
-    for (const row of checkinRows) {
-      const rec = rowToCheckin(row);
-      const from = appliedFromOf(rec);
-      const e = eUsedOf(rec);
-      if (from && from <= date && e !== null) eUsed = e;
-    }
+    let eUsed = appliedEstimate(appliedHistory(checkinRows.map(rowToCheckin)), date);
     const latestWeight = [...weights].reverse().find((w) => w.date <= today)?.kg ?? 0;
     const trendKg = trendOnDate(series, date) ?? trendOnDate(series, today) ?? latestWeight;
     let bodyFatPct =

@@ -587,6 +587,7 @@ describe('coach plans and phases (G2, G4, G5, G11, M5)', () => {
     expect(timeline.current?.phase.position).toBe(2);
     expect(timeline.goalReached?.date).toBe('2026-12-21');
     expect(timeline.goalReached?.weightKg).toBeCloseTo(81.66, 2);
+    expect(timelinePhaseForDate(timeline, '2026-12-22')?.implicit).toBe(true);
   });
 
   it('marks 7 water-shift days after a phase change of at least 100 g carbs', () => {
@@ -629,7 +630,8 @@ describe('coach plans and phases (G2, G4, G5, G11, M5)', () => {
     };
     const timeline = resolvePlanTimeline(plan, series, '2026-11-20');
     expect(timelinePhaseForDate(timeline, '2026-11-29')?.phase.mode).toBe('cut');
-    expect(timelinePhaseForDate(timeline, '2026-11-30')).toBeNull();
+    expect(timelinePhaseForDate(timeline, '2026-11-30')?.phase.mode).toBe('maintain');
+    expect(timeline.current?.phase.mode).toBe('cut');
   });
 });
 
