@@ -1,25 +1,27 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useScrollToTop, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Dock } from '@/components/Dock';
+import { tabStyles } from '@/components/tabStyles';
 import { Gauge } from '@/components/Gauge';
 import { TickBar } from '@/components/TickBar';
 import { RoundButton } from '@/components/Buttons';
 import { DatePickerModal } from '@/components/DatePickerModal';
 import { DayOptionsSheet } from '@/components/DayOptionsSheet';
-import { Reveal, ScalePressable } from '@/components/motion';
+import { ScalePressable } from '@/components/motion';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useToast } from '@/state/Toast';
 import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
 import { prefetchLibraryCache } from '@/state/libraryCache';
+import { loadTabCoachSnapshot } from '@/state/tabSnapshotCache';
 import { setViewedDate, clearViewedDay } from '@/state/viewedDate';
 import { useSheetHiding } from '@/state/Overlay';
 import * as haptics from '@/lib/haptics';
 import {
   formatLongDate,
+  formatShortDate,
   MEAL_NAMES,
   MEAL_ORDER,
   addDaysKey,
@@ -43,7 +45,7 @@ import {
   logsByDate,
   restoreLogSync,
 } from '@/db/repo';
-import { deleteDayType, loadCoachSnapshot, setDayIncomplete, setDayType, type CoachSnapshot } from '@/db/coach';
+import { deleteDayType, setDayIncomplete, setDayType, type CoachSnapshot } from '@/db/coach';
 import { timelinePhaseForDate } from '@/lib/coach/plans';
 import { formatNumberGroup, stepAdjustmentCopy } from '@/lib/coach/words';
 import { dayTypeForDate, trainingConfigForDate } from '@/lib/coach/training';
@@ -52,6 +54,8 @@ import { handleCoachOpenHaptics } from '@/lib/coach/events';
 import { DayDot } from '@/components/DayDot';
 
 export default function TodayScreen() {
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const isFocused = useIsFocused();
   const hiddenBySheet = useSheetHiding(isFocused);
   const hideA11y = !isFocused || hiddenBySheet;
@@ -78,7 +82,7 @@ export default function TodayScreen() {
       const logsAtStart = logRevision;
       clearViewedDay();
       try {
-        const next = await loadCoachSnapshot(currentDay);
+        const next = await loadTabCoachSnapshot(currentDay);
         if (request !== revision) return;
         setSnapshot(next);
         if (logsAtStart === logRevision) setAllLogs(next.logs);
@@ -326,14 +330,15 @@ export default function TodayScreen() {
 
   return (
     <View
-      style={styles.root}
+      style={tabStyles.root}
       accessibilityElementsHidden={hideA11y}
       importantForAccessibility={hideA11y ? 'no-hide-descendants' : 'auto'}
     >
       <ScrollView
+        ref={scrollRef}
         style={{ marginTop: insets.top }}
         contentContainerStyle={[
-          styles.scroll,
+          tabStyles.scroll,
           { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
@@ -341,7 +346,9 @@ export default function TodayScreen() {
         <View style={styles.headerRow}>
           <View style={{ flex: 1, gap: 2, justifyContent: 'center' }}>
             <Text style={styles.caption}>{caption}</Text>
-            <Text style={styles.dateTitle}>{longDate}</Text>
+            <Text style={tabStyles.title} accessibilityLabel={longDate}>
+              {date === today ? longDate : formatShortDate(date)}
+            </Text>
           </View>
           <RoundButton
             icon="back"
@@ -378,31 +385,28 @@ export default function TodayScreen() {
         {!loaded ? null : (
           <>
             {showCheckinPrompt ? (
-              <Reveal delay={0}>
-                <ScalePressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Your weekly check-in is ready. See last week and set next week's calories"
-                  android_ripple={{ color: C.rippleDark }}
-                  scaleTo={0.985}
-                  onPress={() => {
-                    haptics.tap();
-                    router.push('/checkin');
-                  }}
-                  style={styles.checkinPrompt}
-                >
-                  <View style={styles.checkinIcon}>
-                    <Icon name="calendarCheck" size={22} color={C.ember} strokeWidth={1.8} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontSize: 16, fontWeight: '500' }}>Your weekly check-in is ready</Text>
-                    <Text style={{ fontSize: 13, color: C.ink2 }}>See last week and set next week's calories</Text>
-                  </View>
-                  <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
-                </ScalePressable>
-              </Reveal>
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Your weekly check-in is ready. See last week and set next week's calories"
+                android_ripple={{ color: C.rippleDark }}
+                scaleTo={0.985}
+                onPress={() => {
+                  haptics.tap();
+                  router.push('/checkin');
+                }}
+                style={styles.checkinPrompt}
+              >
+                <View style={styles.checkinIcon}>
+                  <Icon name="calendarCheck" size={22} color={C.ember} strokeWidth={1.8} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontSize: 16, fontWeight: '500' }}>Your weekly check-in is ready</Text>
+                  <Text style={{ fontSize: 13, color: C.ink2 }}>See last week and set next week's calories</Text>
+                </View>
+                <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+              </ScalePressable>
             ) : null}
 
-            <Reveal delay={showCheckinPrompt ? 20 : 0}>
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Calories detail"
@@ -457,6 +461,7 @@ export default function TodayScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Set a target"
+                  hitSlop={4}
                   onPress={() => {
                     haptics.tap();
                     router.push('/targets');
@@ -489,59 +494,56 @@ export default function TodayScreen() {
                 </Text>
               ) : null}
             </ScalePressable>
-            </Reveal>
 
             {cyclingActive && weekCycle && week ? (
-              <Reveal delay={25}>
-                <ScalePressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Week of ${formatLongDate(week.weekStart)}: ${week.days
-                    .map((d) => `${d.name} ${d.refeed ? 'refeed' : d.label ?? 'unscheduled'}${d.date === today ? ' (today)' : ''}`)
-                    .join(', ')}`}
-                  android_ripple={{ color: C.rippleDark }}
-                  scaleTo={0.985}
-                  onPress={() => {
-                    haptics.tap();
-                    router.push({ pathname: '/week', params: { date } } as never);
-                  }}
-                  style={styles.weekCard}
-                >
-                  <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text style={{ fontSize: 17, flex: 1 }}>This week</Text>
-                    {phaseWeekText ? (
-                      <Text style={{ fontSize: 13, color: C.ink2 }}>{phaseWeekText}</Text>
-                    ) : null}
-                    <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 4 }}>
-                    {week.days.map((d) => (
-                      <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                        <Text style={{ fontSize: 12, color: d.date === today ? C.ink1 : C.ink2 }}>
-                          {d.name[0]}
-                        </Text>
-                        <DayDot date={d.date} today={today} type={d.label} compact />
-                      </View>
-                    ))}
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 16 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.ink1 }} />
-                      <Text style={{ fontSize: 12, color: C.ink2 }}>
-                        {`Training ${formatNumberGroup(Math.round(weekCycle.trainingKcal))}`}
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={`Week of ${formatLongDate(week.weekStart)}: ${week.days
+                  .map((d) => `${d.name} ${d.refeed ? 'refeed' : d.label ?? 'unscheduled'}${d.date === today ? ' (today)' : ''}`)
+                  .join(', ')}`}
+                android_ripple={{ color: C.rippleDark }}
+                scaleTo={0.985}
+                onPress={() => {
+                  haptics.tap();
+                  router.push({ pathname: '/week', params: { date } } as never);
+                }}
+                style={styles.weekCard}
+              >
+                <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Text style={{ fontSize: 17, flex: 1 }}>This week</Text>
+                  {phaseWeekText ? (
+                    <Text style={{ fontSize: 13, color: C.ink2 }}>{phaseWeekText}</Text>
+                  ) : null}
+                  <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 4 }}>
+                  {week.days.map((d) => (
+                    <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontSize: 12, color: d.date === today ? C.ink1 : C.ink2 }}>
+                        {d.name[0]}
                       </Text>
+                      <DayDot date={d.date} today={today} type={d.label} compact />
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.line }} />
-                      <Text style={{ fontSize: 12, color: C.ink2 }}>
-                        {`Rest ${formatNumberGroup(Math.round(weekCycle.restKcal))}`}
-                      </Text>
-                    </View>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.ink1 }} />
+                    <Text style={{ fontSize: 12, color: C.ink2 }}>
+                      {`Training ${formatNumberGroup(Math.round(weekCycle.trainingKcal))}`}
+                    </Text>
                   </View>
-                </ScalePressable>
-              </Reveal>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.line }} />
+                    <Text style={{ fontSize: 12, color: C.ink2 }}>
+                      {`Rest ${formatNumberGroup(Math.round(weekCycle.restKcal))}`}
+                    </Text>
+                  </View>
+                </View>
+              </ScalePressable>
             ) : null}
 
-            <Reveal delay={45} style={styles.tileGrid}>
+            <View style={styles.tileGrid}>
               {macroTiles.map((t) => (
                 <ScalePressable
                   key={t.name}
@@ -582,54 +584,51 @@ export default function TodayScreen() {
                   </View>
                 </ScalePressable>
               ))}
-            </Reveal>
+            </View>
 
             {snapshot?.hasStepData ? (
-              <Reveal delay={90}>
-                <ScalePressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    stepsGoalReached
-                      ? `Steps ${formatNumberGroup(todayStepsCount)} of ${formatNumberGroup(Math.max(0, stepPlannedGoal))}, goal reached`
-                      : `Steps ${formatNumberGroup(todayStepsCount)} of ${formatNumberGroup(Math.max(0, stepPlannedGoal))}`
-                  }
-                  android_ripple={{ color: C.rippleDark }}
-                  scaleTo={0.985}
-                  onPress={() => {
-                    haptics.tap();
-                    router.push('/steps');
-                  }}
-                  style={styles.stepsCard}
-                >
-                  <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text style={{ fontSize: 17, flex: 1 }}>Steps</Text>
-                    <Text style={{ fontSize: 15 }}>
-                      {formatNumberGroup(todayStepsCount)}{' '}
-                      <Text style={{ color: C.ink2 }}>/ {formatNumberGroup(Math.max(0, stepPlannedGoal))}</Text>
-                    </Text>
-                    <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
-                  </View>
-                  <TickBar
-                    n={40}
-                    fraction={stepPlannedGoal > 0 ? todayStepsCount / stepPlannedGoal : 0}
-                    color={C.ember}
-                    width={318}
-                    height={12}
-                    strokeWidth={4}
-                    y1={2}
-                    y2={10}
-                    accessibilityLabel={stepsGoalReached ? 'Steps goal reached' : 'Steps progress'}
-                  />
-                  <Text style={{ fontSize: 13, color: C.ink2 }}>
-                    {stepsGoalReached
-                      ? stepCopy.reached
-                      : `${formatNumberGroup(Math.max(0, stepPlannedGoal - todayStepsCount))} steps to go.`}
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  stepsGoalReached
+                    ? `Steps ${formatNumberGroup(todayStepsCount)} of ${formatNumberGroup(Math.max(0, stepPlannedGoal))}, goal reached`
+                    : `Steps ${formatNumberGroup(todayStepsCount)} of ${formatNumberGroup(Math.max(0, stepPlannedGoal))}`
+                }
+                android_ripple={{ color: C.rippleDark }}
+                scaleTo={0.985}
+                onPress={() => {
+                  haptics.tap();
+                  router.push('/steps');
+                }}
+                style={styles.stepsCard}
+              >
+                <View style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Text style={{ fontSize: 17, flex: 1 }}>Steps</Text>
+                  <Text style={{ fontSize: 15 }}>
+                    {formatNumberGroup(todayStepsCount)}{' '}
+                    <Text style={{ color: C.ink2 }}>/ {formatNumberGroup(Math.max(0, stepPlannedGoal))}</Text>
                   </Text>
-                </ScalePressable>
-              </Reveal>
+                  <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+                </View>
+                <TickBar
+                  n={40}
+                  fraction={stepPlannedGoal > 0 ? todayStepsCount / stepPlannedGoal : 0}
+                  color={C.ember}
+                  width={318}
+                  height={12}
+                  strokeWidth={4}
+                  y1={2}
+                  y2={10}
+                  accessibilityLabel={stepsGoalReached ? 'Steps goal reached' : 'Steps progress'}
+                />
+                <Text style={{ fontSize: 13, color: C.ink2 }}>
+                  {stepsGoalReached
+                    ? stepCopy.reached
+                    : `${formatNumberGroup(Math.max(0, stepPlannedGoal - todayStepsCount))} steps to go.`}
+                </Text>
+              </ScalePressable>
             ) : null}
 
-            <Reveal delay={130}>
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel={lowCount > 0 ? `Micronutrients, ${lowCount} low: ${lowNames}` : 'Micronutrients'}
@@ -650,9 +649,7 @@ export default function TodayScreen() {
               ) : null}
               <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
             </ScalePressable>
-            </Reveal>
 
-            <Reveal delay={160}>
             <View style={styles.mealsHeader}>
               <Text style={{ fontSize: 26, letterSpacing: -0.5 }}>Meals</Text>
               <ScalePressable
@@ -671,15 +668,13 @@ export default function TodayScreen() {
                 </Text>
               </ScalePressable>
             </View>
-            </Reveal>
 
-            {MEAL_ORDER.map((meal, mealIdx) => {
+            {MEAL_ORDER.map((meal) => {
               const items = logs.filter((l) => l.meal === meal);
               const sub = sumLogs(items);
               if (items.length === 0) {
                 return (
-                  <Reveal key={meal} delay={190 + mealIdx * 35}>
-                  <View style={styles.emptyMeal}>
+                  <View key={meal} style={styles.emptyMeal}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <Text style={{ fontSize: 18 }}>{MEAL_NAMES[meal]}</Text>
                       <Text style={{ fontSize: 13, color: C.ink2 }}>Nothing logged</Text>
@@ -727,12 +722,10 @@ export default function TodayScreen() {
                       </ScalePressable>
                     </View>
                   </View>
-                  </Reveal>
                 );
               }
               return (
-                <Reveal key={meal} delay={190 + mealIdx * 35}>
-                <View style={styles.card}>
+                <View key={meal} style={styles.card}>
                   <View style={styles.mealHeader}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ fontSize: 20 }} numberOfLines={1}>
@@ -799,7 +792,6 @@ export default function TodayScreen() {
                     </SwipeRow>
                   ))}
                 </View>
-                </Reveal>
               );
             })}
           </>
@@ -834,20 +826,11 @@ export default function TodayScreen() {
         }}
         onClose={() => setDayOptionsOpen(false)}
       />
-      <Dock active="today" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: C.bgCanvas,
-  },
-  scroll: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
   todayButton: {
     minHeight: 48,
     justifyContent: 'center',
@@ -856,24 +839,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     overflow: 'hidden',
   },
-  headerRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
+  headerRow: { ...tabStyles.headerRow, gap: 8 },
   caption: {
     fontSize: 14,
     color: C.ink2,
   },
-  dateTitle: {
-    fontSize: 22,
-    fontWeight: '500',
-    letterSpacing: -0.4,
-  },
   card: {
-    backgroundColor: C.bgCard,
-    borderRadius: 30,
+    ...tabStyles.card,
     paddingVertical: 18,
     paddingHorizontal: 20,
   },
@@ -1021,14 +993,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   mealsHeader: {
-    height: 44,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 12,
   },
   pillWhite: {
-    height: 40,
+    minHeight: 48,
     paddingHorizontal: 16,
     borderRadius: 20,
     backgroundColor: C.bgCard,
@@ -1037,16 +1009,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   emptyMeal: {
-    backgroundColor: C.bgCard,
-    borderRadius: 30,
+    ...tabStyles.card,
     paddingVertical: 14,
     paddingHorizontal: 16,
     gap: 10,
   },
   mealBtn: {
     flex: 1,
-    height: 44,
-    borderRadius: 22,
+    minHeight: 48,
+    borderRadius: 24,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',

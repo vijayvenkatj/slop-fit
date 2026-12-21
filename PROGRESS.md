@@ -1,5 +1,7 @@
 # SlopFit — summary
 
+2026-12-21 — D1, F3, A1, S1. Today, Foods, Progress and Me share one dock, consistent headers and persistent tabs. Today and Progress share a daily read that expires on writes and day changes. On fitness_pixel10, switching tabs preserved yesterday, Recipes, the one-month chart and scroll position. Reselecting Progress returned to the top, Android Back returned to Today and + opened search (.verify/tabs-verify.sh, .verify/tabs-scroll.sh). TypeScript, 166 tests and the release build passed (.verify/tabs-clean.log).
+
 2026-12-21 — N5, C3, G4, G11, M1. Today now shares one adjustment across both cards. Change plan defers the decision until the phase save transaction. The log sheet and coach ignore invalid legacy starts consistently. Progress distinguishes a pending handoff from active maintenance, and date previews follow queued phases. Verified with 163 tests, typecheck and release build (.verify/verified-flow.log). On fitness_pixel10 the same day changed from 58 vs 97 to 58 in both places (.verify/flow-before.png, flow-after.png). Progress showed the active Maintain phase (.verify/flow-progress.png). A mocked Change plan press opened the editor without writing (.verify/check-change.cjs). Check-in save and phase boundary coverage is automated rather than a live check-in on the existing emulator plan.
 
 Lose plan fixes (2026-12-21): a Lose (or any) plan started before the first weigh-in no longer pins a zero start check-in, and legacy zero starts are ignored, so the first weigh-in personalises the plan instead of leaving default targets stuck. Weight-ended Lose phases now keep applying past their projected end date until the weight goal is actually reached; only weeks/date-ended phases stop at their calendar boundary. 158 Jest tests pass; strict TypeScript and release build are clean; `scripts/done.sh` exits 0.
@@ -35,7 +37,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Done. The five plan-flow fixes passed scripts/done.sh and the release is installed on fitness_pixel10.
+Done. The tab navigation changes passed scripts/done.sh and the release is installed on fitness_pixel10.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)

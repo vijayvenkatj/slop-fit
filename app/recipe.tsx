@@ -103,8 +103,7 @@ export default function RecipeScreen() {
       clear();
       haptics.confirm();
       showToast({ message: `Saved recipe ${savedName}` });
-      if (router.canDismiss()) router.dismissAll();
-      router.replace('/foods?tab=recipes' as never);
+      router.dismissTo({ pathname: '/foods', params: { tab: 'recipes' } });
     } catch {
       showToast({ message: 'Could not save recipe' });
     } finally {

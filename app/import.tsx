@@ -76,8 +76,7 @@ export default function ImportScreen() {
   };
 
   const done = () => {
-    if (router.canDismiss()) router.dismissAll();
-    router.replace('/foods' as never);
+    router.dismissTo({ pathname: '/foods', params: { tab: 'foods' } });
   };
 
   const summary = state

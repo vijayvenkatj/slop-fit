@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Dock } from '@/components/Dock';
+import { tabStyles } from '@/components/tabStyles';
 import { LogoMark, LogoWordmark } from '@/components/Logo';
 import { Segmented } from '@/components/Segmented';
 import { Icon, IconCircle, Text } from '@/components/ui';
@@ -10,7 +10,6 @@ import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { useToast } from '@/state/Toast';
 import { notifyDataChanged, onDataChanged } from '@/state/dataEvents';
-import { useTabBack } from '@/hooks/useTabBack';
 import * as haptics from '@/lib/haptics';
 import { formatKcal } from '@/lib/nutrition';
 import { formatShortDate, isValidDateKey, todayKey } from '@/lib/dates';
@@ -33,7 +32,8 @@ import { listFoods, clearAllData, exportBackupInput, getSetting, getTargets, res
 import { syncHealthConnectStepsWithPrompt } from '@/lib/healthConnect';
 
 export default function MeScreen() {
-  useTabBack();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const insets = useSafeAreaInsets();
   const { weightUnit, lengthUnit, hapticsEnabled, setWeightUnit, setLengthUnit, setHapticsEnabled, reload } =
     useSettings();
@@ -44,6 +44,8 @@ export default function MeScreen() {
   const [autoOverview, setAutoOverview] = useState<AutoBackupOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const [systemFeedback, setSystemFeedback] = useState<boolean | null>(null);
+  const focusedRef = useRef(false);
+  const dirtyRef = useRef(true);
 
   const load = useCallback(async () => {
     const [t, last, overview] = await Promise.all([
@@ -51,6 +53,7 @@ export default function MeScreen() {
       getSetting('lastBackup', null),
       getAutoBackupOverview(),
     ]);
+    dirtyRef.current = false;
     if (t) {
       setTargetSummary(
         `${formatKcal(t.kcal)} kcal · P ${Math.round(t.protein)} · C ${Math.round(t.carbs)} · F ${Math.round(t.fat)}`,
@@ -63,12 +66,25 @@ export default function MeScreen() {
     setSystemFeedback(haptics.systemFeedbackEnabled());
   }, []);
 
-  useEffect(() => onDataChanged(() => load().catch(() => {})), [load]);
-  useEffect(() => onAutoBackupChanged(() => load().catch(() => {})), [load]);
+  const onFreshData = useCallback(() => {
+    if (!focusedRef.current) {
+      dirtyRef.current = true;
+      return;
+    }
+    load().catch(() => {});
+  }, [load]);
+
+  useEffect(() => onDataChanged(onFreshData), [onFreshData]);
+  useEffect(() => onAutoBackupChanged(onFreshData), [onFreshData]);
 
   useFocusEffect(
     useCallback(() => {
-      load().catch(() => {});
+      focusedRef.current = true;
+      if (dirtyRef.current) load().catch(() => {});
+      return () => {
+        focusedRef.current = false;
+        setConfirmDelete(false);
+      };
     }, [load]),
   );
 
@@ -232,18 +248,19 @@ export default function MeScreen() {
   ];
 
   return (
-    <View style={styles.root}>
+    <View style={tabStyles.root}>
       <ScrollView
+        ref={scrollRef}
         style={{ marginTop: insets.top }}
         contentContainerStyle={[
-          styles.scroll,
+          tabStyles.scroll,
           { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerRow}>
+        <View style={tabStyles.headerRow}>
           <LogoMark size={34} />
-          <Text style={[styles.title, { marginLeft: 10 }]}>Me</Text>
+          <Text style={[tabStyles.title, { marginLeft: 10 }]}>Me</Text>
           <View style={{ flex: 1 }} />
           <LogoWordmark size={17} />
         </View>
@@ -310,7 +327,7 @@ export default function MeScreen() {
               ]}
               value={weightUnit}
               onChange={(v) => setWeightUnit(v).catch(() => {})}
-              height={44}
+              height={48}
               fontSize={14}
               style={{ width: 140 }}
             />
@@ -327,7 +344,7 @@ export default function MeScreen() {
               ]}
               value={lengthUnit}
               onChange={(v) => setLengthUnit(v).catch(() => {})}
-              height={44}
+              height={48}
               fontSize={14}
               style={{ width: 140 }}
             />
@@ -461,32 +478,13 @@ export default function MeScreen() {
           </Text>
         </Pressable>
       </ScrollView>
-      <Dock active="me" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: C.bgCanvas,
-  },
-  scroll: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  headerRow: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 26,
-    letterSpacing: -0.5,
-  },
   navCard: {
-    backgroundColor: C.bgCard,
-    borderRadius: 26,
+    ...tabStyles.card,
     paddingTop: 4,
     paddingBottom: 4,
     paddingLeft: 20,
@@ -500,8 +498,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   card: {
-    backgroundColor: C.bgCard,
-    borderRadius: 30,
+    ...tabStyles.card,
     paddingVertical: 18,
     paddingHorizontal: 20,
   },
@@ -518,17 +515,14 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   deleteBtn: {
+    ...tabStyles.button,
     alignSelf: 'center',
-    height: 44,
-    justifyContent: 'center',
     paddingHorizontal: 16,
   },
   testBtn: {
-    height: 36,
+    ...tabStyles.button,
     paddingHorizontal: 14,
-    borderRadius: 18,
+    borderRadius: 24,
     backgroundColor: C.bgSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

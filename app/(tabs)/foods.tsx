@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -7,9 +7,9 @@ import {
   View,
   type ListRenderItemInfo,
 } from 'react-native';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Dock } from '@/components/Dock';
+import { tabStyles } from '@/components/tabStyles';
 import { Segmented } from '@/components/Segmented';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -18,7 +18,6 @@ import { useRecipeDraft } from '@/state/RecipeDraft';
 import * as haptics from '@/lib/haptics';
 import { onDataChanged } from '@/state/dataEvents';
 import { resolveFoodsSync, resolveRecipesSync } from '@/state/libraryCache';
-import { useTabBack } from '@/hooks/useTabBack';
 import { exportFoodsCSV } from '@/lib/csv';
 import {
   kcalLabel,
@@ -96,7 +95,8 @@ const FoodRow = React.memo(function FoodRow({
 });
 
 export default function FoodsScreen() {
-  useTabBack();
+  const listRef = useRef<FlatList<LibraryRow>>(null);
+  useScrollToTop(listRef);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'foods' | 'recipes'>(params.tab === 'recipes' ? 'recipes' : 'foods');
@@ -105,6 +105,7 @@ export default function FoodsScreen() {
   const [exporting, setExporting] = useState(false);
   const { showToast } = useToast();
   const { startNew } = useRecipeDraft();
+  const hasFocused = useRef(false);
 
   const reload = useCallback(() => {
     const next = safeResolveLibrary();
@@ -117,9 +118,20 @@ export default function FoodsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!hasFocused.current) {
+        hasFocused.current = true;
+        return;
+      }
       reload();
     }, [reload]),
   );
+
+  useEffect(() => {
+    if (params.tab !== 'foods' && params.tab !== 'recipes') return;
+    setTab(params.tab);
+    setQuery('');
+    router.setParams({ tab: undefined });
+  }, [params.tab]);
 
   const active = tab === 'foods' ? library.foods : library.recipes;
   const activeRows: LibraryRow[] = useMemo(
@@ -179,8 +191,9 @@ export default function FoodsScreen() {
   );
 
   return (
-    <View style={styles.root}>
+    <View style={tabStyles.root}>
       <FlatList
+        ref={listRef}
         style={{ flex: 1, marginTop: insets.top }}
         contentContainerStyle={[
           styles.scroll,
@@ -196,8 +209,8 @@ export default function FoodsScreen() {
         windowSize={7}
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 12 }}>
-            <View style={styles.headerRow}>
-              <Text style={styles.title}>Foods</Text>
+            <View style={tabStyles.headerRow}>
+              <Text style={tabStyles.title}>Foods</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tab === 'foods' ? 'New food' : 'New recipe'}
@@ -280,36 +293,20 @@ export default function FoodsScreen() {
           </View>
         }
       />
-      <Dock active="foods" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: C.bgCanvas,
-  },
   scroll: {
     paddingHorizontal: 16,
   },
-  headerRow: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    fontSize: 26,
-    letterSpacing: -0.5,
-  },
   newBtn: {
-    height: 44,
+    ...tabStyles.button,
     paddingHorizontal: 16,
-    borderRadius: 22,
+    borderRadius: 24,
     backgroundColor: C.ink1,
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
   },
   filterRow: {
@@ -329,8 +326,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   listCard: {
-    backgroundColor: C.bgCard,
-    borderRadius: 26,
+    ...tabStyles.card,
     paddingLeft: 20,
     paddingRight: 8,
   },
@@ -344,12 +340,12 @@ const styles = StyleSheet.create({
     backgroundColor: C.bgCard,
   },
   rowFirst: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
   rowLast: {
-    borderBottomLeftRadius: 26,
-    borderBottomRightRadius: 26,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
   },
   rowLine: {
     borderBottomWidth: 1,
@@ -368,13 +364,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   footerBtn: {
+    ...tabStyles.button,
     flex: 1,
-    height: 52,
-    borderRadius: 26,
+    borderRadius: 24,
     backgroundColor: C.bgCard,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 8,
   },
 });

@@ -1,4 +1,5 @@
 import type { LogEntry } from '@/lib/logs';
+import { invalidateTabCoachSnapshot } from './tabSnapshotCache';
 
 export type DataChange =
   | { type: 'logAdded'; entry: LogEntry }
@@ -20,6 +21,7 @@ export function onDataChanged(listener: Listener): () => void {
 }
 
 export function notifyDataChanged(change: DataChange = { type: 'default' }): void {
+  invalidateTabCoachSnapshot();
   for (const listener of [...listeners]) {
     try {
       listener(change);

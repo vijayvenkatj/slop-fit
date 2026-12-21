@@ -1,18 +1,18 @@
 import { transitionMessage } from '@/lib/coach/flow';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useScrollToTop, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { Dock } from '@/components/Dock';
+import { tabStyles } from '@/components/tabStyles';
 import { TickBar } from '@/components/TickBar';
 import { Sparkline } from '@/components/Sparkline';
-import { GrowBar, PopIn, Reveal, ScalePressable } from '@/components/motion';
+import { GrowBar, PopIn, ScalePressable } from '@/components/motion';
 import { Icon, IconCircle, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { useSettings } from '@/state/Settings';
 import { onDataChanged } from '@/state/dataEvents';
-import { useTabBack } from '@/hooks/useTabBack';
+import { loadTabCoachSnapshot } from '@/state/tabSnapshotCache';
 import * as haptics from '@/lib/haptics';
 import {
   dailyKcalTrend,
@@ -27,8 +27,7 @@ import {
 import { nutrientName, nutrientUnit, formatKcal, formatWeight } from '@/lib/nutrition';
 import { cmToDisplay, formatSigned, kgToDisplay, weightSeries, type WeightRange } from '@/lib/weight';
 import { addDaysKey, daysBetween, todayKey, formatWeekLabel, formatShortDate } from '@/lib/dates';
-import type { LogEntry, Targets } from '@/lib/logs';
-import { loadCoachSnapshot, type CoachSnapshot, type GoalSnapshot } from '@/db/coach';
+import type { CoachSnapshot, GoalSnapshot } from '@/db/coach';
 import type { AdherenceWeek, BodyRow, StepChartData } from '@/lib/coach/metrics';
 import { goalSummary } from '@/lib/coach/goalSummary';
 import { formatNumberGroup } from '@/lib/coach/words';
@@ -225,7 +224,7 @@ function CoachWeightCard({ snapshot, weightUnit }: { snapshot: CoachSnapshot; we
     <View style={[styles.card, { paddingVertical: 18, paddingHorizontal: 20, paddingBottom: 20, gap: 12 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={{ fontSize: 20 }}>Weight</Text>
-        <View style={{ height: 36, padding: 3, borderRadius: 18, backgroundColor: C.bgSunken, flexDirection: 'row', gap: 2 }}>
+        <View style={{ minHeight: 48, paddingHorizontal: 3, borderRadius: 24, backgroundColor: C.bgSunken, flexDirection: 'row', gap: 2 }}>
           {COACH_RANGES.map((r) => {
             const active = rangeKey === r.key;
             return (
@@ -241,8 +240,9 @@ function CoachWeightCard({ snapshot, weightUnit }: { snapshot: CoachSnapshot; we
                   }
                 }}
                 style={{
-                  width: 40,
-                  borderRadius: 15,
+                  minWidth: 48,
+                  minHeight: 48,
+                  borderRadius: 24,
                   backgroundColor: active ? C.bgCard : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -430,7 +430,7 @@ function CoachBodyCard({
   if (visible.length === 0) return null;
   const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
   return (
-    <View style={{ backgroundColor: C.bgCard, borderRadius: 30, paddingHorizontal: 20, paddingVertical: 6 }}>
+    <View style={{ ...tabStyles.card, paddingHorizontal: 20, paddingVertical: 6 }}>
       {visible.map((r, idx) => {
         const isWaist = r.key === 'waist';
         const vals = r.values.map((v) => (isWaist ? cmToDisplay(v.value, lengthUnit) : v.value));
@@ -486,39 +486,39 @@ const RANGE_LABELS: Record<WeightRange, string> = {
 const RANGE_ORDER: WeightRange[] = ['7', '30', '90', 'all'];
 
 export default function ProgressScreen() {
-  useTabBack();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const insets = useSafeAreaInsets();
   const { weightUnit, lengthUnit } = useSettings();
   const [range, setRange] = useState<WeightRange>('30');
   const [snapshot, setSnapshot] = useState<CoachSnapshot | null>(null);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [weights, setWeights] = useState<{ date: string; kg: number }[]>([]);
-  const [targets, setTargets] = useState<Targets | null>(null);
-  const [loaded, setLoaded] = useState(false);
   const [showAllGaps, setShowAllGaps] = useState(false);
-
-  const loadAll = useCallback(async (active: () => boolean = () => true) => {
-    const snap = await loadCoachSnapshot(todayKey());
-    if (!active()) return;
-    setSnapshot(snap);
-    setLogs(snap.logs);
-    setWeights(snap.weights);
-    setTargets(snap.todayTargets.targets);
-    setLoaded(true);
-  }, []);
-
-  useEffect(() => onDataChanged(() => loadAll().catch(() => {})), [loadAll]);
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      loadAll(() => active).catch(() => {});
-      return () => {
-        active = false;
+      let revision = 0;
+      const refresh = () => {
+        const request = ++revision;
+        loadTabCoachSnapshot(todayKey()).then(next => {
+          if (request === revision) setSnapshot(next);
+        }).catch(() => {});
       };
-    }, [loadAll]),
+      refresh();
+      const unsubscribe = onDataChanged(refresh);
+      const foreground = AppState.addEventListener('change', state => {
+        if (state === 'active') refresh();
+      });
+      return () => {
+        revision++;
+        unsubscribe();
+        foreground.remove();
+      };
+    }, []),
   );
 
+  const logs = snapshot?.logs ?? [];
+  const weights = snapshot?.weights ?? [];
+  const targets = snapshot?.todayTargets.targets;
   const today = todayKey();
   const series = useMemo(() => weightSeries(weights, range, today), [weights, range, today]);
   const avgs = useMemo(() => macroAverages(logs, today, 7), [logs, today]);
@@ -652,17 +652,18 @@ export default function ProgressScreen() {
   const targetY = targetKcal > 0 ? yForKcal(targetKcal) : null;
 
   return (
-    <View style={styles.root}>
+    <View style={tabStyles.root}>
       <ScrollView
+        ref={scrollRef}
         style={{ marginTop: insets.top }}
         contentContainerStyle={[
-          styles.scroll,
+          tabStyles.scroll,
           { paddingTop: 16, paddingBottom: 96 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
-          <Text style={styles.title}>Progress</Text>
+          <Text style={tabStyles.title}>Progress</Text>
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="Log weight"
@@ -677,92 +678,71 @@ export default function ProgressScreen() {
           </ScalePressable>
         </View>
 
-        {!loaded ? null : (
+        {!snapshot ? null : (
           <>
-            {snapshot ? (
-              <>
-                <Reveal delay={0}>
-                  <GoalCard
-                    snapshot={snapshot}
-                    goal={snapshot.goal}
-                    weightUnit={weightUnit}
-                    onPress={() => {
-                      haptics.tap();
-                      if (snapshot.activePlan) router.push('/plan');
-                      else router.push('/goal');
-                    }}
-                  />
-                </Reveal>
+            <GoalCard
+              snapshot={snapshot}
+              goal={snapshot.goal}
+              weightUnit={weightUnit}
+              onPress={() => {
+                haptics.tap();
+                if (snapshot.activePlan) router.push('/plan');
+                else router.push('/goal');
+              }}
+            />
 
-                <Reveal delay={40}>
-                  <CoachWeightCard snapshot={snapshot} weightUnit={weightUnit} />
-                </Reveal>
+            <CoachWeightCard snapshot={snapshot} weightUnit={weightUnit} />
 
-                <Reveal delay={70}>
-                  <ScalePressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Daily burn ${formatNumberGroup(snapshot.burnDisplay)} kcal`}
-                    android_ripple={{ color: C.rippleDark }}
-                    scaleTo={0.985}
-                    onPress={() => {
-                      haptics.tap();
-                      router.push('/burn');
-                    }}
-                    style={{
-                      minHeight: 72,
-                      backgroundColor: C.bgCard,
-                      borderRadius: 26,
-                      paddingVertical: 12,
-                      paddingLeft: 20,
-                      paddingRight: 16,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: 17 }}>Daily burn</Text>
-                      <Text style={{ fontSize: 13, color: C.ink2 }}>What you burn on an average day</Text>
-                    </View>
-                    <Text style={{ fontSize: 17 }}>
-                      {formatNumberGroup(snapshot.burnDisplay)}{' '}
-                      <Text style={{ fontSize: 13, color: C.ink2 }}>kcal</Text>
-                    </Text>
-                    <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
-                  </ScalePressable>
-                </Reveal>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel={`Daily burn ${formatNumberGroup(snapshot.burnDisplay)} kcal`}
+              android_ripple={{ color: C.rippleDark }}
+              scaleTo={0.985}
+              onPress={() => {
+                haptics.tap();
+                router.push('/burn');
+              }}
+              style={{
+                minHeight: 72,
+                backgroundColor: C.bgCard,
+                borderRadius: 26,
+                paddingVertical: 12,
+                paddingLeft: 20,
+                paddingRight: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 17 }}>Daily burn</Text>
+                <Text style={{ fontSize: 13, color: C.ink2 }}>What you burn on an average day</Text>
+              </View>
+              <Text style={{ fontSize: 17 }}>
+                {formatNumberGroup(snapshot.burnDisplay)}{' '}
+                <Text style={{ fontSize: 13, color: C.ink2 }}>kcal</Text>
+              </Text>
+              <Icon name="chevronRight" size={18} color={C.ink1} strokeWidth={1.8} />
+            </ScalePressable>
 
-                <Reveal delay={100}>
-                  <CoachThisWeekCard week={snapshot.thisWeek} />
-                </Reveal>
+            <CoachThisWeekCard week={snapshot.thisWeek} />
 
-                {snapshot.hasStepData ? (
-                  <Reveal delay={130}>
-                    <CoachStepsCard
-                      chart={snapshot.stepsChart}
-                      onPress={() => {
-                        haptics.tap();
-                        router.push('/steps');
-                      }}
-                    />
-                  </Reveal>
-                ) : null}
-
-                <Reveal delay={160}>
-                  <CoachBodyCard
-                    rows={snapshot.bodyRows}
-                    lengthUnit={lengthUnit}
-                    onPress={() => router.push('/body')}
-                  />
-                </Reveal>
-
-                <Text style={{ fontSize: 13, color: C.ink2, paddingHorizontal: 8 }}>
-                  The v1 weight log and body history follow below.
-                </Text>
-              </>
+            {snapshot.hasStepData ? (
+              <CoachStepsCard
+                chart={snapshot.stepsChart}
+                onPress={() => {
+                  haptics.tap();
+                  router.push('/steps');
+                }}
+              />
             ) : null}
 
-            <Reveal delay={50}>
+            <CoachBodyCard
+              rows={snapshot.bodyRows}
+              lengthUnit={lengthUnit}
+              onPress={() => router.push('/body')}
+            />
+
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <IconCircle name="flame" size={44} iconSize={20} />
@@ -841,9 +821,7 @@ export default function ProgressScreen() {
                 </>
               )}
             </View>
-            </Reveal>
 
-            <Reveal delay={100}>
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <IconCircle name="bars" size={44} iconSize={20} />
@@ -893,9 +871,7 @@ export default function ProgressScreen() {
                 );
               })}
             </View>
-            </Reveal>
 
-            <Reveal delay={150}>
             <View style={[styles.card, { gap: 10 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 22 }}>Calories by week</Text>
@@ -945,9 +921,7 @@ export default function ProgressScreen() {
                 ))}
               </View>
             </View>
-            </Reveal>
 
-            <Reveal delay={200}>
             <View style={[styles.card, { gap: 14 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 22 }}>Micronutrient gaps</Text>
@@ -1016,9 +990,7 @@ export default function ProgressScreen() {
                 </>
               )}
             </View>
-            </Reveal>
 
-            <Reveal delay={250}>
             <View style={[styles.card, { gap: 10 }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 16 }}>Days logged</Text>
@@ -1062,104 +1034,74 @@ export default function ProgressScreen() {
                 A day counts when at least one food is logged.
               </Text>
             </View>
-            </Reveal>
 
-            <Reveal delay={280}>
-              <View style={[styles.card, { gap: 8 }]}>
-                <Text style={{ fontSize: 20 }}>Check-in history</Text>
-                {snapshot &&
-                snapshot.checkins.filter((c) => c.decision === 'use' || c.decision === 'keep' || c.decision === 'change')
-                  .length > 0 ? (
-                  [...snapshot.checkins]
-                    .filter((c) => c.decision === 'use' || c.decision === 'keep' || c.decision === 'change')
-                    .sort((a, b) => b.date.localeCompare(a.date))
-                    .map((c, idx) => {
-                      const decisionWord =
-                        c.decision === 'use' ? 'Used new targets' : c.decision === 'keep' ? 'Kept targets' : 'Changed plan';
-                      const burnValue = c.proposed?.burnNew ?? c.eUsed;
-                      const kcalValue = c.applied?.targets?.kcal ?? c.proposed?.newTargets?.kcal;
-                      const split = c.proposed?.split ?? null;
-                      return (
-                        <View
-                          key={c.date}
-                          style={{
-                            minHeight: 48,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 10,
-                            borderTopWidth: idx === 0 ? 0 : 1,
-                            borderTopColor: C.line,
-                          }}
-                        >
-                          <View style={{ flex: 1, gap: 1 }}>
-                            <Text style={{ fontSize: 15 }}>{formatShortDate(c.date)}</Text>
-                            <Text style={{ fontSize: 12, color: C.ink2 }}>
-                              {decisionWord}
-                              {burnValue != null ? ` · daily burn ${formatNumberGroup(Math.round(burnValue))} kcal` : ''}
-                              {kcalValue != null ? ` · ${formatNumberGroup(Math.round(kcalValue))} kcal a day` : ''}
-                              {split
-                                ? ` · training ${formatNumberGroup(split.trainNew.kcal)} kcal, rest ${formatNumberGroup(split.restNew.kcal)} kcal`
-                                : ''}
-                            </Text>
-                          </View>
+            <View style={[styles.card, { gap: 8 }]}>
+              <Text style={{ fontSize: 20 }}>Check-in history</Text>
+              {snapshot &&
+              snapshot.checkins.filter((c) => c.decision === 'use' || c.decision === 'keep' || c.decision === 'change')
+                .length > 0 ? (
+                [...snapshot.checkins]
+                  .filter((c) => c.decision === 'use' || c.decision === 'keep' || c.decision === 'change')
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .map((c, idx) => {
+                    const decisionWord =
+                      c.decision === 'use' ? 'Used new targets' : c.decision === 'keep' ? 'Kept targets' : 'Changed plan';
+                    const burnValue = c.proposed?.burnNew ?? c.eUsed;
+                    const kcalValue = c.applied?.targets?.kcal ?? c.proposed?.newTargets?.kcal;
+                    const split = c.proposed?.split ?? null;
+                    return (
+                      <View
+                        key={c.date}
+                        style={{
+                          minHeight: 48,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          borderTopWidth: idx === 0 ? 0 : 1,
+                          borderTopColor: C.line,
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 1 }}>
+                          <Text style={{ fontSize: 15 }}>{formatShortDate(c.date)}</Text>
+                          <Text style={{ fontSize: 12, color: C.ink2 }}>
+                            {decisionWord}
+                            {burnValue != null ? ` · daily burn ${formatNumberGroup(Math.round(burnValue))} kcal` : ''}
+                            {kcalValue != null ? ` · ${formatNumberGroup(Math.round(kcalValue))} kcal a day` : ''}
+                            {split
+                              ? ` · training ${formatNumberGroup(split.trainNew.kcal)} kcal, rest ${formatNumberGroup(split.restNew.kcal)} kcal`
+                              : ''}
+                          </Text>
                         </View>
-                      );
-                    })
-                ) : (
-                  <Text style={{ fontSize: 14, color: C.ink2 }}>
-                    No check-ins yet. Your weekly check-in appears on Today.
-                  </Text>
-                )}
-              </View>
-            </Reveal>
+                      </View>
+                    );
+                  })
+              ) : (
+                <Text style={{ fontSize: 14, color: C.ink2 }}>
+                  No check-ins yet. Your weekly check-in appears on Today.
+                </Text>
+              )}
+            </View>
           </>
         )}
       </ScrollView>
-      <Dock active="progress" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: C.bgCanvas,
-  },
-  scroll: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  headerRow: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    fontSize: 26,
-    letterSpacing: -0.5,
-  },
+  headerRow: { ...tabStyles.headerRow, gap: 8 },
   logWeightBtn: {
-    height: 44,
+    minHeight: 48,
     paddingHorizontal: 16,
-    borderRadius: 22,
+    borderRadius: 24,
     backgroundColor: C.ink1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
-    backgroundColor: C.bgCard,
-    borderRadius: 30,
+    ...tabStyles.card,
     paddingVertical: 18,
     paddingHorizontal: 20,
     gap: 12,
-  },
-  smallPill: {
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: C.bgSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

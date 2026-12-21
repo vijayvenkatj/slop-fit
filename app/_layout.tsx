@@ -65,6 +65,7 @@ export default function RootLayout() {
                   animation: 'default',
                 }}
               >
+                <Stack.Screen name="(tabs)" />
                 <Stack.Screen
                   name="log"
                   options={{
