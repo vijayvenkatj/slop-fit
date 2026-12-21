@@ -157,32 +157,35 @@ export default function GoalScreen() {
         params,
       };
       await createPlan('My plan', [phase]);
-      // Pin the first week's estimate so targets stay put until the first check-in.
-      await saveCheckin({
-        date: snapshot.today,
-        eFormula: snapshot.burn.formula,
-        eObserved: snapshot.burn.observed,
-        eUsed: snapshot.burnDisplay,
-        confidence: snapshot.burn.confidence,
-        countedDays: snapshot.burn.countedDays,
-        weighIns: snapshot.burn.weighIns,
-        trendStart: snapshot.burn.trendStart,
-        trendEnd: snapshot.burn.trendEnd,
-        proposed: null,
-        decision: 'start',
-        applied: {
-          appliedFrom: snapshot.today,
+      // Pin the first week's estimate once a weigh-in exists. Without one the
+      // plan starts on the live burn so the first weigh-in personalises targets.
+      if (hasWeight && snapshot.burnDisplay > 0) {
+        await saveCheckin({
+          date: snapshot.today,
+          eFormula: snapshot.burn.formula,
+          eObserved: snapshot.burn.observed,
           eUsed: snapshot.burnDisplay,
-          targets: preview?.base
-            ? {
-                kcal: preview.base.kcal,
-                protein: preview.base.protein,
-                carbs: preview.base.carbs,
-                fat: preview.base.fat,
-              }
-            : undefined,
-        },
-      });
+          confidence: snapshot.burn.confidence,
+          countedDays: snapshot.burn.countedDays,
+          weighIns: snapshot.burn.weighIns,
+          trendStart: snapshot.burn.trendStart,
+          trendEnd: snapshot.burn.trendEnd,
+          proposed: null,
+          decision: 'start',
+          applied: {
+            appliedFrom: snapshot.today,
+            eUsed: snapshot.burnDisplay,
+            targets: preview?.base
+              ? {
+                  kcal: preview.base.kcal,
+                  protein: preview.base.protein,
+                  carbs: preview.base.carbs,
+                  fat: preview.base.fat,
+                }
+              : undefined,
+          },
+        });
+      }
       notifyDataChanged();
       haptics.confirm();
       if (openPlan) {

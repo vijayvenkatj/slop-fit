@@ -359,7 +359,11 @@ export function timelinePhaseForDate(timeline: PlanTimeline, date: string): Time
     if (item.ended && item.actualEndDate) {
       if (date >= item.startDate && date <= item.actualEndDate) return item;
     } else if (item === timeline.current) {
-      if (date >= item.startDate && (!item.estimatedEndDate || date <= item.estimatedEndDate)) return item;
+      // A weight-ended phase has no calendar boundary; its estimated end is only
+      // a projection and the phase keeps running until the trend reaches the goal.
+      const withinEstimated =
+        item.endReason === 'weight' || !item.estimatedEndDate || date <= item.estimatedEndDate;
+      if (date >= item.startDate && withinEstimated) return item;
     }
   }
   return null;

@@ -970,7 +970,13 @@ export async function loadCoachSnapshot(today: string = todayKey()): Promise<Coa
   const split = burnSplit(burn.blended, trendKg, burn.averageSteps, profile.kcalPerStepKg, burn.hasStepData);
   const orderedCheckins = [...checkins].sort((a, b) => a.date.localeCompare(b.date));
   const appliedCheckins = orderedCheckins
-    .filter((c) => c.decision && appliedFromOf(c))
+    .filter((c) => {
+      if (!c.decision || !appliedFromOf(c)) return false;
+      const e = eUsedOf(c);
+      // Legacy starts before the first weigh-in stored 0; ignore them so the
+      // first real weigh-in drives the plan instead of pinning zero forever.
+      return c.decision !== 'start' || (e !== null && e > 0);
+    })
     .sort((a, b) => appliedFromOf(a)!.localeCompare(appliedFromOf(b)!));
   const lastAppliedCheckin = appliedCheckins.length ? appliedCheckins[appliedCheckins.length - 1] : null;
   const lastAppliedE = lastAppliedCheckin ? eUsedOf(lastAppliedCheckin) : null;

@@ -606,6 +606,18 @@ describe('coach plans and phases (G2, G4, G5, G11, M5)', () => {
     expect(shifts.has('2026-12-14')).toBe(false);
   });
 
+  it('keeps a weight-ended Lose phase active past its projected end date', () => {
+    const plan: Plan = {
+      name: 'Plan',
+      active: true,
+      phases: [phase({ position: 0, mode: 'cut', startDate: '2026-11-02', endWeightKg: 78, params: { rate: 0.5 } })],
+    };
+    const timeline = resolvePlanTimeline(plan, series, '2026-11-20');
+    expect(timeline.current?.phase.mode).toBe('cut');
+    expect(timeline.current?.endReason).toBe('weight');
+    expect(timelinePhaseForDate(timeline, '2027-06-01')?.phase.mode).toBe('cut');
+  });
+
   it('does not extend the current phase into dates after its estimated end', () => {
     const plan: Plan = {
       name: 'Plan',
