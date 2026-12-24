@@ -1,3 +1,12 @@
+## v4 roles
+
+- You (Astra): plan, write briefs, delegate, check results, keep PROGRESS.md up to date. Never write or edit app code, tests or config, not even a one-line fix. Every fix goes to a DeepSeek worker. This overrides any advice to fix small findings yourself.
+- Workers: DeepSeek only, through T3's delegate_task. Provider "opencode", model "opencode-go/deepseek-v4.1-flash", variant "high". Don't use native subagents or any other model.
+- Call orchestrator_capabilities once, with search "deepseek", before the first delegate. If that exact model is missing or fails to start, stop and tell me. Don't switch models or do the work yourself.
+- Run one worker at a time. They share one checkout and one emulator. Don't poll; follow the "next" that delegate_task returns.
+
+The capability check is complete. Verify each diff, privacy, types, tests and applicable screens independently before ticking IDs. The real file and reference stay in ignored .verify/v4/. No package 3 until X4 and X5 match Test numbers and data.json.
+
 # SlopFit — summary
 
 2026-12-21 — D1, F3, A1, S1. Today, Foods, Progress and Me share one dock, consistent headers and persistent tabs. Today and Progress share a daily read that expires on writes and day changes. On fitness_pixel10, switching tabs preserved yesterday, Recipes, the one-month chart and scroll position. Reselecting Progress returned to the top, Android Back returned to Today and + opened search (.verify/tabs-verify.sh, .verify/tabs-scroll.sh). TypeScript, 166 tests and the release build passed (.verify/tabs-clean.log).
@@ -37,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Done. The tab navigation changes passed scripts/done.sh and the release is installed on fitness_pixel10.
+Package 1 (X4). Review the DeepSeek parser and score commit against c0a4113 and the spec, run npx tsc --noEmit and npx jest --ci independently, then record evidence before delegating package 2 (X5).
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -150,6 +159,24 @@ Done. The tab navigation changes passed scripts/done.sh and the release is insta
 - [x] B6 Cycling is on per phase by default, off for PSMF and Manual; Edit phase › More options has the switch (evidence: training.test.ts confirms normalizePhaseParams cycling true for cut/maintain/gain/diet break, false for PSMF/manual, explicit PSMF on allowed, cyclingInEffect starts switch tomorrow (off today, off tomorrow); Edit phase More options .verify/v2-phase.png now has Training and rest days row On opening On/Off choice (hidden while no training days set) verified on emulator at 10:24 Dec28)
 - [x] B10 Check-in Next week shows training and rest targets as old → new and the week average; adherence uses each day's own target (evidence: .verify/v3-checkin.png shows Next week 2,450 a day on average was 2,430; Training days 2,700 was 2,670 · 4 days; Rest days 2,120 was 2,110 · 3 days; Protein, Carbs training 373→381, Carbs rest 233→236, Fat rows; "Training days: Mon, Tue, Thu, Fri. Steps over 10,000 still add on top."; buttons Use new targets / Keep old / Change plan; Use applied and Check-in history read "training 2,700 kcal, rest 2,120 kcal"; adherence M4 judges each day against targetsForDate own target)
 - [x] H15 Day swapped between training and rest (and its Undo) (evidence: haptics 12-28 10:02:46.759 | performHapticFeedback(constant=16): ViewRootImpl#performHapticFeedback | Prebaked=CLICK(MEDIUM, with fallback) finished 149 ms on Make today a rest day; 12-28 10:02:48.483 | same constant=16 Confirm finished 102 ms on Undo, no cancelled tap after Toast silentAction; scroll and reopen added 0 app haptic lines; haptics.test.ts routes H15 daySwapped)
+
+## v4 strength
+- [ ] X4 CSV parsing, lift kinds and set scores
+- [ ] X5 Comparisons, groups, headline, line, new bests, load and sentence
+- [ ] X1 File picker and import preview
+- [ ] X2 Atomic replacement and fewer-workout confirmation
+- [ ] X3 Storage and lift sessions
+- [ ] X6 Body and Strength switch
+- [ ] X7 Strength overview
+- [ ] X8 Lift detail
+- [ ] X9 All lifts
+- [ ] X11 Training load
+- [ ] X10 Strength and weight
+- [ ] X12 Empty and edge states
+- [ ] X14 Pounds, large text, accessibility and backup
+- [ ] X13 Release speed and lazy loading
+
+After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sweep with 82.6 kg before comparison. Run scripts/done.sh.
 
 ## Blocked
 
