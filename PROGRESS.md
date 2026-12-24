@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 1 (X4). Review the DeepSeek parser and score commit against c0a4113 and the spec, run npx tsc --noEmit and npx jest --ci independently, then record evidence before delegating package 2 (X5).
+X4 correction 1. Review the DeepSeek fix after 883a149 for zero added kg on a single rep and invalid month input. Rerun npx tsc --noEmit and npx jest --ci including the local reference test. Tick X4 only after review, then delegate X5. Initial review of 883a149 passed types and 181 tests but found the score regression in the test expectation.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -181,6 +181,7 @@ After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sw
 ## Blocked
 
 ## Spec questions
+- X4. The written formula and ref.py score a single rep with blank added weight as 0 kg. The reference excludes nonpositive scores from best comparisons. Preserve the raw zero score and exclude it from positive comparisons so it never becomes a divisor.
 - Search follows the later logging redesign. Recent and Frequent are separate, meal-specific groups. An item appears only once.
 - `decisions.tsv` and `.verify/` are gitignored per AGENTS.md; screenshots and pulled backup files live in `.verify/` on this machine.
 - H9 says one LOW_TICK per lit tick; 29 sequential primitives lasted 7.8 s on the emulator and cancelled the H4 confirm click. The native composition now ramps at most 8 ticks (0.3→0.5, ~0.9 s) and starts 170 ms after the log so confirm finishes first, keeping H9 synced to the gauge animation without a long buzz.
