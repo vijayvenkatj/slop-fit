@@ -16,6 +16,7 @@ import {
 import { buildTrainingLoad } from './load';
 import {
   analyzeStrength,
+  bestOf90AtSorted,
   earliestWorkoutDate,
   firstComparisonDate,
   groupLiftSessions,
@@ -430,6 +431,15 @@ function formatNewBestRow(row: NewBest): StrengthNewBestRow {
   };
 }
 
+function lastStoppedBest(sessions: readonly LiftSession[]): LiftSession | null {
+  for (let i = sessions.length - 1; i >= 0; i--) {
+    const score = sessions[i].score;
+    if (score === null || !Number.isFinite(score) || score <= 0) continue;
+    return bestOf90AtSorted(sessions, sessions[i].date);
+  }
+  return null;
+}
+
 export function buildStrengthOverview(
   input: StrengthOverviewInput,
   options: StrengthOverviewOptions = {},
@@ -464,14 +474,14 @@ export function buildStrengthOverview(
     const spark = buildSparklineModel(line, lineStart, anchor);
     const { name } = splitExerciseName(lift.exercise);
     const stopped = lift.status === 'stopped';
-    const display = lift.now ?? (stopped ? lift.ever : null);
+    const display = stopped ? lastStoppedBest(sessions) : lift.now;
     const bestSet = display
       ? formatBestSet(lift.kind, display.weightKg, display.reps, display.seconds)
       : '—';
     const scoreText = display ? formatScoreValue(lift.kind, display.score) : '—';
     let changeText = formatLiftChange(lift);
     if (comparison === 'waiting' && !stopped) changeText = '';
-    const atBestEver = lift.atBestEver && spark.end !== null;
+    const atBestEver = !stopped && lift.atBestEver && spark.end !== null;
     let aria: string;
     if (comparison === 'waiting') {
       aria =

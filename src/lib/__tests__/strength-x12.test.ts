@@ -285,6 +285,38 @@ describe('X12 comparison boundaries', () => {
     expect(detail.scoreValue).toBe('120');
   });
 
+  it('shows a stopped lift’s last best of 90 days, not its lifetime record', () => {
+    const anchor = '2026-12-23';
+    const sessions = [
+      session(OHP, '2025-01-01', 300, { weightKg: 300, reps: 1 }),
+      session(OHP, '2025-07-15', 220, { weightKg: 220, reps: 1 }),
+      session(OHP, '2025-09-01', 180, { weightKg: 180, reps: 1 }),
+    ];
+    const o = overview(sessions, anchor, '2025-01-01');
+    expect(o.comparison).toBe('year');
+    expect(o.headline).toBeNull();
+    const stopped = o.mainRows.find((row) => row.name === 'Overhead Press')!;
+    expect(stopped.bestSet).toBe('220 kg × 1');
+    expect(stopped.scoreText).toBe('220 kg');
+    expect(stopped.changeText).toBe('Stopped');
+    expect(stopped.atBestEver).toBe(false);
+    expect(stopped.aria).toBe('Overhead Press, last best 220 kg, Stopped');
+  });
+
+  it('shows a dash for a stopped lift with no usable score', () => {
+    const anchor = '2026-12-23';
+    const sessions = [
+      session(OHP, '2025-01-01', 0, { weightKg: null, reps: 8 }),
+    ];
+    const o = overview(sessions, anchor, '2025-01-01');
+    const stopped = o.mainRows.find((row) => row.name === 'Overhead Press')!;
+    expect(stopped.bestSet).toBe('—');
+    expect(stopped.scoreText).toBe('—');
+    expect(stopped.changeText).toBe('Stopped');
+    expect(stopped.atBestEver).toBe(false);
+    expect(stopped.aria).toBe('Overhead Press, last best —, Stopped');
+  });
+
   it('keeps a stopped main lift out of the headline even with a huge old score', () => {
     const sessions = startFixture().map((row) =>
       row.exercise === OHP
