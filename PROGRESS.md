@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 3 (X1–X3). Review the DeepSeek migration and import diff after 623d5ee. Rerun typecheck and Jest, inspect fitness_pixel10 and compare the preview, wrong-file and fewer-workout screenshots against their boards. Verify cancellation, replacement, persistence and privacy before ticking X1–X3. Package 4 connects the import route to the Strength switch.
+Package 3 correction 1 (X1, X2). Review the follow-up to d29eb56 for preview before fewer confirmation, zero valid rows, touch target, progress and single haptic. Independently rerun types, Jest and fitness_pixel10 screen checks before X6/X7. Initial review passed 219 tests (.verify/v4/x123-check.log) and cancellation DB snapshots matched.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -165,7 +165,7 @@ Package 3 (X1–X3). Review the DeepSeek migration and import diff after 623d5ee
 - [x] X5 Comparisons, groups, headline, line, new bests, load and sentence (evidence: 336b0da and 623d5ee, strength-x5.test.ts compared 139 lifts, 22 records, lines and session-based totals to data.json at 82.6 kg. Independent typecheck and 207 tests passed in .verify/v4/x5-verified.log. See Spec questions for rounding, sampling and order.)
 - [ ] X1 File picker and import preview
 - [ ] X2 Atomic replacement and fewer-workout confirmation
-- [ ] X3 Storage and lift sessions
+- [x] X3 Storage and lift sessions (evidence: d29eb56 migration 5, strength-store.test.ts, .verify/v4/db-after-real1 and db-after-real2 each contained 717 workouts, 8,548 sets, 3,973 sessions and 4 prefs at 82.6 kg. Read/save cancel snapshots preserved 5 sets, 3 sessions and 4 prefs.)
 - [ ] X6 Body and Strength switch
 - [ ] X7 Strength overview
 - [ ] X8 Lift detail
@@ -181,6 +181,7 @@ After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sw
 ## Blocked
 
 ## Spec questions
+- X1/X2. Show the normal preview first even for smaller files so skipped rows are visible before confirming replacement on the fewer-workouts board. A file with no usable workouts cannot replace saved data.
 - X5. Keep full precision until display. The Python reference rounds lift changes before the median and uses half-even rounding on ties (including muscle averages). The headline still displays 20%. Use daily steps through the last workout for All, matching the reference at its 14-day samples. Sort same-day new bests by main lifts then workout count as written, even though ref.py sorts tied records by name. All 22 records match.
 - X4. The written formula and ref.py score a single rep with blank added weight as 0 kg. The reference excludes nonpositive scores from best comparisons. Preserve the raw zero score and exclude it from positive comparisons so it never becomes a divisor.
 - Search follows the later logging redesign. Recent and Frequent are separate, meal-specific groups. An item appears only once.
