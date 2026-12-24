@@ -13,6 +13,7 @@ import {
   rangeStartDate,
   strengthIndexLine,
   strengthStartLine,
+  strengthYearLinesSorted,
 } from './line';
 import { buildTrainingLoad } from './load';
 import {
@@ -502,6 +503,15 @@ export function buildStrengthOverview(
 
   const liftByName = new Map(analysis.lifts.map((lift) => [lift.exercise, lift]));
   const mainRows: StrengthMainRow[] = [];
+  const yearLines =
+    comparison === 'year'
+      ? strengthYearLinesSorted({
+          sessionsByExercise,
+          mainLifts: analysis.mainLifts,
+          headlineLifts: analysis.headlineLifts,
+          anchor,
+        })
+      : null;
   for (const exercise of analysis.mainLifts) {
     const lift = liftByName.get(exercise);
     if (!lift) continue;
@@ -510,7 +520,9 @@ export function buildStrengthOverview(
       comparison === 'year'
         ? (rangeStartDate(anchor, '1Y') as string)
         : (sessions[0]?.date ?? anchor);
-    const line = liftStrengthLineSorted(sessions, lineStart, anchor);
+    const line =
+      yearLines?.mainLines.get(exercise) ??
+      liftStrengthLineSorted(sessions, lineStart, anchor);
     const spark = buildSparklineModel(line, lineStart, anchor);
     const { name } = splitExerciseName(lift.exercise);
     const stopped = lift.status === 'stopped';
@@ -569,13 +581,14 @@ export function buildStrengthOverview(
             : 'level with a year ago';
   const yearLine =
     comparison === 'year' && analysis.headlineLifts.length > 0
-      ? strengthIndexLine({
+      ? (yearLines?.indexLine ??
+        strengthIndexLine({
           sessionsByExercise,
           headlineLifts: analysis.headlineLifts,
           range: '1Y',
           anchor,
           assumeSorted: true,
-        })
+        }))
       : [];
   const startLine =
     comparison === 'start' && analysis.headlineLifts.length > 0

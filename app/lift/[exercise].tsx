@@ -225,13 +225,15 @@ function LegendRow() {
   );
 }
 
-export default function LiftDetailScreen() {
+const LiftDetailScreen = React.memo(function LiftDetailScreen({
+  exercise,
+  showAll,
+}: {
+  exercise: string;
+  showAll: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { weightUnit } = useSettings();
-  const params = useLocalSearchParams<{ exercise?: string; all?: string }>();
-  const rawExercise = Array.isArray(params.exercise) ? params.exercise[0] : params.exercise;
-  const exercise = rawExercise ? String(rawExercise) : '';
-  const showAll = params.all === '1';
 
   const [data, setData] = useState<LiftDetailData | null>(() => {
     if (!exercise) return null;
@@ -262,43 +264,42 @@ export default function LiftDetailScreen() {
     });
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      let alive = true;
-      focusedRef.current = true;
-      if (!exercise) {
-        setData(null);
-        return () => {
-          alive = false;
-          focusedRef.current = false;
-        };
-      }
-      const load = () => {
-        try {
-          const next = loadLiftDetailDataSync(exercise);
-          setData(next);
-        } catch {
-          loadLiftDetailData(exercise)
-            .then((next) => {
-              if (alive) setData(next);
-            })
-            .catch(() => {});
-        }
-      };
-      const sameExercise = loadedExerciseRef.current === exercise;
-      const skippedLoad = firstFocusRef.current && initialLoadedRef.current && sameExercise;
-      if (!skippedLoad) load();
-      else scheduleFinish();
-      loadedExerciseRef.current = exercise;
-      firstFocusRef.current = false;
+  const focusEffect = useCallback(() => {
+    let alive = true;
+    focusedRef.current = true;
+    if (!exercise) {
+      setData(null);
       return () => {
         alive = false;
         focusedRef.current = false;
-        cancelFinishRef.current?.();
-        cancelFinishRef.current = null;
       };
-    }, [exercise, scheduleFinish]),
-  );
+    }
+    const load = () => {
+      try {
+        const next = loadLiftDetailDataSync(exercise);
+        setData(next);
+      } catch {
+        loadLiftDetailData(exercise)
+          .then((next) => {
+            if (alive) setData(next);
+          })
+          .catch(() => {});
+      }
+    };
+    const sameExercise = loadedExerciseRef.current === exercise;
+    const skippedLoad = firstFocusRef.current && initialLoadedRef.current && sameExercise;
+    if (!skippedLoad) load();
+    else scheduleFinish();
+    loadedExerciseRef.current = exercise;
+    firstFocusRef.current = false;
+    return () => {
+      alive = false;
+      focusedRef.current = false;
+      cancelFinishRef.current?.();
+      cancelFinishRef.current = null;
+    };
+  }, [exercise, scheduleFinish]);
+  const focusWatcher = <LiftFocusWatcher effect={focusEffect} />;
 
   const detail = useMemo(() => {
     if (!data || !data.exercise) return null;
@@ -310,8 +311,9 @@ export default function LiftDetailScreen() {
       anchor: data.anchor,
       firstWorkout: data.firstWorkout,
       unit: weightUnit,
+      workoutLimit: showAll ? undefined : 4,
     });
-  }, [data, weightUnit]);
+  }, [data, weightUnit, showAll]);
   detailRef.current = detail;
 
   const chart = useMemo(() => {
@@ -363,6 +365,7 @@ export default function LiftDetailScreen() {
   if (!data || !detail) {
     return (
       <View style={styles.root}>
+        {focusWatcher}
         <View style={[styles.loading, { paddingTop: insets.top + 16 }]}>
           <BackButton onPress={goBack} />
           {!exercise ? <Text style={{ fontSize: 15 }}>Lift not found.</Text> : null}
@@ -375,6 +378,7 @@ export default function LiftDetailScreen() {
     const count = detail.workouts.length;
     return (
       <View style={styles.root}>
+        {focusWatcher}
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
@@ -405,6 +409,7 @@ export default function LiftDetailScreen() {
 
   return (
     <View style={styles.root}>
+      {focusWatcher}
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
@@ -554,6 +559,21 @@ export default function LiftDetailScreen() {
       />
     </View>
   );
+});
+
+function LiftFocusWatcher({ effect }: { effect: () => void | (() => void) }) {
+  useFocusEffect(
+    useCallback(() => effect(), [effect]),
+  );
+  return null;
+}
+
+export default function LiftDetailRoute() {
+  const params = useLocalSearchParams<{ exercise?: string; all?: string }>();
+  const rawExercise = Array.isArray(params.exercise) ? params.exercise[0] : params.exercise;
+  const exercise = rawExercise ? String(rawExercise) : '';
+  const showAll = params.all === '1';
+  return <LiftDetailScreen exercise={exercise} showAll={showAll} />;
 }
 
 const styles = StyleSheet.create({

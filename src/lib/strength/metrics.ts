@@ -114,9 +114,23 @@ export function groupLiftSessions(sessions: readonly LiftSession[]): Map<string,
       list = [];
       grouped.set(session.exercise, list);
     }
-    list.push(session);
+    if (list.length > 0 && sessionOrder(list[list.length - 1], session) > 0) {
+      list.push(session);
+      // Mark an already out-of-order list so it is sorted once at the end.
+      if (!(list as LiftSession[] & { needsSort?: boolean }).needsSort) {
+        Object.defineProperty(list, 'needsSort', { value: true, enumerable: false, configurable: true });
+      }
+    } else {
+      list.push(session);
+    }
   }
-  for (const list of grouped.values()) list.sort(sessionOrder);
+  for (const list of grouped.values()) {
+    const typed = list as LiftSession[] & { needsSort?: boolean };
+    if (typed.needsSort) {
+      list.sort(sessionOrder);
+      delete typed.needsSort;
+    }
+  }
   return grouped;
 }
 
@@ -192,7 +206,19 @@ export function bestEver(sessions: readonly LiftSession[]): LiftSession | null {
 export function first90DaysSorted(sortedSessions: readonly LiftSession[]): LiftSession | null {
   if (sortedSessions.length === 0) return null;
   const firstDate = sortedSessions[0].date;
-  return bestOf90AtSorted(sortedSessions, addDaysKey(firstDate, BEST_WINDOW_DAYS - 1));
+  const end = upperBound(sortedSessions, addDaysKey(firstDate, BEST_WINDOW_DAYS - 1));
+  let best: LiftSession | null = null;
+  for (let i = 0; i < end; i++) {
+    const session = sortedSessions[i];
+    if (!hasUsableScore(session)) continue;
+    if (
+      best === null ||
+      (session.score as number) >= (best.score as number) - SCORE_EPS
+    ) {
+      best = session;
+    }
+  }
+  return best;
 }
 
 /** Highest score in the 90 days starting on the lift's first workout day. */
@@ -258,6 +284,21 @@ export function isAtBestEver(now: LiftSession | null, ever: LiftSession | null):
   return Math.abs((now.score as number) - (ever.score as number)) <= SCORE_EPS;
 }
 
+export interface EvaluateLiftWindows {
+  nowStart: string;
+  yearAgoDay: string;
+  yearAgoStart: string;
+}
+
+export function evaluateLiftWindows(anchor: string): EvaluateLiftWindows {
+  const yearAgoDay = addDaysKey(anchor, -YEAR_DAYS);
+  return {
+    nowStart: addDaysKey(anchor, -BEST_WINDOW_DAYS),
+    yearAgoDay,
+    yearAgoStart: addDaysKey(yearAgoDay, -BEST_WINDOW_DAYS),
+  };
+}
+
 /** Same as evaluateLiftWithMode with already-sorted sessions. */
 export function evaluateLiftSortedWithMode(
   sorted: readonly LiftSession[],
@@ -265,10 +306,16 @@ export function evaluateLiftSortedWithMode(
   muscle: string,
   anchor: string,
   mode: StrengthComparisonMode,
+  windows?: EvaluateLiftWindows,
 ): LiftMetrics | null {
   if (sorted.length === 0) return null;
-  const now = bestOf90AtSorted(sorted, anchor);
-  const yearAgo = bestOf90AtSorted(sorted, addDaysKey(anchor, -YEAR_DAYS));
+  const resolved = windows ?? evaluateLiftWindows(anchor);
+  const now = bestOf90AtSortedFromDate(sorted, anchor, resolved.nowStart);
+  const yearAgo = bestOf90AtSortedFromDate(
+    sorted,
+    resolved.yearAgoDay,
+    resolved.yearAgoStart,
+  );
   const first90 = first90DaysSorted(sorted);
   let baseline: LiftSession | null = null;
   let change: number | null = null;
@@ -524,6 +571,7 @@ export function analyzeStrength(
   const lifts: LiftMetrics[] = [];
   if (anchor !== null) {
     const exercises = Object.keys(summary.kinds).sort(compareText);
+    const windows = evaluateLiftWindows(anchor);
     for (const exercise of exercises) {
       const metrics = evaluateLiftSortedWithMode(
         sessionsByExercise.get(exercise) ?? [],
@@ -531,6 +579,7 @@ export function analyzeStrength(
         muscleForExercise(exercise, overrides),
         anchor,
         comparison,
+        windows,
       );
       if (metrics) lifts.push(metrics);
     }

@@ -63,7 +63,7 @@ interface LiftSectionHeader {
 }
 
 interface LiftListItem {
-  /** Index slot key: rows recycle their native views when the filter changes. */
+  /** Stable lift key: rows that survive a filter keep their mounted native views. */
   key: string;
   row: AllLiftsRow;
   last: boolean;
@@ -211,7 +211,7 @@ export default function AllLiftsScreen() {
     const items: LiftListItem[] = [];
     pinned.forEach((row, index) => {
       items.push({
-        key: `slot-${items.length}`,
+        key: `row:${row.exercise}`,
         row,
         last: index === pinned.length - 1,
         header:
@@ -226,7 +226,7 @@ export default function AllLiftsScreen() {
     });
     other.forEach((row, index) => {
       items.push({
-        key: `slot-${items.length}`,
+        key: `row:${row.exercise}`,
         row,
         last: index === other.length - 1,
         header:
@@ -314,7 +314,7 @@ export default function AllLiftsScreen() {
         showsVerticalScrollIndicator={false}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
-        windowSize={2}
+        windowSize={1}
         contentContainerStyle={[
           styles.content,
           {
@@ -335,9 +335,8 @@ export default function AllLiftsScreen() {
               <Icon name="search" size={18} color={C.ink2} strokeWidth={1.8} />
               <TextInput
                 accessibilityLabel="Search lifts"
-                value={query}
                 onChangeText={changeQuery}
-                placeholder={`Search ${formatCount(counts.all)} lifts`}
+                placeholder={`Search ${formatCount(model.counts.all)} lifts`}
                 placeholderTextColor={C.placeholder}
                 maxFontSizeMultiplier={1.3}
                 autoCorrect={false}

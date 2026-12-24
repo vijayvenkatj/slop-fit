@@ -315,32 +315,53 @@ function workoutSetLabel(set: WorkoutSet): string {
   return '';
 }
 
-/** Working sets for one lift grouped per workout, newest first. */
-export function buildLiftWorkouts(
+interface LiftWorkoutGroup {
+  workout: string;
+  sets: WorkoutSet[];
+}
+
+function groupLiftWorkouts(
   sets: readonly WorkoutSet[],
   exercise: string,
-  kind: LiftKind,
-  unit: WeightDisplayUnit = 'kg',
-): LiftWorkoutRow[] {
+): LiftWorkoutGroup[] {
   const indexed: { set: WorkoutSet; index: number }[] = [];
   for (let i = 0; i < sets.length; i++) {
     const set = sets[i];
     if (set.exercise !== exercise || !isWorkingSet(set)) continue;
     indexed.push({ set, index: i });
   }
-  indexed.sort((a, b) => {
+  const compareIndexed = (
+    a: { set: WorkoutSet; index: number },
+    b: { set: WorkoutSet; index: number },
+  ): number => {
     if (a.set.workout !== b.set.workout) return a.set.workout < b.set.workout ? 1 : -1;
     const ai = a.set.setIndex ?? 0;
     const bi = b.set.setIndex ?? 0;
     if (ai !== bi) return ai - bi;
     return a.index - b.index;
-  });
-  const groups: { workout: string; sets: WorkoutSet[] }[] = [];
+  };
+  let ordered = true;
+  for (let i = 1; i < indexed.length; i++) {
+    if (compareIndexed(indexed[i - 1], indexed[i]) > 0) {
+      ordered = false;
+      break;
+    }
+  }
+  if (!ordered) indexed.sort(compareIndexed);
+  const groups: LiftWorkoutGroup[] = [];
   for (const { set } of indexed) {
     const last = groups[groups.length - 1];
     if (last && last.workout === set.workout) last.sets.push(set);
     else groups.push({ workout: set.workout, sets: [set] });
   }
+  return groups;
+}
+
+function formatLiftWorkouts(
+  groups: readonly LiftWorkoutGroup[],
+  kind: LiftKind,
+  unit: WeightDisplayUnit,
+): LiftWorkoutRow[] {
   return groups.map((group) => {
     const setsText = group.sets
       .map((set) => workoutSetText(set, kind, unit))
@@ -375,6 +396,16 @@ export function buildLiftWorkouts(
   });
 }
 
+/** Working sets for one lift grouped per workout, newest first. */
+export function buildLiftWorkouts(
+  sets: readonly WorkoutSet[],
+  exercise: string,
+  kind: LiftKind,
+  unit: WeightDisplayUnit = 'kg',
+): LiftWorkoutRow[] {
+  return formatLiftWorkouts(groupLiftWorkouts(sets, exercise), kind, unit);
+}
+
 export interface LiftDetailInput {
   exercise: string;
   sessions: readonly LiftSession[];
@@ -384,6 +415,8 @@ export interface LiftDetailInput {
   firstWorkout?: string | null;
   comparisonMode?: StrengthComparisonMode;
   unit?: WeightDisplayUnit;
+  /** Only format this many newest workouts; the link label still counts all. */
+  workoutLimit?: number;
 }
 
 export interface LiftDetailView {
@@ -439,7 +472,11 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
           unit,
         )
       : null;
-  const workouts = buildLiftWorkouts(input.sets, input.exercise, kind, unit);
+  const groups = groupLiftWorkouts(input.sets, input.exercise);
+  const workoutCount = groups.length;
+  const shownGroups =
+    input.workoutLimit !== undefined ? groups.slice(0, input.workoutLimit) : groups;
+  const workouts = formatLiftWorkouts(shownGroups, kind, unit);
   return {
     header,
     kind,
@@ -457,8 +494,8 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
     heaviestSubtitle: heaviestTilesSubtitle(kind),
     workouts,
     recentWorkouts: workouts.slice(0, 4),
-    workoutsLinkLabel: `All ${formatCount(workouts.length)} ${
-      workouts.length === 1 ? 'workout' : 'workouts'
+    workoutsLinkLabel: `All ${formatCount(workoutCount)} ${
+      workoutCount === 1 ? 'workout' : 'workouts'
     }`,
   };
 }

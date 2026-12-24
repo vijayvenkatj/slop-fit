@@ -13,6 +13,17 @@ import type {
   LiftSession,
   WorkoutSet,
 } from '@/lib/strength/types';
+import {
+  parseJson,
+  parsePrefRows,
+  parseSessionRows,
+  parseSetRows,
+  parseSummarySessionRows,
+  PREF_JSON,
+  SESSION_JSON,
+  SESSION_SUMMARY_JSON,
+  SET_JSON,
+} from '@/lib/strength/rows';
 
 function adapterForDb(db: Awaited<ReturnType<typeof getDb>>): StrengthDatabase {
   return {
@@ -50,6 +61,10 @@ interface LiftPrefRow {
   muscle: string | null;
 }
 
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 const SESSION_COLUMNS = `SELECT exercise, workout, date, kind, score,
        weight_kg AS weightKg, reps, seconds,
        sets, hard_sets AS hardSets, body_kg AS bodyKg
@@ -63,7 +78,7 @@ const LIFT_SETS_SQL = `SELECT workout, workout_title AS workoutTitle, ended, exe
        weight_kg AS weightKg, reps, seconds,
        distance_km AS distanceKm, rpe, note
   FROM workout_sets
- WHERE exercise = ?
+ WHERE exercise = ? AND set_type != 'warmup'
  ORDER BY workout DESC, COALESCE(set_index, 0) ASC, id ASC`;
 const LIFT_PREF_SQL = 'SELECT exercise, pin_order, muscle FROM lift_prefs WHERE exercise = ?';
 
@@ -127,14 +142,30 @@ export function hasSavedStrengthWorkoutsSync(): boolean {
 /** X13: same reads synchronously so an opened Strength side renders from one JS frame. */
 export function loadStrengthScreenDataSync(): StrengthScreenData {
   const db = getDbSync();
-  const meta = db.getFirstSync<StrengthMetadataRow>(
-    'SELECT COUNT(DISTINCT workout) AS workouts, MAX(workout) AS latest, MIN(workout) AS first FROM workout_sets',
-  );
-  const sessionRows = db.getAllSync<LiftSession>(SESSION_COLUMNS);
-  const prefRows = db.getAllSync<LiftPrefRow>(
-    'SELECT exercise, pin_order, muscle FROM lift_prefs ORDER BY exercise ASC',
-  );
-  return mapStrengthScreenData(meta, sessionRows, prefRows);
+  const row = db.getFirstSync<{
+    workouts: number | null;
+    latest: string | null;
+    first: string | null;
+    sessions: string | null;
+    prefs: string | null;
+  }>(`WITH meta AS (
+    SELECT COUNT(DISTINCT workout) AS workouts, MAX(workout) AS latest, MIN(workout) AS first
+    FROM workout_sets
+  )
+  SELECT meta.workouts, meta.latest, meta.first,
+    (SELECT json_group_array(${SESSION_SUMMARY_JSON}) FROM lift_sessions) AS sessions,
+    (SELECT json_group_array(${PREF_JSON}) FROM lift_prefs) AS prefs
+  FROM meta`);
+  const workoutCount = row?.workouts ?? 0;
+  const latest = row?.latest ?? null;
+  const first = row?.first ?? null;
+  return {
+    workoutCount,
+    anchor: latest ? latest.slice(0, 10) : null,
+    firstWorkout: first ? first.slice(0, 10) : null,
+    sessions: parseSummarySessionRows(parseJson(row?.sessions)),
+    prefs: parsePrefRows(parseJson(row?.prefs)),
+  };
 }
 
 /** X2/X3: replace workout sets and lift sessions atomically; lift_prefs stays. */
@@ -199,13 +230,40 @@ export async function loadLiftDetailData(exercise: string): Promise<LiftDetailDa
 /** X13: synchronous indexed reads so an opened lift renders from one JS frame. */
 export function loadLiftDetailDataSync(exercise: string): LiftDetailData {
   const db = getDbSync();
-  const meta = db.getFirstSync<{ latest: string | null; first: string | null }>(
-    'SELECT MAX(workout) AS latest, MIN(workout) AS first FROM workout_sets',
+  const row = db.getFirstSync<{
+    latest: string | null;
+    first: string | null;
+    sessions: string | null;
+    sets: string | null;
+    pref: string | null;
+  }>(
+    `WITH meta AS (
+      SELECT MAX(workout) AS latest, MIN(workout) AS first FROM workout_sets
+    )
+    SELECT meta.latest, meta.first,
+      (SELECT json_group_array(${SESSION_JSON}) FROM lift_sessions WHERE exercise = ?) AS sessions,
+      (SELECT json_group_array(${SET_JSON}) FROM workout_sets WHERE exercise = ? AND set_type != 'warmup') AS sets,
+      (SELECT json_group_array(${PREF_JSON}) FROM lift_prefs WHERE exercise = ?) AS pref
+    FROM meta`,
+    exercise,
+    exercise,
+    exercise,
   );
-  const sessionRows = db.getAllSync<LiftSession>(LIFT_SESSIONS_SQL, exercise);
-  const setRows = db.getAllSync<WorkoutSet>(LIFT_SETS_SQL, exercise);
-  const prefRows = db.getAllSync<LiftPrefRow>(LIFT_PREF_SQL, exercise);
-  return mapLiftDetailData(exercise, meta, sessionRows, setRows, prefRows);
+  const sessions = parseSessionRows(parseJson(row?.sessions)).sort(
+    (a, b) => compareText(a.date, b.date) || compareText(a.workout, b.workout),
+  );
+  const sets = parseSetRows(parseJson(row?.sets));
+  const prefs = parsePrefRows(parseJson(row?.pref));
+  const latest = row?.latest ?? null;
+  const first = row?.first ?? null;
+  return {
+    exercise,
+    anchor: latest ? latest.slice(0, 10) : null,
+    firstWorkout: first ? first.slice(0, 10) : null,
+    sessions,
+    sets,
+    pref: prefs.length > 0 ? prefs[0] : null,
+  };
 }
 
 export interface LiftPinResult {

@@ -54,10 +54,17 @@ export function buildTrainingLoad(
 
   const weekCounts = new Map<string, { sets: number; hardSets: number }>();
   const muscleTotals = new Map<string, number>();
+  const weekCache = new Map<string, string>();
+  const muscleCache = new Map<string, string>();
+  const oldestNeededWeek = addDaysKey(nowWeek, -52 * 7);
 
   for (const session of sessions) {
-    if (session.date > anchor) continue;
-    const week = startOfWeekKey(session.date);
+    if (session.date > anchor || session.date < oldestNeededWeek) continue;
+    let week = weekCache.get(session.date);
+    if (week === undefined) {
+      week = startOfWeekKey(session.date);
+      weekCache.set(session.date, week);
+    }
     let count = weekCounts.get(week);
     if (!count) {
       count = { sets: 0, hardSets: 0 };
@@ -66,7 +73,11 @@ export function buildTrainingLoad(
     count.sets += session.sets;
     count.hardSets += session.hardSets;
     if (last4Weeks.has(week)) {
-      const muscle = muscleForExercise(session.exercise, overrides);
+      let muscle = muscleCache.get(session.exercise);
+      if (muscle === undefined) {
+        muscle = muscleForExercise(session.exercise, overrides);
+        muscleCache.set(session.exercise, muscle);
+      }
       if (!isNotCountedMuscle(muscle)) {
         muscleTotals.set(muscle, (muscleTotals.get(muscle) ?? 0) + session.sets);
       }

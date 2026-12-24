@@ -693,6 +693,34 @@ describe('persisted pin and muscle preference plans (X8)', () => {
   });
 });
 
+describe('lift detail row limit', () => {
+  const sessions = [
+    makeSession({ workout: '2026-11-24T08:00', date: '2026-11-24' }),
+    makeSession({ workout: '2026-11-30T08:00', date: '2026-11-30' }),
+    makeSession({ workout: '2026-12-16T08:00', date: '2026-12-16' }),
+  ];
+  const sets = sessions.map((session, index) =>
+    makeSet({
+      workout: session.workout,
+      date: session.date,
+      setIndex: index,
+      weightKg: 70,
+      reps: 5 + index,
+    }),
+  );
+
+  it('formats only the requested newest rows while keeping the total link label', () => {
+    const base = { exercise: 'Bench Press (Barbell)', sessions, sets };
+    const full = buildLiftDetail(base);
+    const limited = buildLiftDetail({ ...base, workoutLimit: 2 });
+    expect(limited.workouts).toEqual(full.workouts.slice(0, 2));
+    expect(limited.recentWorkouts).toEqual(full.recentWorkouts.slice(0, 2));
+    expect(limited.workoutsLinkLabel).toBe('All 3 workouts');
+    expect(limited.heaviestTiles).toEqual(full.heaviestTiles);
+    expect(limited.scoreValue).toBe(full.scoreValue);
+  });
+});
+
 const REAL_CSV = join(__dirname, '../../../.verify/v4/workout_data.csv');
 const hasRealCsv = existsSync(REAL_CSV);
 const itReal = hasRealCsv ? it : it.skip;

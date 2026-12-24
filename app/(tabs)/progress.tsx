@@ -742,7 +742,10 @@ export default function ProgressScreen() {
               setStrengthHasWorkouts(peekStrengthWorkouts());
             }
             setSide(next);
-            setSetting(PROGRESS_SIDE_KEY, next).catch(() => {});
+            const sideToSave = next;
+            setTimeout(() => {
+              setSetting(PROGRESS_SIDE_KEY, sideToSave).catch(() => {});
+            }, 0);
           }}
         />
 

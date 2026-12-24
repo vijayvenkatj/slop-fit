@@ -333,7 +333,14 @@ function FreshnessLine({ overview }: { overview: StrengthOverview }) {
   );
 }
 
-export function StrengthPanel({
+function StrengthFocusWatcher({ effect }: { effect: () => void | (() => void) }) {
+  useFocusEffect(
+    useCallback(() => effect(), [effect]),
+  );
+  return null;
+}
+
+export const StrengthPanel = React.memo(function StrengthPanel({
   onLoaded,
 }: {
   onLoaded: (hasWorkouts: boolean) => void;
@@ -365,36 +372,34 @@ export function StrengthPanel({
     });
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      let alive = true;
-      focusedRef.current = true;
-      const load = () => {
-        try {
-          const next = loadStrengthScreenDataSync();
-          setData(next);
-        } catch {
-          loadStrengthScreenData()
-            .then((next) => {
-              if (alive) setData(next);
-            })
-            .catch(() => {});
-        }
-      };
-      const skippedLoad = firstFocusRef.current && initialLoadedRef.current;
-      if (!skippedLoad) load();
-      firstFocusRef.current = false;
-      if (skippedLoad) scheduleFinish();
-      const unsubscribe = onStrengthDataChanged(load);
-      return () => {
-        alive = false;
-        focusedRef.current = false;
-        cancelFinishRef.current?.();
-        cancelFinishRef.current = null;
-        unsubscribe();
-      };
-    }, [scheduleFinish]),
-  );
+  const focusEffect = useCallback(() => {
+    let alive = true;
+    focusedRef.current = true;
+    const load = () => {
+      try {
+        const next = loadStrengthScreenDataSync();
+        setData(next);
+      } catch {
+        loadStrengthScreenData()
+          .then((next) => {
+            if (alive) setData(next);
+          })
+          .catch(() => {});
+      }
+    };
+    const skippedLoad = firstFocusRef.current && initialLoadedRef.current;
+    if (!skippedLoad) load();
+    firstFocusRef.current = false;
+    if (skippedLoad) scheduleFinish();
+    const unsubscribe = onStrengthDataChanged(load);
+    return () => {
+      alive = false;
+      focusedRef.current = false;
+      cancelFinishRef.current?.();
+      cancelFinishRef.current = null;
+      unsubscribe();
+    };
+  }, [scheduleFinish]);
 
   useLayoutEffect(() => {
     if (data) onLoaded(data.workoutCount > 0);
@@ -410,11 +415,19 @@ export function StrengthPanel({
     return buildStrengthOverview(data, { today, unit: weightUnit });
   }, [data, today, weightUnit]);
 
-  if (!data) return null;
-  if (data.workoutCount === 0 || !overview) return <EmptyStrength />;
+  if (!data) return <StrengthFocusWatcher effect={focusEffect} />;
+  if (data.workoutCount === 0 || !overview) {
+    return (
+      <>
+        <StrengthFocusWatcher effect={focusEffect} />
+        <EmptyStrength />
+      </>
+    );
+  }
 
   return (
     <>
+      <StrengthFocusWatcher effect={focusEffect} />
       <HeadlineCard overview={overview} />
       <MainLiftsCard overview={overview} />
       <NewBestsCard overview={overview} />
@@ -423,7 +436,7 @@ export function StrengthPanel({
       <FreshnessLine overview={overview} />
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
