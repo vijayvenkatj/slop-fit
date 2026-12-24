@@ -56,7 +56,20 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
   const chart = overview.headlineChart;
   if (overview.headline === null || !chart) return null;
   return (
-    <View style={[styles.card, styles.headlineCard]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={overview.headlineAria ?? 'Open strength and weight'}
+      android_ripple={{ color: C.rippleDark }}
+      onPress={() => {
+        haptics.tap();
+        router.push('/strength-weight' as never);
+      }}
+      style={({ pressed }) => [
+        styles.card,
+        styles.headlineCard,
+        pressed && { opacity: 0.86 },
+      ]}
+    >
       <View style={styles.headlineHeader}>
         <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>Main lifts, together</Text>
         <Icon name="chevronRight" size={18} color={C.ink1} />
@@ -102,7 +115,7 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
       <Text style={{ fontSize: 13, color: C.ink2, lineHeight: 19 }}>
         {overview.headlineCaption}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -377,6 +390,7 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     paddingHorizontal: 20,
     gap: 10,
+    overflow: 'hidden',
   },
   headlineHeader: {
     height: 28,

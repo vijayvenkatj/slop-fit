@@ -173,6 +173,11 @@ const SHORT_HEADLINE_NAMES: Record<string, string> = {
   'Overhead Press': 'overhead press',
 };
 
+export function headlineShortName(exercise: string): string {
+  const { name } = splitExerciseName(exercise);
+  return SHORT_HEADLINE_NAMES[name] ?? name.toLowerCase();
+}
+
 function joinWords(words: readonly string[]): string {
   if (words.length === 0) return '';
   if (words.length === 1) return words[0];
@@ -180,10 +185,7 @@ function joinWords(words: readonly string[]): string {
 }
 
 export function headlineCaption(headlineLifts: readonly string[]): string {
-  const words = headlineLifts.map((exercise) => {
-    const { name } = splitExerciseName(exercise);
-    return SHORT_HEADLINE_NAMES[name] ?? name.toLowerCase();
-  });
+  const words = headlineLifts.map(headlineShortName);
   return `The middle result of ${joinWords(words)}. Your best of the last 90 days against the same 90 days a year ago.`;
 }
 
