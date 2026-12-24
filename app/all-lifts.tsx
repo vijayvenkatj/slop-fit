@@ -154,6 +154,7 @@ export default function AllLiftsScreen() {
       sessions: data.sessions,
       prefs: data.prefs,
       anchor: data.anchor,
+      firstWorkout: data.firstWorkout,
     });
   }, [data]);
 

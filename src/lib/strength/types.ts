@@ -65,6 +65,9 @@ export type LiftChangeDirection = 'up' | 'level' | 'down';
 
 export type StrengthRange = '3M' | '1Y' | 'All';
 
+/** How a lift's current best is compared: a year ago, the first 90 days, or not yet. */
+export type StrengthComparisonMode = 'year' | 'start' | 'waiting';
+
 /** Row in lift_prefs (null pin_order = not a main lift; null muscle = use v4-muscles). */
 export interface LiftPreferences {
   exercise: string;

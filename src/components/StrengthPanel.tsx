@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { C } from '@/theme';
-import { todayKey } from '@/lib/dates';
+import { formatDateWithYear, todayKey } from '@/lib/dates';
 import * as haptics from '@/lib/haptics';
 import { PrimaryButton } from './Buttons';
 import { TickBar } from './TickBar';
@@ -92,9 +92,16 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
         <SvgText x={318} y={chart.zeroLabelY} textAnchor="end" fontSize={11} fill={C.ink2}>
           0%
         </SvgText>
-        <SvgText x={318} y={chart.topLabelY} textAnchor="end" fontSize={11} fill={C.ink2}>
-          {chart.topLabel}
-        </SvgText>
+        {chart.topLabel ? (
+          <SvgText x={318} y={chart.topLabelY} textAnchor="end" fontSize={11} fill={C.ink2}>
+            {chart.topLabel}
+          </SvgText>
+        ) : null}
+        {chart.bottomLabel && chart.bottomLabelY !== null ? (
+          <SvgText x={318} y={chart.bottomLabelY} textAnchor="end" fontSize={11} fill={C.ink2}>
+            {chart.bottomLabel}
+          </SvgText>
+        ) : null}
         {chart.path ? (
           <Path
             d={chart.path}
@@ -120,10 +127,16 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
 }
 
 function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
+  const subtitle =
+    overview.comparison === 'waiting'
+      ? 'Estimated 1-rep max'
+      : overview.comparison === 'start'
+        ? 'Estimated 1-rep max, and the change since you started'
+        : 'Estimated 1-rep max, and the change in a year';
   return (
     <View style={[styles.card, styles.mainCard]}>
       <Text style={{ fontSize: 20 }}>Main lifts</Text>
-      <Text style={styles.mainSubtitle}>Estimated 1-rep max, and the change in a year</Text>
+      <Text style={styles.mainSubtitle}>{subtitle}</Text>
       {overview.mainRows.map((row) => (
         <Pressable
           key={row.exercise}
@@ -169,6 +182,13 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
           </View>
         </Pressable>
       ))}
+      {overview.comparison === 'waiting' && overview.firstComparisonDate ? (
+        <View style={styles.firstCompareRow}>
+          <Text style={{ fontSize: 15 }}>
+            {`First comparison ${formatDateWithYear(overview.firstComparisonDate)}`}
+          </Text>
+        </View>
+      ) : null}
       {overview.atBestEver ? (
         <View style={styles.bestEverLegend}>
           <View style={styles.bestEverDot} />
@@ -232,16 +252,18 @@ function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
         <Icon name="chevronRight" size={18} color={C.ink1} />
       </View>
       <Text style={{ fontSize: 15 }}>{all.headline}</Text>
-      <TickBar
-        n={Math.max(2, all.compared)}
-        fraction={all.fraction}
-        width={318}
-        height={28}
-        strokeWidth={4}
-        y1={4}
-        y2={24}
-        accessibilityLabel={all.aria}
-      />
+      {all.compared > 0 ? (
+        <TickBar
+          n={Math.max(2, all.compared)}
+          fraction={all.fraction}
+          width={318}
+          height={28}
+          strokeWidth={4}
+          y1={4}
+          y2={24}
+          accessibilityLabel={all.aria}
+        />
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Text style={{ fontSize: 14 }}>{`Up ${all.up}`}</Text>
         <Text style={{ fontSize: 14 }}>{`Level ${all.level}`}</Text>
@@ -422,6 +444,11 @@ const styles = StyleSheet.create({
     gap: 12,
     borderTopWidth: 1,
     borderTopColor: C.line,
+  },
+  firstCompareRow: {
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+    paddingVertical: 12,
   },
   bestEverLegend: {
     borderTopWidth: 1,

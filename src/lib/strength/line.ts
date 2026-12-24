@@ -1,6 +1,7 @@
 import { addDaysKey } from '../dates';
 import {
   bestOf90AtSorted,
+  first90DaysSorted,
   median,
   sortLiftSessions,
 } from './metrics';
@@ -182,6 +183,53 @@ export function strengthIndexLine(options: StrengthIndexLineOptions): StrengthLi
       values.push(
         (current.score as number) / (baseline.score as number) - 1,
       );
+    }
+    const value = values === null ? null : median(values);
+    daily.push({ date: cursor, value });
+    cursor = addDaysKey(cursor, 1);
+  }
+  return compressStrengthLine(daily);
+}
+
+export interface StrengthStartLineOptions {
+  sessionsByExercise: ReadonlyMap<string, readonly LiftSession[]>;
+  headlineLifts: readonly string[];
+  anchor: string;
+}
+
+/**
+ * X12: strength line before a year of data is available. Each day is the median
+ * over headline lifts of best of 90 days on that day divided by that lift's
+ * first 90-day best, minus 1. Starts on the first day all lifts have a value.
+ */
+export function strengthStartLine(options: StrengthStartLineOptions): StrengthLinePoint[] {
+  const { sessionsByExercise, headlineLifts, anchor } = options;
+  const names = uniqueNames(headlineLifts);
+  if (names.length === 0) return [];
+  const sortedLists = names.map((name) => sortLiftSessions(sessionsByExercise.get(name) ?? []));
+  if (sortedLists.some((list) => list.length === 0)) return [];
+  const baselines = sortedLists.map((list) => {
+    const first = first90DaysSorted(list);
+    const score = first?.score;
+    return score !== null && score !== undefined && Number.isFinite(score) && score > 0
+      ? score
+      : null;
+  });
+  if (baselines.some((baseline) => baseline === null)) return [];
+  const start = firstAllLiftsDaySorted(sortedLists, anchor);
+  if (start === null || start > anchor) return [];
+  const daily: StrengthLinePoint[] = [];
+  let cursor = start;
+  while (cursor <= anchor) {
+    let values: number[] | null = [];
+    for (let i = 0; i < sortedLists.length; i++) {
+      const current = bestOf90AtSorted(sortedLists[i], cursor);
+      const score = current?.score;
+      if (score === null || score === undefined || !Number.isFinite(score) || score <= 0) {
+        values = null;
+        break;
+      }
+      values.push(score / (baselines[i] as number) - 1);
     }
     const value = values === null ? null : median(values);
     daily.push({ date: cursor, value });

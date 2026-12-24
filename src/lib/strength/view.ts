@@ -1,4 +1,5 @@
 import {
+  addDaysKey,
   daysBetween,
   formatDateWithYear,
   formatShortDate,
@@ -6,10 +7,17 @@ import {
   parseDateKey,
 } from '../dates';
 import { formatCount } from './import';
-import { liftStrengthLine, rangeStartDate, strengthIndexLine } from './line';
+import {
+  liftStrengthLine,
+  rangeStartDate,
+  strengthIndexLine,
+  strengthStartLine,
+} from './line';
 import { buildTrainingLoad } from './load';
 import {
   analyzeStrength,
+  earliestWorkoutDate,
+  firstComparisonDate,
   groupLiftSessions,
   type LiftMetrics,
   type NewBest,
@@ -18,6 +26,7 @@ import type {
   LiftKind,
   LiftPreferences,
   LiftSession,
+  StrengthComparisonMode,
   StrengthLinePoint,
   StrengthSummary,
 } from './types';
@@ -146,19 +155,20 @@ export function formatLiftChange(lift: LiftMetrics): string {
     if (lift.status === 'stopped') return 'Stopped';
     return '—';
   }
-  if (lift.kind === 'added' && lift.now && lift.yearAgo) {
-    return formatSignedKg((lift.now.score as number) - (lift.yearAgo.score as number));
+  const baseline = lift.baseline !== undefined ? lift.baseline : lift.yearAgo;
+  if (lift.kind === 'added' && lift.now && baseline) {
+    return formatSignedKg((lift.now.score as number) - (baseline.score as number));
   }
-  if (lift.kind === 'reps' && lift.now && lift.yearAgo) {
+  if (lift.kind === 'reps' && lift.now && baseline) {
     const diff = Math.round(
-      (lift.now.score as number) - (lift.yearAgo.score as number),
+      (lift.now.score as number) - (baseline.score as number),
     );
     const unit = Math.abs(diff) === 1 ? 'rep' : 'reps';
     return formatSignedCount(diff, unit);
   }
-  if (lift.kind === 'time' && lift.now && lift.yearAgo) {
+  if (lift.kind === 'time' && lift.now && baseline) {
     const diff = Math.round(
-      (lift.now.score as number) - (lift.yearAgo.score as number),
+      (lift.now.score as number) - (baseline.score as number),
     );
     return formatSignedCount(diff, 's');
   }
@@ -184,9 +194,16 @@ function joinWords(words: readonly string[]): string {
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-export function headlineCaption(headlineLifts: readonly string[]): string {
+export function headlineCaption(
+  headlineLifts: readonly string[],
+  comparison: StrengthComparisonMode = 'year',
+): string {
   const words = headlineLifts.map(headlineShortName);
-  return `The middle result of ${joinWords(words)}. Your best of the last 90 days against the same 90 days a year ago.`;
+  const baseline =
+    comparison === 'start'
+      ? 'your first 90 days'
+      : 'the same 90 days a year ago';
+  return `The middle result of ${joinWords(words)}. Your best of the last 90 days against ${baseline}.`;
 }
 
 export function formatMonthYear(date: string): string {
@@ -204,9 +221,15 @@ export interface StrengthChartModel {
   topLabel: string;
   topLabelY: number;
   zeroLabelY: number;
+  bottomLabel: string | null;
+  bottomLabelY: number | null;
   leftLabel: string;
   rightLabel: string;
   aria: string;
+}
+
+export interface HeadlineChartOptions {
+  period?: 'year' | 'start';
 }
 
 /** Headline step chart geometry copied from the v4-strength board. */
@@ -214,15 +237,23 @@ export function buildHeadlineChartModel(
   line: readonly StrengthLinePoint[],
   start: string,
   anchor: string,
+  options: HeadlineChartOptions = {},
 ): StrengthChartModel {
   let maxValue = 0;
+  let minValue = 0;
   for (const point of line) {
-    if (point.value !== null && point.value > maxValue) maxValue = point.value;
+    if (point.value === null) continue;
+    if (point.value > maxValue) maxValue = point.value;
+    if (point.value < minValue) minValue = point.value;
   }
-  const scaleMax = maxValue > 0 ? maxValue : 1;
+  const posMax = maxValue > 0 ? maxValue : 1;
+  const negMax = minValue < 0 ? -minValue : 1;
   const span = Math.max(1, daysBetween(start, anchor));
   const xFor = (date: string) => 2 + (daysBetween(start, date) / span) * 282;
-  const yFor = (value: number) => 84 - (value / scaleMax) * 72;
+  const yFor = (value: number) =>
+    value >= 0
+      ? 84 - (value / posMax) * 72
+      : 84 + (-value / negMax) * 22;
   let path = '';
   let pen = false;
   for (const point of line) {
@@ -237,16 +268,22 @@ export function buildHeadlineChartModel(
   const last = [...line].reverse().find((point) => point.value !== null);
   const endValue = last?.value ?? 0;
   const endPct = Math.abs(roundedPercentPoints(endValue));
-  const direction = endValue >= 0 ? 'up' : 'down';
+  const direction = endValue > 0 ? 'up' : endValue < 0 ? 'down' : 'level';
+  const period = options.period === 'start' ? 'since you started' : 'over the last year';
   return {
     path,
     baseline: `M0 ${round1(yFor(0))}H286`,
-    topLabel: `+${Math.max(0, Math.round(scaleMax * 100))}%`,
-    topLabelY: yFor(scaleMax) + 4,
+    topLabel: maxValue > 0 ? `+${Math.round(maxValue * 100)}%` : '',
+    topLabelY: yFor(posMax) + 4,
     zeroLabelY: yFor(0) + 4,
+    bottomLabel:
+      minValue < 0
+        ? `−${Math.abs(Math.round(negMax * 100))}%`
+        : null,
+    bottomLabelY: minValue < 0 ? yFor(minValue) + 4 : null,
     leftLabel: formatMonthYear(first?.date ?? start),
     rightLabel: formatMonthYear(anchor),
-    aria: `Strength over the last year, from 0 to ${endPct}% ${direction}`,
+    aria: `Strength ${period}, from 0 to ${endPct}% ${direction}`,
   };
 }
 
@@ -347,6 +384,8 @@ export interface StrengthAllLifts {
 export interface StrengthOverview {
   anchor: string;
   workoutCount: number;
+  comparison: StrengthComparisonMode;
+  firstComparisonDate: string | null;
   headline: number | null;
   headlineText: string;
   headlineWord: string;
@@ -367,6 +406,7 @@ export interface StrengthOverview {
 export interface StrengthOverviewInput {
   workoutCount: number;
   anchor: string | null;
+  firstWorkout?: string | null;
   sessions: readonly LiftSession[];
   prefs: readonly LiftPreferences[];
 }
@@ -397,9 +437,18 @@ export function buildStrengthOverview(
   if (!input.anchor) return null;
   const anchor = input.anchor;
   const summary = summarizeStoredSessions(input.sessions);
-  const analysis = analyzeStrength(summary, { anchor, prefs: input.prefs });
+  const firstWorkout =
+    input.firstWorkout !== undefined
+      ? input.firstWorkout
+      : earliestWorkoutDate(summary.sessions);
+  const analysis = analyzeStrength(summary, {
+    anchor,
+    prefs: input.prefs,
+    firstWorkout,
+  });
+  const comparison = analysis.comparison;
+  const firstCompare = analysis.firstComparisonDate;
   const sessionsByExercise = groupLiftSessions(summary.sessions);
-  const lineStart = rangeStartDate(anchor, '1Y') as string;
 
   const liftByName = new Map(analysis.lifts.map((lift) => [lift.exercise, lift]));
   const mainRows: StrengthMainRow[] = [];
@@ -407,15 +456,39 @@ export function buildStrengthOverview(
     const lift = liftByName.get(exercise);
     if (!lift) continue;
     const sessions = sessionsByExercise.get(exercise) ?? [];
+    const lineStart =
+      comparison === 'year'
+        ? (rangeStartDate(anchor, '1Y') as string)
+        : (sessions[0]?.date ?? anchor);
     const line = liftStrengthLine(sessions, lineStart, anchor);
     const spark = buildSparklineModel(line, lineStart, anchor);
     const { name } = splitExerciseName(lift.exercise);
-    const bestSet = lift.now
-      ? formatBestSet(lift.kind, lift.now.weightKg, lift.now.reps, lift.now.seconds)
+    const stopped = lift.status === 'stopped';
+    const display = lift.now ?? (stopped ? lift.ever : null);
+    const bestSet = display
+      ? formatBestSet(lift.kind, display.weightKg, display.reps, display.seconds)
       : '—';
-    const scoreText = lift.now ? formatScoreValue(lift.kind, lift.now.score) : '—';
-    const changeText = formatLiftChange(lift);
+    const scoreText = display ? formatScoreValue(lift.kind, display.score) : '—';
+    let changeText = formatLiftChange(lift);
+    if (comparison === 'waiting' && !stopped) changeText = '';
     const atBestEver = lift.atBestEver && spark.end !== null;
+    let aria: string;
+    if (comparison === 'waiting') {
+      aria =
+        stopped || !firstCompare
+          ? `${name}, last best ${scoreText}, Stopped`
+          : `${name}, ${scoreText}, first comparison ${formatDateWithYear(firstCompare)}`;
+    } else if (stopped) {
+      aria = `${name}, last best ${scoreText}, Stopped`;
+    } else if (lift.change === null) {
+      aria = `${name}, ${scoreText}, New in the last 90 days`;
+    } else {
+      const baselineWord =
+        comparison === 'start' ? 'since you started' : 'in a year';
+      aria = `${name}, ${scoreText}, ${changeText} ${baselineWord}${
+        atBestEver ? ', best ever' : ''
+      }`;
+    }
     mainRows.push({
       exercise: lift.exercise,
       name,
@@ -424,7 +497,7 @@ export function buildStrengthOverview(
       changeText,
       atBestEver,
       spark,
-      aria: `${name}, ${scoreText}, ${changeText} in a year${atBestEver ? ', best ever' : ''}`,
+      aria,
     });
   }
 
@@ -434,12 +507,18 @@ export function buildStrengthOverview(
     headline === null
       ? ''
       : headline > 0
-        ? 'stronger than a year ago'
+        ? comparison === 'start'
+          ? 'stronger than when you started'
+          : 'stronger than a year ago'
         : headline < 0
-          ? 'weaker than a year ago'
-          : 'level with a year ago';
+          ? comparison === 'start'
+            ? 'weaker than when you started'
+            : 'weaker than a year ago'
+          : comparison === 'start'
+            ? 'level with when you started'
+            : 'level with a year ago';
   const yearLine =
-    analysis.headlineLifts.length > 0
+    comparison === 'year' && analysis.headlineLifts.length > 0
       ? strengthIndexLine({
           sessionsByExercise,
           headlineLifts: analysis.headlineLifts,
@@ -447,9 +526,24 @@ export function buildStrengthOverview(
           anchor,
         })
       : [];
+  const startLine =
+    comparison === 'start' && analysis.headlineLifts.length > 0
+      ? strengthStartLine({
+          sessionsByExercise,
+          headlineLifts: analysis.headlineLifts,
+          anchor,
+        })
+      : [];
+  const chartLine = comparison === 'start' ? startLine : yearLine;
+  const chartStart =
+    comparison === 'start'
+      ? (chartLine[0]?.date ?? firstWorkout ?? anchor)
+      : (rangeStartDate(anchor, '1Y') as string);
   const headlineChart =
-    headline !== null && yearLine.length > 0
-      ? buildHeadlineChartModel(yearLine, lineStart, anchor)
+    headline !== null && chartLine.length > 0
+      ? buildHeadlineChartModel(chartLine, chartStart, anchor, {
+          period: comparison === 'start' ? 'start' : 'year',
+        })
       : null;
   const headlineAria =
     headline !== null && headlineChart !== null
@@ -463,9 +557,15 @@ export function buildStrengthOverview(
   } in 90 days`;
 
   const { up, level, down, new: newCount } = analysis.groups;
-  const compared = up + level + down;
+  const compared = comparison === 'waiting' ? 0 : up + level + down;
   const allLiftsHeadline =
-    compared > 0 ? `${up} of ${compared} are up on a year ago` : 'No lifts to compare yet';
+    comparison === 'waiting' && firstCompare
+      ? `First comparison ${formatDateWithYear(firstCompare)}`
+      : compared > 0
+        ? comparison === 'start'
+          ? `${up} of ${compared} are up since you started`
+          : `${up} of ${compared} are up on a year ago`
+        : 'No lifts to compare yet';
   const allLifts: StrengthAllLifts = {
     up,
     level,
@@ -483,10 +583,17 @@ export function buildStrengthOverview(
   return {
     anchor,
     workoutCount: input.workoutCount,
+    comparison,
+    firstComparisonDate: firstCompare,
     headline,
     headlineText,
     headlineWord,
-    headlineCaption: headlineCaption(analysis.headlineLifts),
+    headlineCaption:
+      headline === null
+        ? firstCompare
+          ? `First comparison ${formatDateWithYear(firstCompare)}.`
+          : ''
+        : headlineCaption(analysis.headlineLifts, comparison),
     headlineAria,
     headlineChart,
     mainRows,

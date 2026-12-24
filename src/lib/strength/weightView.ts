@@ -9,9 +9,12 @@ import {
 } from '../dates';
 import { buildTrendSeries, trendOnDate, type TrendPoint } from '../coach/trend';
 import type { WeightEntry } from '../weight';
-import { lineValueOnDate, rangeStartDate, strengthIndexLine } from './line';
+import { lineValueOnDate, rangeStartDate, strengthIndexLine, strengthStartLine } from './line';
 import {
   analyzeStrength,
+  comparisonModeFor,
+  earliestWorkoutDate,
+  firstComparisonDate,
   groupLiftSessions,
   type LiftMetrics,
 } from './metrics';
@@ -24,6 +27,7 @@ import type {
   LiftKind,
   LiftPreferences,
   LiftSession,
+  StrengthComparisonMode,
   StrengthLinePoint,
   StrengthRange,
   StrengthDirection,
@@ -85,13 +89,20 @@ function strengthPercentText(value: number): string {
 function rangeSubtitleSuffix(
   range: StrengthRange,
   firstLineDate: string,
+  comparison: StrengthComparisonMode,
 ): string {
+  if (comparison === 'start' && range === '1Y') return 'since you started';
   if (range === '3M') return 'in 3 months';
   if (range === '1Y') return 'in a year';
   return `since ${formatMonthYear(firstLineDate)}`;
 }
 
-function rangeAriaSuffix(range: StrengthRange, firstLineDate: string): string {
+function rangeAriaSuffix(
+  range: StrengthRange,
+  firstLineDate: string,
+  comparison: StrengthComparisonMode,
+): string {
+  if (comparison === 'start' && range === '1Y') return 'since you started';
   if (range === '3M') return 'over the last 3 months';
   if (range === '1Y') return 'over the last year';
   return `since ${formatMonthYear(firstLineDate)}`;
@@ -195,6 +206,7 @@ export interface StrengthWeightViewInput {
   prefs: readonly LiftPreferences[];
   anchor: string;
   weights: readonly WeightEntry[];
+  firstWorkout?: string | null;
 }
 
 export interface StrengthWeightViewOptions {
@@ -381,18 +393,30 @@ export function buildStrengthWeightView(
 ): StrengthWeightView {
   const { anchor, range } = { anchor: input.anchor, range: options.range };
   const summary = summarizeStoredSessions(input.sessions);
-  const analysis = analyzeStrength(summary, { anchor, prefs: input.prefs });
+  const firstWorkout =
+    input.firstWorkout !== undefined
+      ? input.firstWorkout
+      : earliestWorkoutDate(summary.sessions);
+  const comparison = comparisonModeFor(firstWorkout, anchor);
+  const analysis = analyzeStrength(summary, {
+    anchor,
+    prefs: input.prefs,
+    firstWorkout,
+  });
   const sessionsByExercise = groupLiftSessions(summary.sessions);
   const headlineLifts = analysis.headlineLifts;
+  const firstCompare = firstWorkout ? firstComparisonDate(firstWorkout) : null;
   const line =
-    headlineLifts.length > 0
-      ? strengthIndexLine({
-          sessionsByExercise,
-          headlineLifts,
-          range,
-          anchor,
-        })
-      : [];
+    headlineLifts.length === 0 || comparison === 'waiting'
+      ? []
+      : comparison === 'start' && range === '1Y'
+        ? strengthStartLine({ sessionsByExercise, headlineLifts, anchor })
+        : strengthIndexLine({
+            sessionsByExercise,
+            headlineLifts,
+            range,
+            anchor,
+          });
 
   const rangeLowerBound = rangeStartDate(anchor, range);
   const preAnchorWeights = input.weights
@@ -410,15 +434,17 @@ export function buildStrengthWeightView(
 
   const liftByName = new Map(analysis.lifts.map((lift) => [lift.exercise, lift]));
   const thenNow: StrengthWeightThenNowRow[] = [];
-  for (const exercise of analysis.mainLifts) {
-    const lift = liftByName.get(exercise);
-    if (!lift) continue;
-    const row = buildThenNowRow(lift);
-    if (row) thenNow.push(row);
+  if (comparison !== 'waiting') {
+    for (const exercise of analysis.mainLifts) {
+      const lift = liftByName.get(exercise);
+      if (!lift) continue;
+      const row = buildThenNowRow(lift);
+      if (row) thenNow.push(row);
+    }
   }
 
   const sentenceRaw =
-    hasWeights && headlineLifts.length > 0
+    comparison !== 'waiting' && hasWeights && headlineLifts.length > 0
       ? buildStrengthWeightSentence({
           line,
           anchor,
@@ -435,7 +461,10 @@ export function buildStrengthWeightView(
   const weightNowText = lastWeight ? `${formatLoggedKg(lastWeight.kg)} kg` : null;
 
   const lineStart = line[0]?.date ?? null;
-  const fixedStart = rangeStartDate(anchor, range);
+  const openDomain =
+    (comparison === 'start' && range === '1Y') ||
+    comparison === 'waiting';
+  const fixedStart = openDomain ? null : rangeStartDate(anchor, range);
   let domainStart: string;
   if (fixedStart !== null) {
     domainStart = fixedStart < anchor ? fixedStart : anchor;
@@ -467,11 +496,11 @@ export function buildStrengthWeightView(
     lastLineValue === undefined || lastLineValue === null
       ? 'level'
       : strengthPercentText(lastLineValue);
-  const subtitleSuffix = rangeSubtitleSuffix(range, firstLineDate);
-  const ariaSuffix = rangeAriaSuffix(range, firstLineDate);
+  const subtitleSuffix = rangeSubtitleSuffix(range, firstLineDate, comparison);
+  const ariaSuffix = rangeAriaSuffix(range, firstLineDate, comparison);
 
   let chart: StrengthWeightChartModel | null = null;
-  if (hasLine || hasWeights) {
+  if (hasLine || hasWeights || comparison === 'waiting') {
     const hasWeightChart = hasWeights && weightStart !== null;
     const height = hasWeightChart ? TRANSFORM_HEIGHT : TRANSFORM_NO_WEIGHT_HEIGHT;
     const axisY = hasWeightChart ? TRANSFORM_AXIS_Y : TRANSFORM_NO_WEIGHT_AXIS_Y;
@@ -611,7 +640,11 @@ export function buildStrengthWeightView(
 
     const strengthAria = hasLine
       ? `Strength ${strengthPercent} ${ariaSuffix}.`
-      : `No strength data ${ariaSuffix}.`;
+      : comparison === 'waiting'
+        ? firstCompare
+          ? `No strength comparison yet. First comparison ${formatDateWithYear(firstCompare)}.`
+          : 'No strength comparison yet.'
+        : `No strength data ${ariaSuffix}.`;
     const domainWeights = inRangeWeights.filter(
       (weight) => weight.date >= domainStart && weight.date <= domainEnd,
     );
@@ -640,7 +673,13 @@ export function buildStrengthWeightView(
       shadeRects,
       strength: {
         title: 'Strength',
-        subtitle: hasLine ? `${strengthPercent} ${subtitleSuffix}` : 'No strength data in this range',
+        subtitle: hasLine
+          ? `${strengthPercent} ${subtitleSuffix}`
+          : comparison === 'waiting'
+            ? firstCompare
+              ? `First comparison ${formatDateWithYear(firstCompare)}`
+              : 'No strength comparison yet'
+            : 'No strength data in this range',
         grid: strengthGrid,
         path: strengthPath,
       },

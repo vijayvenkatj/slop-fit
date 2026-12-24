@@ -1,4 +1,4 @@
-import { addDaysKey } from '../dates';
+import { addDaysKey, daysBetween } from '../dates';
 import { isWorkingSet } from './score';
 import { muscleForExercise, muscleOverridesFromPrefs, type MuscleOverrides } from './muscles';
 import type {
@@ -6,6 +6,7 @@ import type {
   LiftKind,
   LiftPreferences,
   LiftSession,
+  StrengthComparisonMode,
   StrengthGroup,
   StrengthSummary,
   WorkoutSet,
@@ -20,6 +21,7 @@ export const DEFAULT_MAIN_LIFTS = [
 
 export const MAX_MAIN_LIFTS = 6;
 export const BEST_WINDOW_DAYS = 90;
+export const START_COMPARISON_DAYS = 180;
 export const YEAR_DAYS = 365;
 export const STRENGTH_CHANGE_THRESHOLD = 0.025;
 export const SCORE_EPS = 1e-9;
@@ -68,6 +70,32 @@ export function latestWorkoutDate(items: readonly { date: string }[]): string | 
     if (latest === null || item.date > latest) latest = item.date;
   }
   return latest;
+}
+
+export function earliestWorkoutDate(items: readonly { date: string }[]): string | null {
+  let earliest: string | null = null;
+  for (const item of items) {
+    if (!item.date) continue;
+    if (earliest === null || item.date < earliest) earliest = item.date;
+  }
+  return earliest;
+}
+
+/** First date a comparison is available: 180 days after the first workout. */
+export function firstComparisonDate(firstWorkout: string): string {
+  return addDaysKey(firstWorkout, START_COMPARISON_DAYS);
+}
+
+/** File history decides the comparison: under 180 days waits, under a year uses first 90 days. */
+export function comparisonModeFor(
+  firstWorkout: string | null | undefined,
+  anchor: string | null | undefined,
+): StrengthComparisonMode {
+  if (!firstWorkout || !anchor || firstWorkout > anchor) return 'year';
+  const span = daysBetween(firstWorkout, anchor);
+  if (span < START_COMPARISON_DAYS) return 'waiting';
+  if (span < YEAR_DAYS) return 'start';
+  return 'year';
 }
 
 function sessionOrder(a: LiftSession, b: LiftSession): number {
@@ -202,6 +230,9 @@ export interface LiftMetrics {
   change: number | null;
   now: LiftSession | null;
   yearAgo: LiftSession | null;
+  /** The session `change` compares against: a year ago, or the first 90 days. */
+  baseline?: LiftSession | null;
+  comparison?: StrengthComparisonMode;
   ever: LiftSession | null;
   first90: LiftSession | null;
   atBestEver: boolean;
@@ -212,25 +243,47 @@ export function isAtBestEver(now: LiftSession | null, ever: LiftSession | null):
   return Math.abs((now.score as number) - (ever.score as number)) <= SCORE_EPS;
 }
 
-export function evaluateLift(
+export function evaluateLiftWithMode(
   sessions: readonly LiftSession[],
   kind: LiftKind,
   muscle: string,
   anchor: string,
+  mode: StrengthComparisonMode,
 ): LiftMetrics | null {
   const sorted = sortLiftSessions(sessions);
   if (sorted.length === 0) return null;
   const now = bestOf90AtSorted(sorted, anchor);
   const yearAgo = bestOf90AtSorted(sorted, addDaysKey(anchor, -YEAR_DAYS));
+  const first90 = first90DaysSorted(sorted);
+  let baseline: LiftSession | null = null;
   let change: number | null = null;
   let status: StrengthGroup;
-  if (!now || !hasUsableScore(now)) {
-    status = 'stopped';
-  } else if (!yearAgo || !hasUsableScore(yearAgo)) {
-    status = 'new';
+  if (mode === 'waiting') {
+    status = now && hasUsableScore(now) ? 'new' : 'stopped';
+  } else if (mode === 'start') {
+    const canCompare =
+      daysBetween(sorted[0].date, anchor) >= START_COMPARISON_DAYS &&
+      first90 !== null &&
+      hasUsableScore(first90);
+    if (!now || !hasUsableScore(now)) {
+      status = 'stopped';
+    } else if (!canCompare) {
+      status = 'new';
+    } else {
+      baseline = first90;
+      change = (now.score as number) / (first90.score as number) - 1;
+      status = classifyStrengthChange(change);
+    }
   } else {
-    change = (now.score as number) / (yearAgo.score as number) - 1;
-    status = classifyStrengthChange(change);
+    baseline = yearAgo;
+    if (!now || !hasUsableScore(now)) {
+      status = 'stopped';
+    } else if (!yearAgo || !hasUsableScore(yearAgo)) {
+      status = 'new';
+    } else {
+      change = (now.score as number) / (yearAgo.score as number) - 1;
+      status = classifyStrengthChange(change);
+    }
   }
   const ever = bestEverSorted(sorted);
   return {
@@ -244,10 +297,21 @@ export function evaluateLift(
     change,
     now,
     yearAgo,
+    baseline,
+    comparison: mode,
     ever,
-    first90: first90DaysSorted(sorted),
+    first90,
     atBestEver: isAtBestEver(now, ever),
   };
+}
+
+export function evaluateLift(
+  sessions: readonly LiftSession[],
+  kind: LiftKind,
+  muscle: string,
+  anchor: string,
+): LiftMetrics | null {
+  return evaluateLiftWithMode(sessions, kind, muscle, anchor, 'year');
 }
 
 export function median(values: readonly number[]): number | null {
@@ -362,10 +426,15 @@ export interface StrengthAnalysisOptions {
   prefs?: readonly LiftPreferences[];
   mainLifts?: readonly string[];
   muscleOverrides?: MuscleOverrides;
+  /** Earliest workout in the file; defaults to the earliest stored session. */
+  firstWorkout?: string | null;
+  comparisonMode?: StrengthComparisonMode;
 }
 
 export interface StrengthAnalysis {
   anchor: string | null;
+  comparison: StrengthComparisonMode;
+  firstComparisonDate: string | null;
   lifts: LiftMetrics[];
   groups: Record<StrengthGroup, number>;
   mainLifts: string[];
@@ -407,15 +476,22 @@ export function analyzeStrength(
       : resolveMainLifts(options.prefs);
   const overrides = resolvedMuscleOverrides(options.prefs, options.muscleOverrides);
   const sessionsByExercise = groupLiftSessions(summary.sessions);
+  const firstWorkout =
+    options.firstWorkout !== undefined
+      ? options.firstWorkout
+      : earliestWorkoutDate(summary.sessions);
+  const comparison =
+    options.comparisonMode ?? comparisonModeFor(firstWorkout, anchor);
   const lifts: LiftMetrics[] = [];
   if (anchor !== null) {
     const exercises = Object.keys(summary.kinds).sort(compareText);
     for (const exercise of exercises) {
-      const metrics = evaluateLift(
+      const metrics = evaluateLiftWithMode(
         sessionsByExercise.get(exercise) ?? [],
         summary.kinds[exercise],
         muscleForExercise(exercise, overrides),
         anchor,
+        comparison,
       );
       if (metrics) lifts.push(metrics);
     }
@@ -427,6 +503,8 @@ export function analyzeStrength(
       : median(selectedHeadline.map((lift) => lift.change as number));
   return {
     anchor,
+    comparison,
+    firstComparisonDate: firstWorkout ? firstComparisonDate(firstWorkout) : null,
     lifts,
     groups: groupCounts(lifts),
     mainLifts,

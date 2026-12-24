@@ -12,7 +12,10 @@ import {
   bestEver,
   bestOf90At,
   classifyStrengthChange,
-  evaluateLift,
+  comparisonModeFor,
+  earliestWorkoutDate,
+  evaluateLiftWithMode,
+  firstComparisonDate,
   heaviestForReps,
   isAtBestEver,
   latestWorkoutDate,
@@ -31,6 +34,7 @@ import type {
   LiftKind,
   LiftPreferences,
   LiftSession,
+  StrengthComparisonMode,
   StrengthRange,
   WorkoutSet,
 } from './types';
@@ -103,33 +107,43 @@ export function formatLiftScoreParts(
 }
 
 /** X8 card sentence comparing now with a year ago, using unrounded percentages. */
-export function liftChangeLine(lift: LiftMetrics): string {
+export function liftChangeLine(
+  lift: LiftMetrics,
+  comparison: StrengthComparisonMode = lift.comparison ?? 'year',
+): string {
   if (lift.change === null) {
-    if (lift.status === 'new') return 'New in the last 90 days';
+    if (lift.status === 'new') {
+      if (comparison === 'waiting') {
+        return `First comparison ${formatDateWithYear(firstComparisonDate(lift.firstDate))}`;
+      }
+      return 'New in the last 90 days';
+    }
     if (lift.status === 'stopped') return 'Stopped · nothing in the last 90 days';
     return 'No comparison yet';
   }
-  if (!lift.now || !lift.yearAgo) return '';
+  const baseline = lift.baseline !== undefined ? lift.baseline : lift.yearAgo;
+  if (!lift.now || !baseline) return '';
   const direction = classifyStrengthChange(lift.change);
   const percent = formatSignedPercent(lift.change);
-  const diff = Math.abs((lift.now.score ?? 0) - (lift.yearAgo.score ?? 0));
+  const diff = Math.abs((lift.now.score ?? 0) - (baseline.score ?? 0));
+  const suffix = comparison === 'start' ? 'since you started' : 'on a year ago';
   if (direction === 'level') {
     return lift.kind === 'added'
-      ? 'Level with a year ago'
-      : `Level with a year ago (${percent})`;
+      ? `Level ${suffix}`
+      : `Level ${suffix} (${percent})`;
   }
   const word = direction === 'up' ? 'Up' : 'Down';
   if (lift.kind === 'weight') {
-    return `${word} ${formatHalfKg(diff)} kg on a year ago (${percent})`;
+    return `${word} ${formatHalfKg(diff)} kg ${suffix} (${percent})`;
   }
   if (lift.kind === 'added') {
-    return `${word} ${formatHalfKg(diff)} kg on a year ago`;
+    return `${word} ${formatHalfKg(diff)} kg ${suffix}`;
   }
   if (lift.kind === 'reps') {
     const reps = Math.round(diff);
-    return `${word} ${reps} ${reps === 1 ? 'rep' : 'reps'} on a year ago (${percent})`;
+    return `${word} ${reps} ${reps === 1 ? 'rep' : 'reps'} ${suffix} (${percent})`;
   }
-  return `${word} ${Math.round(diff)} s on a year ago (${percent})`;
+  return `${word} ${Math.round(diff)} s ${suffix} (${percent})`;
 }
 
 export interface LiftBestSetLine {
@@ -351,12 +365,15 @@ export interface LiftDetailInput {
   sets: readonly WorkoutSet[];
   prefs?: readonly LiftPreferences[];
   anchor?: string | null;
+  firstWorkout?: string | null;
+  comparisonMode?: StrengthComparisonMode;
 }
 
 export interface LiftDetailView {
   header: LiftHeaderModel;
   kind: LiftKind;
   anchor: string | null;
+  comparison: StrengthComparisonMode;
   lift: LiftMetrics | null;
   scoreTitle: string;
   scoreValue: string;
@@ -379,9 +396,15 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
     input.anchor !== undefined
       ? input.anchor
       : latestWorkoutDate(input.sessions);
+  const firstWorkout =
+    input.firstWorkout !== undefined
+      ? input.firstWorkout
+      : earliestWorkoutDate(input.sessions);
+  const comparison =
+    input.comparisonMode ?? comparisonModeFor(firstWorkout, anchor);
   const lift =
     anchor !== null && input.sessions.length > 0
-      ? evaluateLift(input.sessions, kind, header.muscle, anchor)
+      ? evaluateLiftWithMode(input.sessions, kind, header.muscle, anchor, comparison)
       : null;
   const now = lift?.now ?? null;
   const scoreParts = formatLiftScoreParts(kind, now?.score ?? null);
@@ -399,11 +422,12 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
     header,
     kind,
     anchor,
+    comparison,
     lift,
     scoreTitle: scoreTitleForKind(kind),
     scoreValue: scoreParts.value,
     scoreUnit: scoreParts.unit,
-    changeLine: lift ? liftChangeLine(lift) : '',
+    changeLine: lift ? liftChangeLine(lift, comparison) : '',
     bestSetLine: bestLine?.text ?? null,
     bestSetLineDot: bestLine?.showBestEverDot ?? false,
     addedNote,

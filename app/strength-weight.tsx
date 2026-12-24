@@ -296,6 +296,7 @@ export default function StrengthWeightScreen() {
         prefs: data.prefs,
         anchor: data.anchor,
         weights,
+        firstWorkout: data.firstWorkout,
       },
       { range },
     );

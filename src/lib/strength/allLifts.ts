@@ -48,6 +48,7 @@ export interface AllLiftsInput {
   sessions: readonly LiftSession[];
   prefs?: readonly LiftPreferences[];
   anchor?: string | null;
+  firstWorkout?: string | null;
 }
 
 export interface AllLiftsModel {
@@ -98,6 +99,7 @@ export function buildAllLifts(input: AllLiftsInput): AllLiftsModel {
   const analysis = analyzeStrength(summary, {
     anchor: input.anchor ?? undefined,
     prefs: input.prefs,
+    firstWorkout: input.firstWorkout,
   });
   const mainIndex = new Map(
     analysis.mainLifts.map((exercise, index) => [exercise, index]),

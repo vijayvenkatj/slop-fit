@@ -42,6 +42,7 @@ export async function listSavedWorkoutKeys(): Promise<string[]> {
 interface StrengthMetadataRow {
   workouts: number | null;
   latest: string | null;
+  first: string | null;
 }
 
 interface LiftSessionRow {
@@ -67,6 +68,7 @@ interface LiftPrefRow {
 export interface StrengthScreenData {
   workoutCount: number;
   anchor: string | null;
+  firstWorkout: string | null;
   sessions: LiftSession[];
   prefs: LiftPreferences[];
 }
@@ -76,7 +78,7 @@ export async function loadStrengthScreenData(): Promise<StrengthScreenData> {
   const db = await getDb();
   const [meta, sessionRows, prefRows] = await Promise.all([
     db.getFirstAsync<StrengthMetadataRow>(
-      'SELECT COUNT(DISTINCT workout) AS workouts, MAX(workout) AS latest FROM workout_sets',
+      'SELECT COUNT(DISTINCT workout) AS workouts, MAX(workout) AS latest, MIN(workout) AS first FROM workout_sets',
     ),
     db.getAllAsync<LiftSessionRow>(
       `SELECT exercise, workout, date, kind, score, weight_kg, reps, seconds,
@@ -89,9 +91,11 @@ export async function loadStrengthScreenData(): Promise<StrengthScreenData> {
   ]);
   const workoutCount = meta?.workouts ?? 0;
   const latest = meta?.latest ?? null;
+  const first = meta?.first ?? null;
   return {
     workoutCount,
     anchor: latest ? latest.slice(0, 10) : null,
+    firstWorkout: first ? first.slice(0, 10) : null,
     sessions: sessionRows.map((row) => ({
       exercise: row.exercise,
       workout: row.workout,
@@ -164,6 +168,7 @@ interface WorkoutSetRow {
 export interface LiftDetailData {
   exercise: string;
   anchor: string | null;
+  firstWorkout: string | null;
   sessions: LiftSession[];
   sets: WorkoutSet[];
   pref: LiftPreferences | null;
@@ -173,8 +178,8 @@ export interface LiftDetailData {
 export async function loadLiftDetailData(exercise: string): Promise<LiftDetailData> {
   const db = await getDb();
   const [meta, sessionRows, setRows, prefRows] = await Promise.all([
-    db.getFirstAsync<{ latest: string | null }>(
-      'SELECT MAX(workout) AS latest FROM workout_sets',
+    db.getFirstAsync<{ latest: string | null; first: string | null }>(
+      'SELECT MAX(workout) AS latest, MIN(workout) AS first FROM workout_sets',
     ),
     db.getAllAsync<LiftSessionRow>(
       `SELECT exercise, workout, date, kind, score, weight_kg, reps, seconds,
@@ -198,9 +203,11 @@ export async function loadLiftDetailData(exercise: string): Promise<LiftDetailDa
     ),
   ]);
   const latest = meta?.latest ?? null;
+  const first = meta?.first ?? null;
   return {
     exercise,
     anchor: latest ? latest.slice(0, 10) : null,
+    firstWorkout: first ? first.slice(0, 10) : null,
     sessions: sessionRows.map(mapLiftSession),
     sets: setRows.map((row) => ({
       workout: row.workout,

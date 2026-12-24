@@ -247,6 +247,7 @@ export default function LiftDetailScreen() {
       sets: data.sets,
       prefs: data.pref ? [data.pref] : [],
       anchor: data.anchor,
+      firstWorkout: data.firstWorkout,
     });
   }, [data]);
 
