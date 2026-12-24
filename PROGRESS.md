@@ -52,7 +52,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Strength enhancements after v4. Review package 3 after 60c9550 with release timing logs, motion and reduced-motion captures on fitness_pixel10. Rerun types, Jest and scripts/done.sh. One DeepSeek worker at a time.
+Strength enhancements after v4. Review package 3 correction 1 after 0d3a07a. Independent TypeScript and 350 tests passed. Live 3M lift chart and screenshots verified in .verify/v4/polish3/. Strength opens 153/226/200 ms and first search letters 59/53/50 ms missed targets. Check corrected press feedback and cold release runs on fitness_pixel10. Rerun types, Jest and scripts/done.sh. One DeepSeek worker at a time.
 
 1. X8 and X14 verified in fc27f38 and d60337d. Eight on-demand movement previews for nine exercise names. Independent TypeScript and 331 tests passed, live playback and weighted preview checked, normal and reduced pull-up poses clear the bar (.verify/v4/motion1/fix1/). Lift opening 74 ms median / 84 ms max over five runs before the pose adjustment.
 2. X8 and X11 verified in 7979848 and 60c9550. Independent TypeScript and 345 tests passed. SQLite and .verify/v4/analytics2/fix1/live3.png confirm 1 training day in the anchor week and 15 vs 14 in the complete blocks, each displayed once. Checked labelled comparisons at normal and large text for bench, weighted and reps lifts.
