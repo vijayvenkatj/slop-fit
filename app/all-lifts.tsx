@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -11,6 +11,7 @@ import {
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/Buttons';
+import { ScalePressable, useReduceMotion } from '@/components/motion';
 import { PinButton } from '@/components/PinButton';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -70,6 +71,66 @@ interface LiftListItem {
   header: LiftSectionHeader | null;
 }
 
+/** Filter chip with a short tactile press and a small selected settle. */
+function FilterChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const reduce = useReduceMotion();
+  const selectScale = useRef(new Animated.Value(1)).current;
+  const wasActive = useRef(active);
+
+  useEffect(() => {
+    const was = wasActive.current;
+    wasActive.current = active;
+    if (was === active) {
+      if (reduce) {
+        selectScale.stopAnimation();
+        selectScale.setValue(1);
+      }
+      return;
+    }
+    selectScale.stopAnimation();
+    if (reduce || !active) {
+      selectScale.setValue(1);
+      return;
+    }
+    selectScale.setValue(0.95);
+    const animation = Animated.spring(selectScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 4,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [active, reduce, selectScale]);
+
+  return (
+    <Animated.View style={{ transform: [{ scale: selectScale }] }}>
+      <ScalePressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: active }}
+        hitSlop={{ top: 4, bottom: 4 }}
+        android_ripple={{ color: active ? C.rippleLight : C.rippleDark, borderless: false }}
+        scaleTo={0.95}
+        onPress={onPress}
+        style={[styles.chip, active && styles.chipOn]}
+      >
+        <Text style={[styles.chipText, active && styles.chipTextOn]} numberOfLines={1}>
+          {label}
+        </Text>
+      </ScalePressable>
+    </Animated.View>
+  );
+}
+
 const LiftRow = React.memo(function LiftRow({
   row,
   last,
@@ -82,12 +143,13 @@ const LiftRow = React.memo(function LiftRow({
   return (
     <View style={[styles.rowCard, last && styles.rowCardLast]}>
       <View style={styles.rowInner}>
-        <Pressable
+        <ScalePressable
           accessibilityRole="button"
           accessibilityLabel={row.aria}
           android_ripple={{ color: C.rippleDark }}
+          scaleTo={0.99}
           onPress={() => onOpen(row)}
-          style={({ pressed }) => [styles.rowLink, pressed && { opacity: 0.6 }]}
+          style={styles.rowLink}
         >
           <Text style={styles.rowName} numberOfLines={2}>
             {row.name}
@@ -103,7 +165,7 @@ const LiftRow = React.memo(function LiftRow({
             {row.scoreText ? `${row.scoreText}\n` : ''}
             <Text style={styles.rowChange}>{row.changeText}</Text>
           </Text>
-        </Pressable>
+        </ScalePressable>
         <PinButton
           exercise={row.exercise}
           pinned={row.pinned}
@@ -356,26 +418,16 @@ export default function AllLiftsScreen() {
                 const active = group === entry.value;
                 const label = `${entry.label} ${counts[entry.value]}`;
                 return (
-                  <Pressable
+                  <FilterChip
                     key={entry.value}
-                    accessibilityRole="button"
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected: active }}
-                    hitSlop={{ top: 4, bottom: 4 }}
+                    label={label}
+                    active={active}
                     onPress={() => {
                       if (active) return;
                       haptics.segmentTick();
                       setGroup(entry.value);
                     }}
-                    style={[styles.chip, active && styles.chipOn]}
-                  >
-                    <Text
-                      style={[styles.chipText, active && styles.chipTextOn]}
-                      numberOfLines={1}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
+                  />
                 );
               })}
             </ScrollView>
@@ -383,19 +435,18 @@ export default function AllLiftsScreen() {
             {muscleFilter ? (
               <View style={styles.muscleRow}>
                 <Text style={{ fontSize: 13, color: C.ink2 }}>Muscle</Text>
-                <Pressable
+                <ScalePressable
                   accessibilityRole="button"
                   accessibilityLabel={`Remove muscle filter ${muscleFilter}`}
                   hitSlop={{ top: 4, bottom: 4 }}
+                  android_ripple={{ color: C.rippleLight, borderless: false }}
+                  scaleTo={0.96}
                   onPress={removeMuscle}
-                  style={({ pressed }) => [
-                    styles.musclePill,
-                    pressed && { opacity: 0.86 },
-                  ]}
+                  style={styles.musclePill}
                 >
                   <Text style={styles.musclePillText}>{muscleFilter}</Text>
                   <Icon name="close" size={14} color={C.inkInverse} strokeWidth={2} />
-                </Pressable>
+                </ScalePressable>
               </View>
             ) : null}
           </View>
@@ -469,6 +520,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    overflow: 'hidden',
   },
   chipOn: {
     backgroundColor: C.ink1,
@@ -494,6 +546,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    overflow: 'hidden',
   },
   musclePillText: {
     fontSize: 14,

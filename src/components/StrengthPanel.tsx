@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { C } from '@/theme';
@@ -12,6 +12,7 @@ import {
   hasPendingPerf,
 } from '@/lib/perf';
 import { PrimaryButton } from './Buttons';
+import { ScalePressable } from './motion';
 import { TickBar } from './TickBar';
 import { Icon, Text } from './ui';
 import {
@@ -67,19 +68,16 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
   const chart = overview.headlineChart;
   if (overview.headline === null || !chart) return null;
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={overview.headlineAria ?? 'Open strength and weight'}
       android_ripple={{ color: C.rippleDark }}
+      scaleTo={0.985}
       onPress={() => {
         haptics.tap();
         router.push('/strength-weight' as never);
       }}
-      style={({ pressed }) => [
-        styles.card,
-        styles.headlineCard,
-        pressed && { opacity: 0.86 },
-      ]}
+      style={[styles.card, styles.headlineCard]}
     >
       <View style={styles.headlineHeader}>
         <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>Main lifts, together</Text>
@@ -133,7 +131,7 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
       <Text style={{ fontSize: 13, color: C.ink2, lineHeight: 19 }}>
         {overview.headlineCaption}
       </Text>
-    </Pressable>
+    </ScalePressable>
   );
 }
 
@@ -149,17 +147,18 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
       <Text style={{ fontSize: 20 }}>Main lifts</Text>
       <Text style={styles.mainSubtitle}>{subtitle}</Text>
       {overview.mainRows.map((row) => (
-        <Pressable
+        <ScalePressable
           key={row.exercise}
           accessibilityRole="button"
           accessibilityLabel={row.aria}
           android_ripple={{ color: C.rippleDark }}
+          scaleTo={0.99}
           onPress={() => {
             beginPerf('lift_open');
             haptics.tap();
             router.push(liftDetailRoute(row.exercise) as never);
           }}
-          style={({ pressed }) => [styles.mainRow, pressed && { opacity: 0.6 }]}
+          style={styles.mainRow}
         >
           <Text style={styles.mainName} numberOfLines={2}>
             {row.name}
@@ -186,7 +185,7 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
             {row.changeText ? `\n` : ''}
             <Text style={styles.mainChange}>{row.changeText}</Text>
           </Text>
-        </Pressable>
+        </ScalePressable>
       ))}
       {overview.comparison === 'waiting' && overview.firstComparisonDate ? (
         <View style={styles.firstCompareRow}>
@@ -213,17 +212,18 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
         <Text style={{ fontSize: 14, color: C.ink2 }}>{overview.newBestsCountLabel}</Text>
       </View>
       {overview.newBestRows.map((row) => (
-        <Pressable
+        <ScalePressable
           key={`${row.exercise}-${row.date}`}
           accessibilityRole="button"
           accessibilityLabel={row.aria}
           android_ripple={{ color: C.rippleDark }}
+          scaleTo={0.99}
           onPress={() => {
             beginPerf('lift_open');
             haptics.tap();
             router.push(liftDetailRoute(row.exercise) as never);
           }}
-          style={({ pressed }) => [styles.bestRow, pressed && { opacity: 0.6 }]}
+          style={styles.bestRow}
         >
           <View style={styles.bestDot} />
           <Text style={styles.bestName} numberOfLines={2}>
@@ -232,7 +232,7 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
             <Text style={styles.bestDetail}>{row.detail}</Text>
           </Text>
           <Text style={{ fontSize: 16 }}>{row.value}</Text>
-        </Pressable>
+        </ScalePressable>
       ))}
     </View>
   );
@@ -241,19 +241,16 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
 function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
   const all = overview.allLifts;
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={all.aria}
       android_ripple={{ color: C.rippleDark }}
+      scaleTo={0.985}
       onPress={() => {
         haptics.tap();
         router.push(allLiftsRoute() as never);
       }}
-      style={({ pressed }) => [
-        styles.card,
-        styles.allLiftsCard,
-        pressed && { opacity: 0.86 },
-      ]}
+      style={[styles.card, styles.allLiftsCard]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 20 }}>All lifts</Text>
@@ -280,24 +277,22 @@ function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
           {`New ${all.newCount}`}
         </Text>
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 
 function TrainingLoadCard({ overview }: { overview: StrengthOverview }) {
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={overview.trainingLoadAria}
       android_ripple={{ color: C.rippleDark }}
+      scaleTo={0.985}
       onPress={() => {
         haptics.tap();
         router.push('/training-load' as never);
       }}
-      style={({ pressed }) => [
-        styles.loadCard,
-        pressed && { opacity: 0.86 },
-      ]}
+      style={styles.loadCard}
     >
       <Text style={styles.loadText}>
         Training load
@@ -309,7 +304,7 @@ function TrainingLoadCard({ overview }: { overview: StrengthOverview }) {
         <Text style={{ fontSize: 13, color: C.ink2 }}>a week</Text>
       </Text>
       <Icon name="chevronRight" size={18} color={C.ink1} />
-    </Pressable>
+    </ScalePressable>
   );
 }
 
@@ -319,17 +314,18 @@ function FreshnessLine({ overview }: { overview: StrengthOverview }) {
     return <Text style={styles.freshText}>{text}</Text>;
   }
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="link"
       accessibilityLabel={text}
+      scaleTo={0.98}
       onPress={() => {
         haptics.tap();
         router.push('/import-workouts');
       }}
-      style={({ pressed }) => [styles.freshLink, pressed && { opacity: 0.6 }]}
+      style={styles.freshLink}
     >
       <Text style={styles.freshLinkText}>{text}</Text>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

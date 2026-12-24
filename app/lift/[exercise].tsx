@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { BackButton } from '@/components/Buttons';
+import { ChartRangeReveal } from '@/components/ChartRangeReveal';
 import { MovementSheet, ViewMovementButton } from '@/components/MovementSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PinButton } from '@/components/PinButton';
@@ -105,10 +106,12 @@ function RecentComparisonCard({ comparison }: { comparison: LiftRecentComparison
 
 function LiftChart({
   model,
+  range,
   kind,
   unit,
 }: {
   model: LiftChartModel;
+  range: StrengthRange;
   kind: LiftKind;
   unit: 'kg' | 'lb';
 }) {
@@ -118,10 +121,10 @@ function LiftChart({
   dotsRef.current = model.dots;
   const layoutRef = useRef({ width: 318, height: 200 });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     selectedRef.current = null;
     setSelectedIndex(null);
-  }, [model]);
+  }, [model, range]);
 
   const chooseAt = useCallback((locationX: number) => {
     const { width, height } = layoutRef.current;
@@ -190,18 +193,6 @@ function LiftChart({
             </SvgText>
           </React.Fragment>
         ))}
-        <Path
-          d={model.dotsPath}
-          fill={C.dockIdle}
-        />
-        <Path
-          d={model.path}
-          fill="none"
-          stroke={C.ink1}
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
         {selectedDot ? (
           <Line
             x1={selectedDot.x}
@@ -211,12 +202,6 @@ function LiftChart({
             stroke={C.ink1}
             strokeWidth={1}
           />
-        ) : null}
-        {model.bestEver ? (
-          <>
-            <Circle cx={model.bestEver.x} cy={model.bestEver.y} r={7} fill={C.bgCard} />
-            <Circle cx={model.bestEver.x} cy={model.bestEver.y} r={5} fill={C.ember} />
-          </>
         ) : null}
         {model.xLabels.map((label) => (
           <SvgText
@@ -231,6 +216,30 @@ function LiftChart({
           </SvgText>
         ))}
       </Svg>
+      <ChartRangeReveal range={range} style={StyleSheet.absoluteFill}>
+        <Svg
+          width="100%"
+          height={200}
+          viewBox="0 0 318 200"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <Path d={model.dotsPath} fill={C.dockIdle} />
+          <Path
+            d={model.path}
+            fill="none"
+            stroke={C.ink1}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {model.bestEver ? (
+            <>
+              <Circle cx={model.bestEver.x} cy={model.bestEver.y} r={7} fill={C.bgCard} />
+              <Circle cx={model.bestEver.x} cy={model.bestEver.y} r={5} fill={C.ember} />
+            </>
+          ) : null}
+        </Svg>
+      </ChartRangeReveal>
       <View
         {...panResponder.panHandlers}
         style={StyleSheet.absoluteFill}
@@ -533,7 +542,12 @@ const LiftDetailScreen = React.memo(function LiftDetailScreen({
             />
           </View>
           {chart ? (
-            <LiftChart model={chart} kind={detail.kind} unit={weightUnit} />
+            <LiftChart
+              model={chart}
+              range={range}
+              kind={detail.kind}
+              unit={weightUnit}
+            />
           ) : (
             <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 14, color: C.ink2 }}>No workouts in this range yet.</Text>

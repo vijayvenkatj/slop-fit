@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
 import { BackButton } from '@/components/Buttons';
+import { ChartRangeReveal } from '@/components/ChartRangeReveal';
 import { Segmented } from '@/components/Segmented';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -83,112 +84,127 @@ function OverTimeSvg({
           style={{ backgroundColor: C.bgSunken }}
         />
       </View>
-      <Svg
-        width="100%"
-        height={chart.height}
-        viewBox={`0 0 ${chart.width} ${chart.height}`}
-        preserveAspectRatio="xMidYMid meet"
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={chart.aria}
-      >
-        {chart.shadeRects.map((rect, index) => (
-          <Rect
-            key={`shade-${index}`}
-            x={rect.x}
-            y={0}
-            width={rect.width}
-            height={TRANSFORM_SHADE_HEIGHT}
-            rx={12}
-            fill={C.bgCanvas}
-          />
-        ))}
-        <SvgText x={0} y={14} fontSize={14} fill={C.ink1}>
-          {chart.strength.title}
-        </SvgText>
-        <SvgText x={0} y={31} fontSize={12} fill={C.ink2}>
-          {chart.strength.subtitle}
-        </SvgText>
-        {chart.strength.grid.map((grid, index) => (
-          <React.Fragment key={`sg-${index}`}>
-            <Path d={`M0 ${grid.y}H${TRANSFORM_GRID_RIGHT}`} stroke={C.line} strokeWidth={1} />
+      <View style={{ width: '100%', height: chart.height }}>
+        <Svg
+          width="100%"
+          height={chart.height}
+          viewBox={`0 0 ${chart.width} ${chart.height}`}
+          preserveAspectRatio="xMidYMid meet"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={chart.aria}
+        >
+          {chart.shadeRects.map((rect, index) => (
+            <Rect
+              key={`shade-${index}`}
+              x={rect.x}
+              y={0}
+              width={rect.width}
+              height={TRANSFORM_SHADE_HEIGHT}
+              rx={12}
+              fill={C.bgCanvas}
+            />
+          ))}
+          <SvgText x={0} y={14} fontSize={14} fill={C.ink1}>
+            {chart.strength.title}
+          </SvgText>
+          <SvgText x={0} y={31} fontSize={12} fill={C.ink2}>
+            {chart.strength.subtitle}
+          </SvgText>
+          {chart.strength.grid.map((grid, index) => (
+            <React.Fragment key={`sg-${index}`}>
+              <Path d={`M0 ${grid.y}H${TRANSFORM_GRID_RIGHT}`} stroke={C.line} strokeWidth={1} />
+              <SvgText
+                x={chart.width}
+                y={grid.labelY}
+                textAnchor="end"
+                fontSize={11}
+                fill={C.ink2}
+              >
+                {grid.label}
+              </SvgText>
+            </React.Fragment>
+          ))}
+          {chart.weight ? (
+            <>
+              <SvgText x={0} y={184} fontSize={14} fill={C.ink1}>
+                {chart.weight.title}
+              </SvgText>
+              <SvgText x={0} y={201} fontSize={12} fill={C.ink2}>
+                {chart.weight.subtitle}
+              </SvgText>
+              {chart.weight.grid.map((grid, index) => (
+                <React.Fragment key={`wg-${index}`}>
+                  <Path d={`M0 ${grid.y}H${TRANSFORM_GRID_RIGHT}`} stroke={C.line} strokeWidth={1} />
+                  <SvgText
+                    x={chart.width}
+                    y={grid.labelY}
+                    textAnchor="end"
+                    fontSize={11}
+                    fill={C.ink2}
+                  >
+                    {grid.label}
+                  </SvgText>
+                </React.Fragment>
+              ))}
+            </>
+          ) : null}
+          {chart.xLabels.map((label, index) => (
             <SvgText
-              x={chart.width}
-              y={grid.labelY}
-              textAnchor="end"
+              key={`xl-${index}`}
+              x={label.x}
+              y={label.y}
+              textAnchor={label.anchor}
               fontSize={11}
               fill={C.ink2}
             >
-              {grid.label}
+              {label.label}
             </SvgText>
-          </React.Fragment>
-        ))}
-        {chart.strength.path ? (
-          <Path
-            d={chart.strength.path}
-            fill="none"
-            stroke={C.ink1}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-        {chart.weight ? (
-          <>
-            <SvgText x={0} y={184} fontSize={14} fill={C.ink1}>
-              {chart.weight.title}
-            </SvgText>
-            <SvgText x={0} y={201} fontSize={12} fill={C.ink2}>
-              {chart.weight.subtitle}
-            </SvgText>
-            {chart.weight.grid.map((grid, index) => (
-              <React.Fragment key={`wg-${index}`}>
-                <Path d={`M0 ${grid.y}H${TRANSFORM_GRID_RIGHT}`} stroke={C.line} strokeWidth={1} />
-                <SvgText
-                  x={chart.width}
-                  y={grid.labelY}
-                  textAnchor="end"
-                  fontSize={11}
-                  fill={C.ink2}
-                >
-                  {grid.label}
-                </SvgText>
-              </React.Fragment>
-            ))}
-            <Path
-              d={chart.weight.path}
-              fill="none"
-              stroke={C.ink1}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {chart.weight.firstWeighLabel ? (
-              <SvgText
-                x={chart.weight.firstWeighLabel.x}
-                y={chart.weight.firstWeighLabel.y}
-                textAnchor={chart.weight.firstWeighLabel.anchor}
-                fontSize={12}
-                fill={C.ink2}
-              >
-                {chart.weight.firstWeighLabel.text}
-              </SvgText>
-            ) : null}
-          </>
-        ) : null}
-        {chart.xLabels.map((label, index) => (
-          <SvgText
-            key={`xl-${index}`}
-            x={label.x}
-            y={label.y}
-            textAnchor={label.anchor}
-            fontSize={11}
-            fill={C.ink2}
+          ))}
+        </Svg>
+        <ChartRangeReveal range={range} style={StyleSheet.absoluteFill}>
+          <Svg
+            width="100%"
+            height={chart.height}
+            viewBox={`0 0 ${chart.width} ${chart.height}`}
+            preserveAspectRatio="xMidYMid meet"
           >
-            {label.label}
-          </SvgText>
-        ))}
-      </Svg>
+            {chart.strength.path ? (
+              <Path
+                d={chart.strength.path}
+                fill="none"
+                stroke={C.ink1}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ) : null}
+            {chart.weight ? (
+              <>
+                <Path
+                  d={chart.weight.path}
+                  fill="none"
+                  stroke={C.ink1}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                {chart.weight.firstWeighLabel ? (
+                  <SvgText
+                    x={chart.weight.firstWeighLabel.x}
+                    y={chart.weight.firstWeighLabel.y}
+                    textAnchor={chart.weight.firstWeighLabel.anchor}
+                    fontSize={12}
+                    fill={C.ink2}
+                  >
+                    {chart.weight.firstWeighLabel.text}
+                  </SvgText>
+                ) : null}
+              </>
+            ) : null}
+          </Svg>
+        </ChartRangeReveal>
+      </View>
       {chart.weight ? (
         hasSentence ? (
           <Text style={styles.chartCaption}>
