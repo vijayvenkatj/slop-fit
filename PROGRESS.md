@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 9 X12. Review DeepSeek edge states after 4b06f3f against v4-spec and v4-empty. Independently verify screenshots and live behavior on fitness_pixel10, confirm original data preserved, rerun types and Jest, then delegate X14. Release only your own bound device session after review.
+X12 correction 1. Review the stopped main lift row after c36ecc2. Verify a synthetic case with an older all-time record and lower last 90-day best, rerun types and Jest before X14. Initial review passed 285 tests and confirmed the restored 717-workout dashboard. See .verify/v4/x12-{empty-strength,wait-top,start-top,no-weighins,not-set-detail}.png. Release only your own bound session after review.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -181,6 +181,7 @@ After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sw
 ## Blocked
 
 ## Spec questions
+- X12. “Last best” on a stopped main lift means its best of 90 days at the last scored workout. Keep Best ever separate. Use the file start plus 180 days as the first comparison date.
 - X10. For a selected range, start the weight comparison at the first actual weigh-in within the range. Use the v2 trend, but an earlier carried value alone does not establish overlap. Keep the strength baseline at the range start. Without a weigh-in in range, show Log weight and no sentence.
 - X1/X2. Show the normal preview first even for smaller files so skipped rows are visible before confirming replacement on the fewer-workouts board. A file with no usable workouts cannot replace saved data.
 - X5. Keep full precision until display. The Python reference rounds lift changes before the median and uses half-even rounding on ties (including muscle averages). The headline still displays 20%. Use daily steps through the last workout for All, matching the reference at its 14-day samples. Sort same-day new bests by main lifts then workout count as written, even though ref.py sorts tied records by name. All 22 records match.
