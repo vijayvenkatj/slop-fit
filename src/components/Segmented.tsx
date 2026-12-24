@@ -19,6 +19,8 @@ export function Segmented<T extends string>({
   style,
   accessibilityLabel,
   width,
+  variant = 'ink',
+  hitSlop,
 }: {
   options: SegmentOption<T>[];
   value: T;
@@ -28,6 +30,8 @@ export function Segmented<T extends string>({
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   width?: number;
+  variant?: 'ink' | 'card';
+  hitSlop?: { top?: number; right?: number; bottom?: number; left?: number };
 }) {
   const radius = height / 2;
   const padding = 4;
@@ -102,6 +106,7 @@ export function Segmented<T extends string>({
               width: itemWidth,
               height: height - padding * 2,
               borderRadius: itemRadius,
+              backgroundColor: variant === 'card' ? C.bgCard : C.ink1,
               transform: [{ translateX: thumbX }],
             },
           ]}
@@ -109,12 +114,14 @@ export function Segmented<T extends string>({
       ) : null}
       {options.map((opt) => {
         const active = opt.value === value;
+        const activeText = variant === 'card' ? C.ink1 : C.inkInverse;
         return (
           <Pressable
             key={opt.value}
             accessibilityRole="button"
             accessibilityLabel={opt.label}
             accessibilityState={{ selected: active }}
+            hitSlop={hitSlop}
             android_ripple={{ color: active ? C.rippleLight : C.rippleDark, borderless: false }}
             onPress={() => {
               if (!active) {
@@ -128,7 +135,7 @@ export function Segmented<T extends string>({
               pressed && !active && { opacity: 0.7 },
             ]}
           >
-            <Text style={[styles.label, { fontSize, color: active ? C.inkInverse : C.ink1 }]}>
+            <Text style={[styles.label, { fontSize, color: active ? activeText : C.ink1 }]}>
               {opt.label}
             </Text>
           </Pressable>

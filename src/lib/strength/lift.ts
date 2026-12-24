@@ -1,0 +1,663 @@
+import {
+  addDaysKey,
+  daysBetween,
+  formatDateWithYear,
+  formatShortDate,
+  MONTHS,
+  parseDateKey,
+} from '../dates';
+import { formatCount } from './import';
+import { liftStrengthLine, rangeStartDate } from './line';
+import {
+  bestEver,
+  bestOf90At,
+  classifyStrengthChange,
+  evaluateLift,
+  heaviestForReps,
+  isAtBestEver,
+  latestWorkoutDate,
+  sortLiftSessions,
+  type HeaviestRepsTile,
+  type LiftMetrics,
+} from './metrics';
+import {
+  isNotCountedMuscle,
+  MUSCLE_NAMES,
+  muscleForExercise,
+  muscleOverridesFromPrefs,
+} from './muscles';
+import { DEFAULT_BODY_KG, isWorkingSet } from './score';
+import type {
+  LiftKind,
+  LiftPreferences,
+  LiftSession,
+  StrengthRange,
+  WorkoutSet,
+} from './types';
+import {
+  formatBestSet,
+  formatHalfKg,
+  formatLoggedKg,
+  formatSignedPercent,
+  splitExerciseName,
+} from './view';
+
+export const LIFT_RANGES: readonly StrengthRange[] = ['3M', '1Y', 'All'];
+export const DONT_COUNT_LABEL = "Don't count";
+export const MAIN_MUSCLE_OPTIONS: readonly string[] = [
+  ...MUSCLE_NAMES,
+  DONT_COUNT_LABEL,
+];
+
+export interface LiftHeaderModel {
+  exercise: string;
+  name: string;
+  bracket: string | null;
+  muscle: string;
+  muscleLabel: string;
+  subtitle: string;
+  selectedMuscle: string | null;
+}
+
+export function buildLiftHeader(
+  exercise: string,
+  prefs: readonly LiftPreferences[] = [],
+): LiftHeaderModel {
+  const { name, bracket } = splitExerciseName(exercise);
+  const overrides = muscleOverridesFromPrefs(prefs);
+  const muscle = muscleForExercise(exercise, overrides);
+  const label = isNotCountedMuscle(muscle) ? DONT_COUNT_LABEL : muscle;
+  const subtitle = bracket ? `${bracket} · ${label}` : label;
+  const selectedMuscle = isNotCountedMuscle(muscle)
+    ? DONT_COUNT_LABEL
+    : (MUSCLE_NAMES as readonly string[]).includes(muscle)
+      ? muscle
+      : null;
+  return { exercise, name, bracket, muscle, muscleLabel: label, subtitle, selectedMuscle };
+}
+
+export function scoreTitleForKind(kind: LiftKind): string {
+  if (kind === 'weight') return 'Estimated 1-rep max';
+  if (kind === 'added') return 'Estimated added weight for 1 rep';
+  if (kind === 'reps') return 'Most reps in a set';
+  return 'Longest hold';
+}
+
+export interface LiftScoreParts {
+  value: string;
+  unit: string;
+}
+
+export function formatLiftScoreParts(
+  kind: LiftKind,
+  score: number | null,
+): LiftScoreParts {
+  if (score === null || !Number.isFinite(score)) return { value: '—', unit: '' };
+  if (kind === 'weight') return { value: formatHalfKg(score), unit: 'kg' };
+  if (kind === 'added') return { value: `+${formatHalfKg(score)}`, unit: 'kg' };
+  if (kind === 'reps') {
+    const reps = Math.round(score);
+    return { value: String(reps), unit: reps === 1 ? 'rep' : 'reps' };
+  }
+  return { value: String(Math.round(score)), unit: 's' };
+}
+
+/** X8 card sentence comparing now with a year ago, using unrounded percentages. */
+export function liftChangeLine(lift: LiftMetrics): string {
+  if (lift.change === null) {
+    if (lift.status === 'new') return 'New in the last 90 days';
+    if (lift.status === 'stopped') return 'Stopped · nothing in the last 90 days';
+    return 'No comparison yet';
+  }
+  if (!lift.now || !lift.yearAgo) return '';
+  const direction = classifyStrengthChange(lift.change);
+  const percent = formatSignedPercent(lift.change);
+  const diff = Math.abs((lift.now.score ?? 0) - (lift.yearAgo.score ?? 0));
+  if (direction === 'level') {
+    return lift.kind === 'added'
+      ? 'Level with a year ago'
+      : `Level with a year ago (${percent})`;
+  }
+  const word = direction === 'up' ? 'Up' : 'Down';
+  if (lift.kind === 'weight') {
+    return `${word} ${formatHalfKg(diff)} kg on a year ago (${percent})`;
+  }
+  if (lift.kind === 'added') {
+    return `${word} ${formatHalfKg(diff)} kg on a year ago`;
+  }
+  if (lift.kind === 'reps') {
+    const reps = Math.round(diff);
+    return `${word} ${reps} ${reps === 1 ? 'rep' : 'reps'} on a year ago (${percent})`;
+  }
+  return `${word} ${Math.round(diff)} s on a year ago (${percent})`;
+}
+
+export interface LiftBestSetLine {
+  text: string;
+  showBestEverDot: boolean;
+}
+
+export function liftBestSetLine(lift: LiftMetrics | null): LiftBestSetLine | null {
+  if (!lift) return null;
+  if (lift.now) {
+    const best = formatBestSet(
+      lift.kind,
+      lift.now.weightKg,
+      lift.now.reps,
+      lift.now.seconds,
+    );
+    return {
+      text: `${best} on ${formatShortDate(lift.now.date)}${
+        lift.atBestEver ? ', your best ever' : ''
+      }`,
+      showBestEverDot: lift.atBestEver,
+    };
+  }
+  if (lift.ever) {
+    return {
+      text: `Best ever ${formatBestSet(
+        lift.kind,
+        lift.ever.weightKg,
+        lift.ever.reps,
+        lift.ever.seconds,
+      )} on ${formatShortDate(lift.ever.date)}`,
+      showBestEverDot: false,
+    };
+  }
+  return null;
+}
+
+export function storedBodyKg(sessions: readonly LiftSession[]): number | null {
+  let body: number | null = null;
+  let latestWorkout = '';
+  for (const session of sessions) {
+    if (session.bodyKg === null || !Number.isFinite(session.bodyKg)) continue;
+    if (body === null || session.workout > latestWorkout) {
+      body = session.bodyKg;
+      latestWorkout = session.workout;
+    }
+  }
+  return body;
+}
+
+/** Heaviest added weight actually done for a single rep (working sets only). */
+export function heaviestSingleAdded(
+  sets: readonly WorkoutSet[],
+  exercise: string,
+): number | null {
+  let best: number | null = null;
+  for (const set of sets) {
+    if (set.exercise !== exercise || !isWorkingSet(set)) continue;
+    if (set.reps === null || set.reps !== 1) continue;
+    const added = set.weightKg ?? 0;
+    if (best === null || added > best) best = added;
+  }
+  return best;
+}
+
+export function addedExplanation(
+  bodyKg: number | null,
+  heaviestSingleKg: number | null,
+): string | null {
+  if (bodyKg === null || !Number.isFinite(bodyKg)) return null;
+  const body = `Counts your body weight (${formatLoggedKg(bodyKg)} kg) as part of the lift.`;
+  if (heaviestSingleKg === null) return body;
+  return `${body} Your heaviest single so far is +${formatLoggedKg(heaviestSingleKg)} kg.`;
+}
+
+export interface LiftHeaviestTile {
+  targetReps: number;
+  label: string;
+  weightText: string;
+  dateText: string;
+  aria: string;
+}
+
+export function buildHeaviestTiles(
+  sets: readonly WorkoutSet[],
+  exercise: string,
+  kind: LiftKind,
+): LiftHeaviestTile[] {
+  if (kind === 'reps' || kind === 'time') return [];
+  const raw: HeaviestRepsTile[] = heaviestForReps(sets, exercise, kind);
+  return raw.map((tile) => {
+    const label = `${tile.targetReps} ${tile.targetReps === 1 ? 'rep' : 'reps'}`;
+    const weightText =
+      kind === 'added'
+        ? `+${formatLoggedKg(tile.weightKg)}`
+        : formatLoggedKg(tile.weightKg);
+    const dateText = formatDateWithYear(tile.date);
+    return {
+      targetReps: tile.targetReps,
+      label,
+      weightText,
+      dateText,
+      aria: `${label}: ${weightText} kg on ${dateText}`,
+    };
+  });
+}
+
+export function heaviestTilesSubtitle(kind: LiftKind): string | null {
+  if (kind === 'weight') return 'The most weight you did for at least this many';
+  if (kind === 'added') return 'The most added weight you did for at least this many';
+  return null;
+}
+
+export interface LiftWorkoutRow {
+  workout: string;
+  date: string;
+  dateLabel: string;
+  setsText: string;
+  labelsText: string;
+  notesText: string | null;
+  aria: string;
+}
+
+function repsWord(reps: number): string {
+  return `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
+}
+
+function workoutSetText(set: WorkoutSet, kind: LiftKind): string {
+  const reps = set.reps === null ? null : Math.round(set.reps);
+  if (kind === 'weight') {
+    if (set.weightKg !== null && set.weightKg > 0 && reps !== null) {
+      return `${formatLoggedKg(set.weightKg)} kg × ${reps}`;
+    }
+    if (reps !== null) return repsWord(reps);
+    if (set.weightKg !== null && set.weightKg > 0) {
+      return `${formatLoggedKg(set.weightKg)} kg`;
+    }
+    return '—';
+  }
+  if (kind === 'added') {
+    const added = set.weightKg ?? 0;
+    return reps !== null
+      ? `+${formatLoggedKg(added)} kg × ${reps}`
+      : `+${formatLoggedKg(added)} kg`;
+  }
+  if (kind === 'reps') return reps !== null ? repsWord(reps) : '—';
+  return set.seconds !== null ? `${Math.round(set.seconds)} s` : '—';
+}
+
+function workoutSetLabel(set: WorkoutSet): string {
+  if (set.setType === 'failure') return 'to failure';
+  if (set.setType === 'dropset') return 'drop set';
+  if (set.rpe !== null && Number.isFinite(set.rpe)) {
+    return `RPE ${formatLoggedKg(set.rpe)}`;
+  }
+  return '';
+}
+
+/** Working sets for one lift grouped per workout, newest first. */
+export function buildLiftWorkouts(
+  sets: readonly WorkoutSet[],
+  exercise: string,
+  kind: LiftKind,
+): LiftWorkoutRow[] {
+  const indexed: { set: WorkoutSet; index: number }[] = [];
+  for (let i = 0; i < sets.length; i++) {
+    const set = sets[i];
+    if (set.exercise !== exercise || !isWorkingSet(set)) continue;
+    indexed.push({ set, index: i });
+  }
+  indexed.sort((a, b) => {
+    if (a.set.workout !== b.set.workout) return a.set.workout < b.set.workout ? 1 : -1;
+    const ai = a.set.setIndex ?? 0;
+    const bi = b.set.setIndex ?? 0;
+    if (ai !== bi) return ai - bi;
+    return a.index - b.index;
+  });
+  const groups: { workout: string; sets: WorkoutSet[] }[] = [];
+  for (const { set } of indexed) {
+    const last = groups[groups.length - 1];
+    if (last && last.workout === set.workout) last.sets.push(set);
+    else groups.push({ workout: set.workout, sets: [set] });
+  }
+  return groups.map((group) => {
+    const setsText = group.sets.map((set) => workoutSetText(set, kind)).join('\n');
+    const labelsText = group.sets.map(workoutSetLabel).join('\n');
+    const notes: string[] = [];
+    for (const set of group.sets) {
+      const note = set.note.trim();
+      if (note && !notes.includes(note)) notes.push(note);
+    }
+    const notesText = notes.length > 0 ? notes.join('\n') : null;
+    const date = group.sets[0].date;
+    const dateLabel = formatShortDate(date);
+    const spokenSets = group.sets
+      .map((set, i) => {
+        const label = workoutSetLabel(set);
+        const text = workoutSetText(set, kind);
+        return label ? `${text}, ${label}` : text;
+      })
+      .join('; ');
+    return {
+      workout: group.workout,
+      date,
+      dateLabel,
+      setsText,
+      labelsText,
+      notesText,
+      aria: `${dateLabel}, ${spokenSets}${
+        notesText ? `. Notes: ${notesText.replace(/\n/g, ' ')}` : ''
+      }`,
+    };
+  });
+}
+
+export interface LiftDetailInput {
+  exercise: string;
+  sessions: readonly LiftSession[];
+  sets: readonly WorkoutSet[];
+  prefs?: readonly LiftPreferences[];
+  anchor?: string | null;
+}
+
+export interface LiftDetailView {
+  header: LiftHeaderModel;
+  kind: LiftKind;
+  anchor: string | null;
+  lift: LiftMetrics | null;
+  scoreTitle: string;
+  scoreValue: string;
+  scoreUnit: string;
+  changeLine: string;
+  bestSetLine: string | null;
+  bestSetLineDot: boolean;
+  addedNote: string | null;
+  heaviestTiles: LiftHeaviestTile[];
+  heaviestSubtitle: string | null;
+  workouts: LiftWorkoutRow[];
+  recentWorkouts: LiftWorkoutRow[];
+  workoutsLinkLabel: string;
+}
+
+export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
+  const header = buildLiftHeader(input.exercise, input.prefs);
+  const kind: LiftKind = input.sessions[0]?.kind ?? 'weight';
+  const anchor =
+    input.anchor !== undefined
+      ? input.anchor
+      : latestWorkoutDate(input.sessions);
+  const lift =
+    anchor !== null && input.sessions.length > 0
+      ? evaluateLift(input.sessions, kind, header.muscle, anchor)
+      : null;
+  const now = lift?.now ?? null;
+  const scoreParts = formatLiftScoreParts(kind, now?.score ?? null);
+  const bestLine = liftBestSetLine(lift);
+  const bodyKg =
+    kind === 'added'
+      ? (storedBodyKg(input.sessions) ?? DEFAULT_BODY_KG)
+      : null;
+  const addedNote =
+    kind === 'added'
+      ? addedExplanation(bodyKg, heaviestSingleAdded(input.sets, input.exercise))
+      : null;
+  const workouts = buildLiftWorkouts(input.sets, input.exercise, kind);
+  return {
+    header,
+    kind,
+    anchor,
+    lift,
+    scoreTitle: scoreTitleForKind(kind),
+    scoreValue: scoreParts.value,
+    scoreUnit: scoreParts.unit,
+    changeLine: lift ? liftChangeLine(lift) : '',
+    bestSetLine: bestLine?.text ?? null,
+    bestSetLineDot: bestLine?.showBestEverDot ?? false,
+    addedNote,
+    heaviestTiles: buildHeaviestTiles(input.sets, input.exercise, kind),
+    heaviestSubtitle: heaviestTilesSubtitle(kind),
+    workouts,
+    recentWorkouts: workouts.slice(0, 4),
+    workoutsLinkLabel: `All ${formatCount(workouts.length)} ${
+      workouts.length === 1 ? 'workout' : 'workouts'
+    }`,
+  };
+}
+
+export interface LiftChartPoint {
+  workout: string;
+  date: string;
+  score: number;
+  x: number;
+  y: number;
+  session: LiftSession;
+}
+
+export interface LiftChartGridLine {
+  label: string;
+  y: number;
+  labelY: number;
+}
+
+export interface LiftChartXLabel {
+  x: number;
+  label: string;
+  anchor: 'start' | 'middle' | 'end';
+}
+
+export interface LiftChartModel {
+  range: StrengthRange;
+  start: string;
+  end: string;
+  path: string;
+  dotsPath: string;
+  dots: LiftChartPoint[];
+  grid: LiftChartGridLine[];
+  bestEver: { x: number; y: number; date: string; score: number } | null;
+  xLabels: LiftChartXLabel[];
+  aria: string;
+}
+
+export interface LiftChartInput {
+  sessions: readonly LiftSession[];
+  kind: LiftKind;
+  anchor: string;
+  range: StrengthRange;
+  name: string;
+  changeLine: string;
+}
+
+function niceStep(raw: number): number {
+  const value = Math.max(Number.isFinite(raw) ? raw : 1, 1e-6);
+  const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
+  const norm = value / magnitude;
+  let factor: number;
+  if (norm <= 1) factor = 1;
+  else if (norm <= 2) factor = 2;
+  else if (norm <= 2.5) factor = 2.5;
+  else if (norm <= 5) factor = 5;
+  else factor = 10;
+  return factor * magnitude;
+}
+
+function rangePhrase(range: StrengthRange): string {
+  if (range === '3M') return 'the last 3 months';
+  if (range === '1Y') return 'the last year';
+  return 'all time';
+}
+
+function axisLabel(value: number, kind: LiftKind): string {
+  const text = formatLoggedKg(value);
+  return kind === 'added' ? `+${text}` : text;
+}
+
+function xLabelDate(start: string, end: string, spanDays: number, fraction: number): string {
+  const offset = Math.round(spanDays * fraction);
+  return addDaysKey(start, offset);
+}
+
+function xLabelText(date: string, range: StrengthRange): string {
+  const d = parseDateKey(date);
+  if (range === 'All') return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  return MONTHS[d.getMonth()];
+}
+
+/** X8 SVG geometry: workout dots, gaps, ink steps, grid and the best-ever dot. */
+export function buildLiftChart(input: LiftChartInput): LiftChartModel | null {
+  if (input.sessions.length === 0) return null;
+  const sorted = sortLiftSessions(input.sessions);
+  const end = input.anchor;
+  const rawStart =
+    input.range === 'All' ? sorted[0].date : rangeStartDate(end, input.range);
+  if (rawStart === null || rawStart > end) return null;
+  const start = rawStart;
+  const line = liftStrengthLine(input.sessions, start, end);
+  const dotsSessions = sorted.filter((session) => {
+    if (session.date < start || session.date > end) return false;
+    return session.score !== null && Number.isFinite(session.score) && session.score > 0;
+  });
+  const values: number[] = [];
+  for (const session of dotsSessions) values.push(session.score as number);
+  for (const point of line) {
+    if (point.value !== null) values.push(point.value);
+  }
+  if (values.length === 0) values.push(0);
+  let min = values[0];
+  let max = values[0];
+  for (const value of values) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  const span = max - min;
+  const step = niceStep(span > 0 ? span / 3 : Math.max(Math.abs(max) * 0.1, 1));
+  const pad = step * 0.5;
+  const lo = min - pad;
+  const hi = max + pad;
+  const spanDays = Math.max(0, daysBetween(start, end));
+  const xFor = (date: string) =>
+    spanDays <= 0 ? 143 : 4 + (daysBetween(start, date) / spanDays) * 278;
+  const yFor = (value: number) => 8 + ((hi - value) / (hi - lo)) * 162;
+
+  let path = '';
+  let pen = false;
+  for (const point of line) {
+    if (point.value === null) {
+      pen = false;
+      continue;
+    }
+    const x = xFor(point.date).toFixed(1);
+    const y = yFor(point.value).toFixed(1);
+    path += `${pen ? 'L' : 'M'}${x} ${y}`;
+    pen = true;
+  }
+
+  const dots: LiftChartPoint[] = dotsSessions.map((session) => ({
+    workout: session.workout,
+    date: session.date,
+    score: session.score as number,
+    x: xFor(session.date),
+    y: yFor(session.score as number),
+    session,
+  }));
+  const dotsPath = dots
+    .map((dot) => `M${dot.x.toFixed(1)} ${dot.y.toFixed(1)}h0`)
+    .join('');
+
+  const gridValues: number[] = [];
+  const from = Math.ceil((min - step * 0.45) / step) * step;
+  const to = Math.floor((max + step * 0.45) / step) * step;
+  for (let value = to; value >= from - 1e-9; value -= step) {
+    gridValues.push(Math.round(value * 1000) / 1000);
+  }
+  const grid: LiftChartGridLine[] = gridValues.map((value) => {
+    const y = yFor(value);
+    return {
+      label: axisLabel(value, input.kind),
+      y,
+      labelY: y + 4,
+    };
+  });
+
+  const ever = bestEver(input.sessions);
+  const now = bestOf90At(input.sessions, end);
+  let bestEverDot: LiftChartModel['bestEver'] = null;
+  if (
+    ever &&
+    ever.score !== null &&
+    isAtBestEver(now, ever) &&
+    ever.date >= start &&
+    ever.date <= end
+  ) {
+    bestEverDot = {
+      x: xFor(ever.date),
+      y: yFor(ever.score),
+      date: ever.date,
+      score: ever.score,
+    };
+  }
+
+  const thirds = [0, 1 / 3, 2 / 3, 1];
+  const xLabels: LiftChartXLabel[] = thirds.map((fraction, index) => {
+    const date =
+      index === 0 ? start : index === 3 ? end : xLabelDate(start, end, spanDays, fraction);
+    const anchor: LiftChartXLabel['anchor'] =
+      index === 0 ? 'start' : index === 3 ? 'end' : 'middle';
+    return {
+      x: index === 0 ? 4 : index === 3 ? 282 : xFor(date),
+      label: xLabelText(date, input.range),
+      anchor,
+    };
+  });
+
+  return {
+    range: input.range,
+    start,
+    end,
+    path,
+    dotsPath,
+    dots,
+    grid,
+    bestEver: bestEverDot,
+    xLabels,
+    aria: `${input.name} over ${rangePhrase(input.range)}. ${input.changeLine}`.trim(),
+  };
+}
+
+export interface LiftChartPill {
+  text: string;
+  dateLabel: string;
+  setText: string;
+  scoreText: string;
+}
+
+/** Ink pill shown while dragging the chart: "30 Nov · 70 kg × 9 · 91 kg". */
+export function liftChartPill(kind: LiftKind, point: LiftChartPoint): LiftChartPill {
+  const session = point.session;
+  const dateLabel = formatShortDate(point.date);
+  const setText = formatBestSet(kind, session.weightKg, session.reps, session.seconds);
+  const scoreText =
+    kind === 'weight'
+      ? `${formatHalfKg(point.score)} kg`
+      : kind === 'added'
+        ? `+${formatHalfKg(point.score)} kg`
+        : kind === 'reps'
+          ? `${Math.round(point.score)} ${Math.round(point.score) === 1 ? 'rep' : 'reps'}`
+          : `${Math.round(point.score)} s`;
+  return {
+    dateLabel,
+    setText,
+    scoreText,
+    text: `${dateLabel} · ${setText} · ${scoreText}`,
+  };
+}
+
+/** Closest workout dot to an x position in viewBox coordinates. */
+export function nearestLiftDotIndex(
+  dots: readonly LiftChartPoint[],
+  viewX: number,
+): number | null {
+  if (dots.length === 0) return null;
+  let best = 0;
+  let bestDistance = Math.abs(dots[0].x - viewX);
+  for (let i = 1; i < dots.length; i++) {
+    const distance = Math.abs(dots[i].x - viewX);
+    if (distance < bestDistance) {
+      best = i;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}

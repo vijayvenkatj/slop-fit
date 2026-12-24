@@ -14,6 +14,7 @@ import {
   buildStrengthOverview,
   type StrengthOverview,
 } from '@/lib/strength/view';
+import { liftDetailRoute } from '@/lib/strength/routes';
 
 const EMPTY_PREVIEW_ROWS = [
   { title: 'Main lifts', subtitle: 'How strong you are now, and a year ago' },
@@ -111,11 +112,16 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
       <Text style={{ fontSize: 20 }}>Main lifts</Text>
       <Text style={styles.mainSubtitle}>Estimated 1-rep max, and the change in a year</Text>
       {overview.mainRows.map((row) => (
-        <View
+        <Pressable
           key={row.exercise}
-          accessible
+          accessibilityRole="button"
           accessibilityLabel={row.aria}
-          style={styles.mainRow}
+          android_ripple={{ color: C.rippleDark }}
+          onPress={() => {
+            haptics.tap();
+            router.push(liftDetailRoute(row.exercise) as never);
+          }}
+          style={({ pressed }) => [styles.mainRow, pressed && { opacity: 0.6 }]}
         >
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Text style={{ fontSize: 17 }} numberOfLines={1}>
@@ -148,7 +154,7 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
               {row.changeText}
             </Text>
           </View>
-        </View>
+        </Pressable>
       ))}
       {overview.atBestEver ? (
         <View style={styles.bestEverLegend}>
@@ -168,11 +174,16 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
         <Text style={{ fontSize: 14, color: C.ink2 }}>{overview.newBestsCountLabel}</Text>
       </View>
       {overview.newBestRows.map((row) => (
-        <View
+        <Pressable
           key={`${row.exercise}-${row.date}`}
-          accessible
+          accessibilityRole="button"
           accessibilityLabel={row.aria}
-          style={styles.bestRow}
+          android_ripple={{ color: C.rippleDark }}
+          onPress={() => {
+            haptics.tap();
+            router.push(liftDetailRoute(row.exercise) as never);
+          }}
+          style={({ pressed }) => [styles.bestRow, pressed && { opacity: 0.6 }]}
         >
           <View style={styles.bestDot} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -180,7 +191,7 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
             <Text style={{ fontSize: 13, color: C.ink2 }}>{row.detail}</Text>
           </View>
           <Text style={{ fontSize: 16 }}>{row.value}</Text>
-        </View>
+        </Pressable>
       ))}
     </View>
   );
