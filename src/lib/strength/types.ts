@@ -54,3 +54,26 @@ export interface StrengthSummary {
   kinds: Record<string, LiftKind>;
   sessions: LiftSession[];
 }
+
+/** v4 comparison group of one lift against a year ago. */
+export type StrengthGroup = 'up' | 'level' | 'down' | 'new' | 'stopped';
+
+/** Direction used by the Strength and weight sentence. */
+export type WeightDirection = 'lighter' | 'same' | 'heavier';
+export type StrengthDirection = 'stronger' | 'level' | 'weaker';
+export type LiftChangeDirection = 'up' | 'level' | 'down';
+
+export type StrengthRange = '3M' | '1Y' | 'All';
+
+/** Row in lift_prefs (null pin_order = not a main lift; null muscle = use v4-muscles). */
+export interface LiftPreferences {
+  exercise: string;
+  pinOrder: number | null;
+  muscle: string | null;
+}
+
+/** One point of a strength line (daily best of 90 days, or the median index). */
+export interface StrengthLinePoint {
+  date: string;
+  value: number | null;
+}

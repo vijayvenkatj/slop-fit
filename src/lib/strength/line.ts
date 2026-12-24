@@ -1,0 +1,191 @@
+import { addDaysKey } from '../dates';
+import {
+  bestOf90AtSorted,
+  median,
+  sortLiftSessions,
+} from './metrics';
+import type { LiftSession, StrengthLinePoint, StrengthRange } from './types';
+
+export const RANGE_DAYS: Record<Exclude<StrengthRange, 'All'>, number> = {
+  '3M': 90,
+  '1Y': 365,
+};
+
+export const LINE_VALUE_EPS = 1e-12;
+
+export function sameLineValue(a: number | null, b: number | null): boolean {
+  if (a === null || b === null) return a === b;
+  return Math.abs(a - b) <= LINE_VALUE_EPS;
+}
+
+/** Range first day; null for All (resolved from the first day every headline lift has a best). */
+export function rangeStartDate(anchor: string, range: StrengthRange): string | null {
+  if (range === 'All') return null;
+  return addDaysKey(anchor, -RANGE_DAYS[range]);
+}
+
+function uniqueNames(names: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of names) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    out.push(name);
+  }
+  return out;
+}
+
+/**
+ * Keep only step corners: first/last, days where the value changes, and the day
+ * before each change. Null entries mark the edges of a gap, matching the chart's
+ * daily line. Values stay unrounded.
+ */
+export function compressStrengthLine(
+  points: readonly StrengthLinePoint[],
+): StrengthLinePoint[] {
+  if (points.length === 0) return [];
+  const out: StrengthLinePoint[] = [];
+  const samePoint = (a: StrengthLinePoint, b: StrengthLinePoint): boolean =>
+    a.date === b.date && sameLineValue(a.value, b.value);
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const changed = i > 0 && !sameLineValue(point.value, points[i - 1].value);
+    if (i === 0 || i === points.length - 1 || changed) {
+      if (i > 0 && changed) {
+        const previous = points[i - 1];
+        if (out.length === 0 || !samePoint(out[out.length - 1], previous)) {
+          out.push(previous);
+        }
+      }
+      out.push(point);
+    }
+  }
+  return out;
+}
+
+/** Value of a compressed step line on a date; null before it starts or inside a gap. */
+export function lineValueOnDate(
+  line: readonly StrengthLinePoint[],
+  date: string,
+): number | null {
+  let lo = 0;
+  let hi = line.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (line[mid].date <= date) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo === 0) return null;
+  return line[lo - 1].value;
+}
+
+/** Daily best of 90 days for one lift over [start, end], compressed to corners. */
+export function liftStrengthLine(
+  sessions: readonly LiftSession[],
+  start: string,
+  end: string,
+): StrengthLinePoint[] {
+  if (start > end) return [];
+  const sorted = sortLiftSessions(sessions);
+  const daily: StrengthLinePoint[] = [];
+  let cursor = start;
+  while (cursor <= end) {
+    const best = bestOf90AtSorted(sorted, cursor);
+    daily.push({ date: cursor, value: best ? (best.score as number) : null });
+    cursor = addDaysKey(cursor, 1);
+  }
+  return compressStrengthLine(daily);
+}
+
+function firstAllLiftsDaySorted(
+  sortedLists: readonly (readonly LiftSession[])[],
+  anchor: string,
+): string | null {
+  if (sortedLists.length === 0) return null;
+  if (sortedLists.some((list) => list.length === 0)) return null;
+  let start: string | null = null;
+  for (const list of sortedLists) {
+    const first = list[0].date;
+    if (start === null || first < start) start = first;
+  }
+  if (start === null) return null;
+  let cursor = start;
+  while (cursor <= anchor) {
+    let allHaveBest = true;
+    for (const list of sortedLists) {
+      if (!bestOf90AtSorted(list, cursor)) {
+        allHaveBest = false;
+        break;
+      }
+    }
+    if (allHaveBest) return cursor;
+    cursor = addDaysKey(cursor, 1);
+  }
+  return null;
+}
+
+/** First day every headline lift has a best of 90 days. */
+export function firstHeadlineLineDate(
+  sessionsByExercise: ReadonlyMap<string, readonly LiftSession[]>,
+  headlineLifts: readonly string[],
+  anchor: string,
+): string | null {
+  const names = uniqueNames(headlineLifts);
+  if (names.length === 0) return null;
+  const lists = names.map((name) => sortLiftSessions(sessionsByExercise.get(name) ?? []));
+  return firstAllLiftsDaySorted(lists, anchor);
+}
+
+export interface StrengthIndexLineOptions {
+  sessionsByExercise: ReadonlyMap<string, readonly LiftSession[]>;
+  headlineLifts: readonly string[];
+  range: StrengthRange;
+  anchor: string;
+}
+
+/**
+ * Strength line for a range: for each day, median over headline lifts of
+ * best of 90 days on that day / best of 90 days on the range's first day - 1.
+ * All starts on the first day every headline lift has a value. Gaps stay null.
+ */
+export function strengthIndexLine(options: StrengthIndexLineOptions): StrengthLinePoint[] {
+  const { sessionsByExercise, headlineLifts, range, anchor } = options;
+  const names = uniqueNames(headlineLifts);
+  if (names.length === 0) return [];
+  const sortedLists = names.map((name) => sortLiftSessions(sessionsByExercise.get(name) ?? []));
+  if (sortedLists.some((list) => list.length === 0)) return [];
+
+  let start: string | null;
+  if (range === 'All') {
+    start = firstAllLiftsDaySorted(sortedLists, anchor);
+  } else {
+    start = rangeStartDate(anchor, range);
+  }
+  if (start === null || start > anchor) return [];
+
+  const baselines = sortedLists.map((list) => bestOf90AtSorted(list, start));
+  const daily: StrengthLinePoint[] = [];
+  let cursor = start;
+  while (cursor <= anchor) {
+    let values: number[] | null = [];
+    for (let i = 0; i < sortedLists.length; i++) {
+      const baseline = baselines[i];
+      if (!baseline) {
+        values = null;
+        break;
+      }
+      const current = bestOf90AtSorted(sortedLists[i], cursor);
+      if (!current) {
+        values = null;
+        break;
+      }
+      values.push(
+        (current.score as number) / (baseline.score as number) - 1,
+      );
+    }
+    const value = values === null ? null : median(values);
+    daily.push({ date: cursor, value });
+    cursor = addDaysKey(cursor, 1);
+  }
+  return compressStrengthLine(daily);
+}
