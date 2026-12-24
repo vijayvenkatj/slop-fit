@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-X10 correction 1. Review the follow-up to b07028b for shared range start in the summary, weight plot, shading and spoken chart. Verify 1Y and 3M start the weight overlap on 1 Oct 2026 on fitness_pixel10, run types and Jest, then X12. See .verify/v4/x10-review-{top,three,all,bottom}.png for original behavior. Release own session after checks.
+Package 9 X12. Review DeepSeek edge states after 4b06f3f against v4-spec and v4-empty. Independently verify screenshots and live behavior on fitness_pixel10, confirm original data preserved, rerun types and Jest, then delegate X14. Release only your own bound device session after review.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -171,7 +171,7 @@ X10 correction 1. Review the follow-up to b07028b for shared range start in the 
 - [x] X8 Lift detail (142cd2f, independent typecheck and 245 tests passed. On fitness_pixel10 .verify/v4/x8-check-{bench,drag,pullup2}.png show 91 kg, scrub pill and +40.5 kg. x8-r-evidence.txt covers pins, muscle persistence, all workouts and recent vibrator log for H2/H5/H7. Debug tools overlay obscures pin until moved.)
 - [x] X9 All lifts (evidence: c551a64, 255 tests and typecheck passed, independent fitness_pixel10 .verify/v4/x9-check-{list,level,search}.png, 139 total, 2 Level, 7 bench matches. package6-evidence.txt covers muscle filters and six-pin cap.)
 - [x] X11 Training load (evidence: e8acc2b, typecheck and 262 tests passed. Independent fitness_pixel10 .verify/v4/x11-review-{top,bottom,chest}.png match 13 bars, 88% hard, 51 of 52 weeks, 11 muscle averages and Chest filter with 18 lifts.)
-- [ ] X10 Strength and weight
+- [x] X10 Strength and weight (evidence: b07028b and 4b06f3f, independent typecheck and 273 tests passed. On fitness_pixel10 .verify/v4/x10-final-{year,three,all}.png verify overlap starts 1 Oct in 1Y and 3M and 1 Jun 2025 in All. x10-review-bottom.png shows all four Then and now rows.)
 - [ ] X12 Empty and edge states
 - [ ] X14 Pounds, large text, accessibility and backup
 - [ ] X13 Release speed and lazy loading
