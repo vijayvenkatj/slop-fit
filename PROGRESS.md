@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 10 X14. Review pounds, large text, accessibility and backup changes after ebb0a13. Verify preferences-only restore and legacy behavior, check fitness_pixel10 at 1.3×, rerun types and Jest before X13. Release only your own bound session.
+Review X14 correction 1 after 3e8a344. In src/lib/strength/lift.ts axisLabel currently converts reps and seconds to pounds. Verify unchanged non-weight axes in both settings and a live rep chart before ticking X14 and starting X13. Initial review passed TypeScript, 298 tests, .verify/v4/x14-lb-13x-* screenshots and before/after DB comparison (8,548 sets, 3,973 sessions and 4 restored preferences identical).
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
