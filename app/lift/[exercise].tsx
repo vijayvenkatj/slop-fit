@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { BackButton } from '@/components/Buttons';
+import { MovementSheet, ViewMovementButton } from '@/components/MovementSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PinButton } from '@/components/PinButton';
 import { Segmented } from '@/components/Segmented';
@@ -31,6 +32,7 @@ import {
   type LiftWorkoutRow,
 } from '@/lib/strength/lift';
 import { liftAllWorkoutsRoute } from '@/lib/strength/routes';
+import { liftMotionForExercise } from '@/lib/strength/motion';
 import type { LiftKind, StrengthRange } from '@/lib/strength/types';
 import { notifyStrengthDataChanged } from '@/state/strengthEvents';
 import { useSettings } from '@/state/Settings';
@@ -245,6 +247,8 @@ const LiftDetailScreen = React.memo(function LiftDetailScreen({
   });
   const [range, setRange] = useState<StrengthRange>('1Y');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
+  const motion = useMemo(() => liftMotionForExercise(exercise), [exercise]);
   const focusedRef = useRef(false);
   const initialLoadedRef = useRef(data !== null);
   const firstFocusRef = useRef(true);
@@ -454,6 +458,8 @@ const LiftDetailScreen = React.memo(function LiftDetailScreen({
           />
         </View>
 
+        {motion ? <ViewMovementButton onPress={() => setMotionOpen(true)} /> : null}
+
         <View style={[styles.card, styles.scoreCard]}>
           <Text style={styles.scoreLabel}>{detail.scoreTitle}</Text>
           <View style={styles.scoreRow}>
@@ -557,6 +563,14 @@ const LiftDetailScreen = React.memo(function LiftDetailScreen({
         onSelect={handleMuscleSelect}
         onClose={() => setSheetOpen(false)}
       />
+      {motion ? (
+        <MovementSheet
+          visible={motionOpen}
+          movement={motion}
+          title={detail.header.name}
+          onClose={() => setMotionOpen(false)}
+        />
+      ) : null}
     </View>
   );
 });
