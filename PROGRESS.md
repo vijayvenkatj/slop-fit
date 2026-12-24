@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 2 (X5). Independently review the DeepSeek comparisons commit, rerun TypeScript and Jest, and check all Test numbers and .verify/v4/data.json at 82.6 kg. Resolve discrepancies before package 3 (X1–X3 migration and import screens).
+X5 correction 1. Review the DeepSeek changes after 336b0da to use LiftSession counts for training load and handle inherited exercise names. Rerun npx tsc --noEmit and npx jest --ci including the local reference comparisons before ticking X5 and starting X1–X3. Initial independent check passed 205 tests (.verify/v4/x5-check.log).
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -181,6 +181,7 @@ After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sw
 ## Blocked
 
 ## Spec questions
+- X5. Keep full precision until display. The Python reference rounds lift changes before the median and uses half-even rounding on ties (including muscle averages). The headline still displays 20%. Use daily steps through the last workout for All, matching the reference at its 14-day samples. Sort same-day new bests by main lifts then workout count as written, even though ref.py sorts tied records by name. All 22 records match.
 - X4. The written formula and ref.py score a single rep with blank added weight as 0 kg. The reference excludes nonpositive scores from best comparisons. Preserve the raw zero score and exclude it from positive comparisons so it never becomes a divisor.
 - Search follows the later logging redesign. Recent and Frequent are separate, meal-specific groups. An item appears only once.
 - `decisions.tsv` and `.verify/` are gitignored per AGENTS.md; screenshots and pulled backup files live in `.verify/` on this machine.
