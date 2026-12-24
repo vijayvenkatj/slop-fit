@@ -52,7 +52,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Strength enhancements after v4. Review package 2 after d60337d on fitness_pixel10. Check lift comparisons and consistency against imported sessions, sparse histories, kg/lb and accessibility. Rerun types and Jest before package 3. One DeepSeek worker at a time.
+Strength enhancements after v4. Review package 2 correction after 7979848. Independent types and 343 tests passed. SQLite confirmed training days 15 vs 14 and 1 in the anchor week. Fix duplicated training day counts and clarify workout score labels, then check live UI on fitness_pixel10. Check lift comparisons and consistency against imported sessions, sparse histories, kg/lb and accessibility. Rerun types and Jest before package 3. One DeepSeek worker at a time.
 
 1. X8 and X14 verified in fc27f38 and d60337d. Eight on-demand movement previews for nine exercise names. Independent TypeScript and 331 tests passed, live playback and weighted preview checked, normal and reduced pull-up poses clear the bar (.verify/v4/motion1/fix1/). Lift opening 74 ms median / 84 ms max over five runs before the pose adjustment.
 2. X8 and X11 recent-session comparison and training consistency from recorded workouts. Handle sparse history, units and partial weeks without judging training volume.
