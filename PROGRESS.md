@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-X12 correction 1. Review the stopped main lift row after c36ecc2. Verify a synthetic case with an older all-time record and lower last 90-day best, rerun types and Jest before X14. Initial review passed 285 tests and confirmed the restored 717-workout dashboard. See .verify/v4/x12-{empty-strength,wait-top,start-top,no-weighins,not-set-detail}.png. Release only your own bound session after review.
+Package 10 X14. Review pounds, large text, accessibility and backup changes after ebb0a13. Verify preferences-only restore and legacy behavior, check fitness_pixel10 at 1.3×, rerun types and Jest before X13. Release only your own bound session.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -172,7 +172,7 @@ X12 correction 1. Review the stopped main lift row after c36ecc2. Verify a synth
 - [x] X9 All lifts (evidence: c551a64, 255 tests and typecheck passed, independent fitness_pixel10 .verify/v4/x9-check-{list,level,search}.png, 139 total, 2 Level, 7 bench matches. package6-evidence.txt covers muscle filters and six-pin cap.)
 - [x] X11 Training load (evidence: e8acc2b, typecheck and 262 tests passed. Independent fitness_pixel10 .verify/v4/x11-review-{top,bottom,chest}.png match 13 bars, 88% hard, 51 of 52 weeks, 11 muscle averages and Chest filter with 18 lifts.)
 - [x] X10 Strength and weight (evidence: b07028b and 4b06f3f, independent typecheck and 273 tests passed. On fitness_pixel10 .verify/v4/x10-final-{year,three,all}.png verify overlap starts 1 Oct in 1Y and 3M and 1 Jun 2025 in All. x10-review-bottom.png shows all four Then and now rows.)
-- [ ] X12 Empty and edge states
+- [x] X12 Empty and edge states (evidence: c36ecc2 and ebb0a13, independent types and 287 tests, .verify/v4/x12-{empty-strength,wait-top,start-top,no-weighins,not-set-detail}.png and x12-correction1-stopped.png. Stopped row shows 100 kg last 90-day best. Original 717 workouts verified.)
 - [ ] X14 Pounds, large text, accessibility and backup
 - [ ] X13 Release speed and lazy loading
 
