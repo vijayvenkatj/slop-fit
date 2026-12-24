@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 11 X13 correction 1 after fa67fdb. Review and remeasure release outliers before the final sweep. Independent types and 307 tests passed. Live dashboard 20% and Bench 91 kg verified. In .verify/v4/x13-final-*.log median/slowest ms are import 1616/1817, switch 136/253, lift 115/158 and search 24/73. Two switches, one lift and two letters missed thresholds. Confirm startup comparison, use consistent first-frame timing and retain raw samples. Release only your own bound session.
+Package 12. Review the final fitness_pixel10 import, pin, muscle, reimport, backup, clear, restore and reimport sweep after 2e0ef44. Verify real reference numbers at 82.6 kg and original preferences, review saved evidence, rerun types and tests, run scripts/done.sh and record the final summary. Release only your own bound session.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -174,7 +174,7 @@ Package 11 X13 correction 1 after fa67fdb. Review and remeasure release outliers
 - [x] X10 Strength and weight (evidence: b07028b and 4b06f3f, independent typecheck and 273 tests passed. On fitness_pixel10 .verify/v4/x10-final-{year,three,all}.png verify overlap starts 1 Oct in 1Y and 3M and 1 Jun 2025 in All. x10-review-bottom.png shows all four Then and now rows.)
 - [x] X12 Empty and edge states (evidence: c36ecc2 and ebb0a13, independent types and 287 tests, .verify/v4/x12-{empty-strength,wait-top,start-top,no-weighins,not-set-detail}.png and x12-correction1-stopped.png. Stopped row shows 100 kg last 90-day best. Original 717 workouts verified.)
 - [x] X14 Pounds, large text, accessibility and backup (evidence: 3e8a344 and 408cf86, independent types and 299 tests, .verify/v4/x14-lb-13x-* and x14-correction1-reps-{kg,lb}.png show identical 15/10/5 axis, live Pull Up chart and spoken summary checked. Backup includes only lift preferences from Strength. Before/after DB comparison confirmed all 8,548 sets, 3,973 sessions and 4 original prefs identical.)
-- [ ] X13 Release speed and lazy loading
+- [x] X13 Release speed and lazy loading (evidence: 2e0ef44, .verify/v4/x13-correction1-*.log release median/slowest ms over five runs each, import 1599/1728, Strength 75/125, lift 94/124, search 27/39 across 25 letters. Startup median 1169 vs 1187 ms. Independent types and 316 tests passed, live 20% dashboard and All 211 workouts checked.)
 
 After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sweep with 82.6 kg before comparison. Run scripts/done.sh.
 
