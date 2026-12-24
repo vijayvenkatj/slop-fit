@@ -150,12 +150,57 @@ CREATE TABLE IF NOT EXISTS day_types (
 );
 `;
 
+export const MIGRATION_5 = `
+CREATE TABLE IF NOT EXISTS workout_sets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  workout TEXT NOT NULL,
+  workout_title TEXT NOT NULL DEFAULT '',
+  ended TEXT,
+  exercise TEXT NOT NULL,
+  set_index INTEGER,
+  set_type TEXT NOT NULL DEFAULT 'normal',
+  weight_kg REAL,
+  reps INTEGER,
+  seconds INTEGER,
+  distance_km REAL,
+  rpe REAL,
+  note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_workout_sets_exercise_workout ON workout_sets(exercise, workout);
+CREATE TABLE IF NOT EXISTS lift_sessions (
+  exercise TEXT NOT NULL,
+  workout TEXT NOT NULL,
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  score REAL,
+  weight_kg REAL,
+  reps INTEGER,
+  seconds INTEGER,
+  sets INTEGER NOT NULL,
+  hard_sets INTEGER NOT NULL,
+  body_kg REAL,
+  PRIMARY KEY (exercise, workout)
+);
+CREATE INDEX IF NOT EXISTS idx_lift_sessions_date ON lift_sessions(date);
+CREATE TABLE IF NOT EXISTS lift_prefs (
+  exercise TEXT PRIMARY KEY,
+  pin_order INTEGER,
+  muscle TEXT
+);
+INSERT OR IGNORE INTO lift_prefs (exercise, pin_order, muscle) VALUES
+  ('Bench Press (Barbell)', 0, NULL),
+  ('Squat (Barbell)', 1, NULL),
+  ('Bent Over Row (Barbell)', 2, NULL),
+  ('Pull Up (Weighted)', 3, NULL);
+`;
+
 export const MIGRATIONS: { version: number; sql: string }[] = [
   { version: 1, sql: MIGRATION_1 },
   // Version 2 seeds RDA default targets / fills missing micro defaults in database.ts.
   { version: 2, sql: 'SELECT 1;' },
   { version: 3, sql: MIGRATION_3 },
   { version: 4, sql: MIGRATION_4 },
+  { version: 5, sql: MIGRATION_5 },
 ];
 
 export const CURRENT_DB_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

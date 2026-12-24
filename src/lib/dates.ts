@@ -54,6 +54,11 @@ export function formatShortDate(key: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+export function formatDateWithYear(key: string): string {
+  const d = parseDateKey(key);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 export function formatWeekLabel(key: string): string {
   const d = parseDateKey(key);
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;

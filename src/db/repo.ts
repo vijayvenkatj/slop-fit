@@ -1241,6 +1241,7 @@ export async function clearAllData(): Promise<void> {
     `DELETE FROM recipe_items; DELETE FROM recipes; DELETE FROM foods; DELETE FROM food_log; DELETE FROM weights;
      DELETE FROM measurements; DELETE FROM targets; DELETE FROM settings;
      DELETE FROM day_types; DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;
+     DELETE FROM workout_sets; DELETE FROM lift_sessions; DELETE FROM lift_prefs;
      INSERT OR IGNORE INTO profile (id) VALUES (1);`,
   );
   invalidateLibraryCache();

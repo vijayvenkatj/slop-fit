@@ -1,4 +1,4 @@
-import { parseCSV } from '../csv';
+import { CSVStreamParser, type RawCSVRow } from '../csv';
 import { pad2 } from '../dates';
 import type {
   ParseStrengthCSVResult,
@@ -65,6 +65,15 @@ function columnIndex(header: string[]): Record<string, number> {
   return map;
 }
 
+export function strengthHeaderIndex(header: string[]): {
+  idx: Record<string, number>;
+  missingColumns: string[];
+} {
+  const idx = columnIndex(header);
+  const missingColumns = REQUIRED_STRENGTH_COLUMNS.filter((name) => !(name in idx));
+  return { idx, missingColumns: [...missingColumns] };
+}
+
 function getCell(cells: string[], idx: Record<string, number>, name: string): string {
   const i = idx[name];
   if (i === undefined) return '';
@@ -90,64 +99,35 @@ function parseSetType(raw: string): StrengthSetType {
   return SET_TYPES.has(raw) ? (raw as StrengthSetType) : 'normal';
 }
 
-/**
- * X4: parse a Hevy-style workout CSV. Rows stay in file order; rows that cannot
- * be read are skipped with their spreadsheet row number and reason.
- */
-export function parseStrengthCSV(text: string): ParseStrengthCSVResult {
-  const { header, rows } = parseCSV(text);
-  const idx = columnIndex(header);
-  const missingColumns = REQUIRED_STRENGTH_COLUMNS.filter((name) => !(name in idx));
-  if (missingColumns.length > 0) {
-    return {
-      error: `Missing required columns: ${missingColumns.join(', ')}`,
-      missingColumns: [...missingColumns],
-      sets: [],
-      skipped: [],
-    };
+function parseStrengthRow(
+  row: RawCSVRow,
+  idx: Record<string, number>,
+): { set: WorkoutSet | null; skipped: SkippedStrengthRow | null } {
+  const cells = row.cells;
+  const exercise = getCell(cells, idx, 'exercise_title');
+  const fail = (why: string) => ({
+    set: null,
+    skipped: { row: row.line, exercise, why },
+  });
+
+  const startRaw = getCell(cells, idx, 'start_time');
+  if (!startRaw) return fail('start_time missing');
+  const workout = parseStrengthDate(startRaw);
+  if (!workout) return fail(`start_time “${startRaw}” is not a date`);
+  if (!exercise) return fail('exercise_title missing');
+
+  const numbers: Record<string, number | null> = {};
+  for (const field of ['weight_kg', 'reps', 'distance_km', 'duration_seconds', 'rpe', 'set_index']) {
+    const parsed = parseNumberField(getCell(cells, idx, field), field);
+    if (!parsed.ok) return fail(parsed.why);
+    numbers[field] = parsed.value;
   }
 
-  const sets: WorkoutSet[] = [];
-  const skipped: SkippedStrengthRow[] = [];
-
-  for (const row of rows) {
-    const cells = row.cells;
-    const exercise = getCell(cells, idx, 'exercise_title');
-    const skip = (why: string) => skipped.push({ row: row.line, exercise, why });
-
-    const startRaw = getCell(cells, idx, 'start_time');
-    if (!startRaw) {
-      skip('start_time missing');
-      continue;
-    }
-    const workout = parseStrengthDate(startRaw);
-    if (!workout) {
-      skip(`start_time “${startRaw}” is not a date`);
-      continue;
-    }
-    if (!exercise) {
-      skip('exercise_title missing');
-      continue;
-    }
-
-    const numbers: Record<string, number | null> = {};
-    let badNumber = false;
-    for (const field of ['weight_kg', 'reps', 'distance_km', 'duration_seconds', 'rpe', 'set_index']) {
-      const parsed = parseNumberField(getCell(cells, idx, field), field);
-      if (!parsed.ok) {
-        skip(parsed.why);
-        badNumber = true;
-        break;
-      }
-      numbers[field] = parsed.value;
-    }
-    if (badNumber) continue;
-
-    const asInt = (value: number | null): number | null => (value === null ? null : Math.trunc(value));
-    const endedRaw = getCell(cells, idx, 'end_time');
-    const note = getCell(cells, idx, 'exercise_notes').replace(/\\n/g, '\n');
-
-    sets.push({
+  const asInt = (value: number | null): number | null => (value === null ? null : Math.trunc(value));
+  const endedRaw = getCell(cells, idx, 'end_time');
+  const note = getCell(cells, idx, 'exercise_notes').replace(/\\n/g, '\n');
+  return {
+    set: {
       workout,
       workoutTitle: getCell(cells, idx, 'title'),
       ended: endedRaw ? parseStrengthDate(endedRaw) : null,
@@ -161,8 +141,70 @@ export function parseStrengthCSV(text: string): ParseStrengthCSVResult {
       distanceKm: numbers.distance_km,
       rpe: numbers.rpe,
       note,
-    });
+    },
+    skipped: null,
+  };
+}
+
+/** Incremental strength CSV parser used by the chunked import screen. */
+export class StrengthCSVStreamParser {
+  private csv = new CSVStreamParser();
+  private idx: Record<string, number> | null = null;
+  private sawHeader = false;
+  private error: string | undefined;
+  private missingColumns: string[] = [];
+  sets: WorkoutSet[] = [];
+  skipped: SkippedStrengthRow[] = [];
+  /** Data rows parsed so far, including skipped rows (drives reading progress). */
+  rowsParsed = 0;
+
+  private handleRow(row: RawCSVRow): void {
+    if (!this.sawHeader) {
+      this.sawHeader = true;
+      const header = row.cells.map((c) => c.trim());
+      const parsed = strengthHeaderIndex(header);
+      this.idx = parsed.idx;
+      this.missingColumns = parsed.missingColumns;
+      if (parsed.missingColumns.length > 0) {
+        this.error = `Missing required columns: ${parsed.missingColumns.join(', ')}`;
+      }
+      return;
+    }
+    if (this.error || !this.idx) return;
+    this.rowsParsed += 1;
+    const result = parseStrengthRow(row, this.idx);
+    if (result.set) this.sets.push(result.set);
+    if (result.skipped) this.skipped.push(result.skipped);
   }
 
-  return { missingColumns: [], sets, skipped };
+  push(chunk: string): void {
+    for (const row of this.csv.push(chunk)) this.handleRow(row);
+  }
+
+  finish(): ParseStrengthCSVResult {
+    for (const row of this.csv.finish()) this.handleRow(row);
+    if (!this.sawHeader) {
+      this.missingColumns = [...REQUIRED_STRENGTH_COLUMNS];
+      this.error = `Missing required columns: ${this.missingColumns.join(', ')}`;
+    }
+    if (this.error) {
+      return {
+        error: this.error,
+        missingColumns: this.missingColumns,
+        sets: [],
+        skipped: [],
+      };
+    }
+    return { missingColumns: [], sets: this.sets, skipped: this.skipped };
+  }
+}
+
+/**
+ * X4: parse a Hevy-style workout CSV. Rows stay in file order; rows that cannot
+ * be read are skipped with their spreadsheet row number and reason.
+ */
+export function parseStrengthCSV(text: string): ParseStrengthCSVResult {
+  const parser = new StrengthCSVStreamParser();
+  parser.push(text);
+  return parser.finish();
 }

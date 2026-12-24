@@ -34,68 +34,112 @@ export interface ImportResult {
   report: string;
 }
 
-interface RawRow {
+export interface RawCSVRow {
   line: number;
   cells: string[];
 }
 
-function parseCSVRows(text: string): RawRow[] {
-  const clean = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const rows: RawRow[] = [];
-  let cells: string[] = [];
-  let field = '';
-  let inQuotes = false;
-  let line = 1;
-  let rowStartLine = 1;
+/**
+ * Incremental CSV reader. The same state machine backs parseCSV and the
+ * chunked workout importer, so quoted commas, doubled quotes and line breaks
+ * can span chunk boundaries.
+ */
+export class CSVStreamParser {
+  private cells: string[] = [];
+  private field = '';
+  private inQuotes = false;
+  private pendingQuote = false;
+  private ignoreNextLF = false;
+  private bomChecked = false;
+  private line = 1;
+  private rowStartLine = 1;
 
-  const endField = () => {
-    cells.push(field);
-    field = '';
-  };
-  const endRow = () => {
-    endField();
-    rows.push({ line: rowStartLine, cells });
-    cells = [];
-  };
-
-  for (let i = 0; i < clean.length; i++) {
-    const ch = clean[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (clean[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        if (ch === '\n') line++;
-        field += ch;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      endField();
-    } else if (ch === '\r') {
-      if (clean[i + 1] === '\n') i++;
-      endRow();
-      line++;
-      rowStartLine = line;
-    } else if (ch === '\n') {
-      endRow();
-      line++;
-      rowStartLine = line;
-    } else {
-      field += ch;
-    }
+  private emit(out: RawCSVRow[]): void {
+    this.cells.push(this.field);
+    this.field = '';
+    const cells = this.cells;
+    this.cells = [];
+    if (cells.some((c) => c.trim() !== '')) out.push({ line: this.rowStartLine, cells });
   }
-  if (field.length > 0 || cells.length > 0) endRow();
-  return rows.filter((r) => r.cells.some((c) => c.trim() !== ''));
+
+  push(chunk: string): RawCSVRow[] {
+    const out: RawCSVRow[] = [];
+    if (!chunk) return out;
+    let text = chunk;
+    if (!this.bomChecked) {
+      this.bomChecked = true;
+      if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    }
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (this.ignoreNextLF) {
+        this.ignoreNextLF = false;
+        if (ch === '\n') continue;
+      }
+      if (this.pendingQuote) {
+        this.pendingQuote = false;
+        if (ch === '"') {
+          this.field += '"';
+          continue;
+        }
+        this.inQuotes = false;
+      }
+      if (this.inQuotes) {
+        if (ch === '"') {
+          if (i + 1 < text.length) {
+            if (text[i + 1] === '"') {
+              this.field += '"';
+              i++;
+            } else {
+              this.inQuotes = false;
+            }
+          } else {
+            this.pendingQuote = true;
+          }
+        } else {
+          if (ch === '\n') this.line++;
+          this.field += ch;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        this.inQuotes = true;
+      } else if (ch === ',') {
+        this.cells.push(this.field);
+        this.field = '';
+      } else if (ch === '\r') {
+        this.emit(out);
+        this.line++;
+        this.rowStartLine = this.line;
+        this.ignoreNextLF = true;
+      } else if (ch === '\n') {
+        this.emit(out);
+        this.line++;
+        this.rowStartLine = this.line;
+      } else {
+        this.field += ch;
+      }
+    }
+    return out;
+  }
+
+  finish(): RawCSVRow[] {
+    const out: RawCSVRow[] = [];
+    if (this.pendingQuote) {
+      this.pendingQuote = false;
+      this.inQuotes = false;
+    }
+    if (this.field.length > 0 || this.cells.length > 0) this.emit(out);
+    return out;
+  }
 }
 
-export function parseCSV(text: string): { header: string[]; rows: { line: number; cells: string[] }[] } {
+function parseCSVRows(text: string): RawCSVRow[] {
+  const parser = new CSVStreamParser();
+  return [...parser.push(text), ...parser.finish()];
+}
+
+export function parseCSV(text: string): { header: string[]; rows: RawCSVRow[] } {
   const all = parseCSVRows(text);
   if (all.length === 0) return { header: [], rows: [] };
   const header = all[0].cells.map((c) => c.trim());
