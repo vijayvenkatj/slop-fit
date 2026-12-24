@@ -52,7 +52,11 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-No remaining v4 work. The final sweep and scripts/done.sh passed. Stop here.
+Strength enhancements requested after v4. Review package 1 after d12d99c, including movement illustrations at multiple poses, pause and reduced motion, lift matching and release speed. Verify independently before delegating the next package. One DeepSeek worker at a time.
+
+1. X8 and X14 on-demand exercise previews on lift detail.
+2. X8 and X11 recent-session comparison and training consistency from recorded workouts. Handle sparse history, units and partial weeks without judging training volume.
+3. X7–X11 interaction polish for Strength, charts and filters, respecting reduced motion. Verify original metrics, performance and accessibility on fitness_pixel10, then rerun scripts/done.sh.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
