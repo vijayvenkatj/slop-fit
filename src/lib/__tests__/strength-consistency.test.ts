@@ -178,10 +178,12 @@ describe('training consistency logic (X11)', () => {
     const model = consistency(sessions);
     const view = buildTrainingConsistencyView(model, { today: '2026-12-24' });
     expect(view.title).toBe('Training days');
+    expect(view.subtitle).toBe('Each day with a working set counts once.');
     expect(view.dayLabels).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     expect(view.thisWeek.heading).toBe('This week so far');
     expect(view.thisWeek.rangeLabel).toBe('21 Dec – 23 Dec 2026');
     expect(view.thisWeek.countValue).toBe('2');
+    expect(view.thisWeek.countLabel).toBe('training days');
     expect(view.thisWeek.countText).toBe('2 training days');
     expect(view.thisWeek.aria).toContain('Monday, Wednesday');
     expect(view.thisWeek.rows).toHaveLength(1);
@@ -208,6 +210,7 @@ describe('training consistency logic (X11)', () => {
     expect(view.last4.heading).toBe('Last 4 complete weeks');
     expect(view.last4.rangeLabel).toBe('23 Nov – 20 Dec 2026');
     expect(view.last4.countValue).toBe('5');
+    expect(view.last4.countLabel).toBe('training days');
     expect(view.last4.countText).toBe('5 training days');
     expect(view.last4.rows.map((row) => row.label)).toEqual([
       '23 Nov',
@@ -259,6 +262,9 @@ describe('training consistency logic (X11)', () => {
     const partialView = buildTrainingConsistencyView(partial, { today: '2026-12-24' });
     expect(partialView.comparison).toBeNull();
     expect(partialView.last4.countValue).toBe('2');
+    expect(partialView.last4.countLabel).toBe(
+      'training days in the days covered by your file',
+    );
     expect(partialView.last4.countText).toBe(
       '2 training days in the days covered by your file',
     );
@@ -294,8 +300,10 @@ describe('training consistency logic (X11)', () => {
     expect(fresh.anchorWeek.trainedDays).toBe(1);
     const freshView = buildTrainingConsistencyView(fresh, { today: '2026-12-23' });
     expect(freshView.thisWeek.countValue).toBe('1');
+    expect(freshView.thisWeek.countLabel).toBe('training day');
     expect(freshView.thisWeek.countText).toBe('1 training day');
     expect(freshView.last4.countValue).toBeNull();
+    expect(freshView.last4.countLabel).toBeNull();
     expect(freshView.last4.countText).toBe('No complete weeks in your file');
     expect(freshView.comparison).toBeNull();
     expect(freshView.note).toContain('Your file starts 22 Dec 2026');
@@ -317,7 +325,10 @@ describe('training consistency logic (X11)', () => {
     expect(emptyModel.anchorWeek.trainedDays).toBe(0);
     const emptyView = buildTrainingConsistencyView(emptyModel, { today: '2026-12-23' });
     expect(emptyView.thisWeek.countValue).toBeNull();
+    expect(emptyView.thisWeek.countLabel).toBeNull();
     expect(emptyView.thisWeek.countText).toBe('No training days');
+    expect(emptyView.last4.countValue).toBeNull();
+    expect(emptyView.last4.countLabel).toBeNull();
     expect(emptyView.last4.countText).toBe('No complete weeks in your file');
     expect(emptyView.comparison).toBeNull();
     expect(buildTrainingConsistency([])).toBeNull();
@@ -380,6 +391,50 @@ describe('real workout file training consistency (X11)', () => {
       '1 more training day than the previous 4 weeks.',
     );
     expect(view.thisWeek.heading).toBe('This week so far');
+    expect(view.thisWeek.countValue).toBe('1');
+    expect(view.thisWeek.countLabel).toBe('training day');
     expect(view.thisWeek.countText).toBe('1 training day');
+    expect(view.subtitle).toBe('Each day with a working set counts once.');
+  });
+});
+
+describe('training count display (X11)', () => {
+  it('shows the number once beside its label for zero, one, many and partial history', () => {
+    const many = buildTrainingConsistencyView(consistency([
+      sessionOn('2026-12-21'),
+      sessionOn('2026-12-22'),
+      sessionOn('2026-12-23'),
+    ]), { today: '2026-12-24' });
+    expect(many.thisWeek.countValue).toBe('3');
+    expect(many.thisWeek.countLabel).toBe('training days');
+    expect(many.thisWeek.countLabel).not.toMatch(/\d/);
+    expect(many.thisWeek.countText).toBe('3 training days');
+
+    const single = buildTrainingConsistencyView(consistency([sessionOn('2026-12-23')]), {
+      today: '2026-12-24',
+    });
+    expect(single.thisWeek.countValue).toBe('1');
+    expect(single.thisWeek.countLabel).toBe('training day');
+    expect(single.thisWeek.countLabel).not.toMatch(/\d/);
+
+    const zero = buildTrainingConsistencyView(
+      buildTrainingConsistency([], { anchor: '2026-12-23', firstWorkout: '2026-12-23' })!,
+      { today: '2026-12-23' },
+    );
+    expect(zero.thisWeek.countValue).toBeNull();
+    expect(zero.thisWeek.countLabel).toBeNull();
+    expect(zero.thisWeek.countText).toBe('No training days');
+
+    const partial = buildTrainingConsistencyView(
+      consistency([sessionOn('2026-12-02'), sessionOn('2026-12-14')], {
+        firstWorkout: '2026-12-02',
+      }),
+      { today: '2026-12-24' },
+    );
+    expect(partial.last4.countValue).toBe('2');
+    expect(partial.last4.countLabel).toBe(
+      'training days in the days covered by your file',
+    );
+    expect(partial.last4.countLabel).not.toMatch(/\d/);
   });
 });

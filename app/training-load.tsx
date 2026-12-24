@@ -201,17 +201,26 @@ function ConsistencyGrid({
 
 function ConsistencyCount({
   countValue,
+  countLabel,
   countText,
 }: {
   countValue: string | null;
+  countLabel: string | null;
   countText: string;
 }) {
   return (
-    <View style={styles.consistencyCountRow}>
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={countText}
+      style={styles.consistencyCountRow}
+    >
       {countValue ? (
         <Text style={styles.consistencyCountValue}>{countValue}</Text>
       ) : null}
-      <Text style={styles.consistencyCountText}>{countText}</Text>
+      <Text style={styles.consistencyCountText}>
+        {countValue ? (countLabel ?? countText) : countText}
+      </Text>
     </View>
   );
 }
@@ -236,6 +245,7 @@ function ConsistencyCard({ view }: { view: TrainingConsistencyView }) {
         />
         <ConsistencyCount
           countValue={view.thisWeek.countValue}
+          countLabel={view.thisWeek.countLabel}
           countText={view.thisWeek.countText}
         />
       </View>
@@ -252,6 +262,7 @@ function ConsistencyCard({ view }: { view: TrainingConsistencyView }) {
         />
         <ConsistencyCount
           countValue={view.last4.countValue}
+          countLabel={view.last4.countLabel}
           countText={view.last4.countText}
         />
         {view.note ? (

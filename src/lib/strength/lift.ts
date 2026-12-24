@@ -408,6 +408,11 @@ export function buildLiftWorkouts(
   return formatLiftWorkouts(groupLiftWorkouts(sets, exercise), kind, unit);
 }
 
+export interface LiftRecentComparisonLine {
+  label: string;
+  value: string;
+}
+
 export interface LiftRecentComparisonRow {
   workout: string;
   date: string;
@@ -417,10 +422,13 @@ export interface LiftRecentComparisonRow {
   bestSetText: string;
   hasScore: boolean;
   scoreText: string;
+  lines: LiftRecentComparisonLine[];
   aria: string;
 }
 
 export interface LiftRecentComparison {
+  title: string;
+  subtitle: string;
   rows: LiftRecentComparisonRow[];
   deltaLine: string;
   deltaDirection: 'up' | 'down' | 'same' | 'unavailable';
@@ -441,6 +449,32 @@ function hasUsableLiftScore(session: LiftSession): boolean {
     Number.isFinite(session.score) &&
     session.score > 0
   );
+}
+
+function recentComparisonSubtitle(kind: LiftKind, count: number): string {
+  const metric = scoreTitleForKind(kind).toLowerCase();
+  if (count >= 2) {
+    return `Your last two workouts for this lift, each with its best set and ${metric}.`;
+  }
+  return `Your latest workout for this lift, with its best set and ${metric}.`;
+}
+
+function recentComparisonLines(
+  kind: LiftKind,
+  hasScore: boolean,
+  bestSetText: string,
+  scoreText: string,
+): LiftRecentComparisonLine[] {
+  const scoreLabel = scoreTitleForKind(kind);
+  if (hasScore && bestSetText === scoreText) {
+    return [{ label: scoreLabel, value: scoreText }];
+  }
+  const lines: LiftRecentComparisonLine[] = [];
+  if (bestSetText && bestSetText !== '—') {
+    lines.push({ label: 'Best set', value: bestSetText });
+  }
+  lines.push({ label: scoreLabel, value: hasScore ? scoreText : 'No score' });
+  return lines;
 }
 
 function workoutTimeLabel(workout: string): string | null {
@@ -498,6 +532,7 @@ export function buildLiftRecentComparison(
   let previous: LiftSession | null = null;
   const seenWorkouts = new Set<string>();
   for (const session of input.sessions) {
+    if (session.exercise !== input.exercise) continue;
     if (!session.workout || seenWorkouts.has(session.workout)) continue;
     seenWorkouts.add(session.workout);
     if (latest === null || isNewer(session, latest)) {
@@ -554,6 +589,7 @@ export function buildLiftRecentComparison(
       bestSetText,
       hasScore,
       scoreText,
+      lines: recentComparisonLines(input.kind, hasScore, bestSetText, scoreText),
       aria: `${roleLabel} workout, ${dateLabel}: ${bestSetText}, ${
         hasScore ? `score ${scoreText}` : 'no score'
       }`,
@@ -606,6 +642,8 @@ export function buildLiftRecentComparison(
   }
 
   return {
+    title: 'Recent workouts',
+    subtitle: recentComparisonSubtitle(input.kind, rows.length),
     rows,
     deltaLine,
     deltaDirection,

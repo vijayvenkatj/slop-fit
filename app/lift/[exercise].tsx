@@ -74,10 +74,8 @@ function RecentComparisonCard({ comparison }: { comparison: LiftRecentComparison
   return (
     <View style={styles.compareCard}>
       <View style={{ gap: 3 }}>
-        <Text style={styles.cardTitle}>Workout to workout</Text>
-        <Text style={styles.cardSubtitle}>
-          Your last two workouts for this lift, best sets side by side. Not your best of 90 days.
-        </Text>
+        <Text style={styles.cardTitle}>{comparison.title}</Text>
+        <Text style={styles.cardSubtitle}>{comparison.subtitle}</Text>
       </View>
       <View>
         {comparison.rows.map((row, index) => (
@@ -91,17 +89,12 @@ function RecentComparisonCard({ comparison }: { comparison: LiftRecentComparison
               <Text style={styles.compareRole}>{`${row.roleLabel} ·`}</Text>
               <Text style={styles.compareDate}>{row.dateLabel}</Text>
             </View>
-            <View style={styles.compareSetRow}>
-              <Text style={styles.compareSet}>{row.bestSetText}</Text>
-              <Text
-                style={[
-                  styles.compareScore,
-                  !row.hasScore && { color: C.ink2 },
-                ]}
-              >
-                {row.scoreText}
+            {row.lines.map((line) => (
+              <Text key={line.label} style={styles.compareLine}>
+                <Text style={styles.compareLineLabel}>{`${line.label}: `}</Text>
+                <Text style={styles.compareLineValue}>{line.value}</Text>
               </Text>
-            </View>
+            ))}
           </View>
         ))}
       </View>
@@ -839,21 +832,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: C.ink1,
   },
-  compareSetRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    columnGap: 10,
-    rowGap: 2,
+  compareLine: {
+    fontSize: 16,
+    lineHeight: 24,
   },
-  compareSet: {
+  compareLineLabel: {
+    fontSize: 13,
+    color: C.ink2,
+  },
+  compareLineValue: {
     fontSize: 16,
     lineHeight: 23,
-  },
-  compareScore: {
-    marginLeft: 'auto',
-    fontSize: 15,
-    lineHeight: 22,
   },
   compareDelta: {
     marginTop: 2,

@@ -766,6 +766,14 @@ describe('lift detail recent workout comparison (X8)', () => {
       '70 kg × 9',
     ]);
     expect(comparison.rows.map((row) => row.scoreText)).toEqual(['81.5 kg', '91 kg']);
+    expect(comparison.title).toBe('Recent workouts');
+    expect(comparison.subtitle).toBe(
+      'Your last two workouts for this lift, each with its best set and estimated 1-rep max.',
+    );
+    expect(comparison.rows[0].lines).toEqual([
+      { label: 'Best set', value: '70 kg × 5' },
+      { label: 'Estimated 1-rep max', value: '81.5 kg' },
+    ]);
     expect(comparison.deltaLine).toBe(
       'Down 9.5 kg (−10%) from the previous workout.',
     );
@@ -868,6 +876,12 @@ describe('lift detail recent workout comparison (X8)', () => {
     })!;
     expect(reps.rows.map((row) => row.bestSetText)).toEqual(['12 reps', '10 reps']);
     expect(reps.rows.map((row) => row.scoreText)).toEqual(['12 reps', '10 reps']);
+    expect(reps.rows[0].lines).toEqual([
+      { label: 'Most reps in a set', value: '12 reps' },
+    ]);
+    expect(reps.subtitle).toBe(
+      'Your last two workouts for this lift, each with its best set and most reps in a set.',
+    );
     expect(reps.deltaLine).toBe('Up 2 reps (+20%) from the previous workout.');
 
     const time = buildLiftRecentComparison({
@@ -898,6 +912,7 @@ describe('lift detail recent workout comparison (X8)', () => {
     })!;
     expect(time.rows.map((row) => row.bestSetText)).toEqual(['75 s', '60 s']);
     expect(time.rows.map((row) => row.scoreText)).toEqual(['75 s', '60 s']);
+    expect(time.rows[0].lines).toEqual([{ label: 'Longest hold', value: '75 s' }]);
     expect(time.deltaLine).toBe('Up 15 s (+25%) from the previous workout.');
 
     const same = buildLiftRecentComparison({
@@ -960,6 +975,10 @@ describe('lift detail recent workout comparison (X8)', () => {
       scoreText: 'No score',
       bestSetText: '8 reps',
     });
+    expect(latestMissing.rows[0].lines).toEqual([
+      { label: 'Best set', value: '8 reps' },
+      { label: 'Estimated 1-rep max', value: 'No score' },
+    ]);
     expect(latestMissing.rows[1].scoreText).toBe('91 kg');
     expect(latestMissing.deltaLine).toBe(
       'The latest workout has no score to compare.',
@@ -992,6 +1011,9 @@ describe('lift detail recent workout comparison (X8)', () => {
       'The previous workout has no score to compare.',
     );
     expect(previousMissing.rows[1].bestSetText).toBe('—');
+    expect(previousMissing.rows[1].lines).toEqual([
+      { label: 'Estimated 1-rep max', value: 'No score' },
+    ]);
 
     const bothMissing = buildLiftRecentComparison({
       sessions: [
@@ -1011,6 +1033,11 @@ describe('lift detail recent workout comparison (X8)', () => {
       'Neither workout has a score to compare.',
     );
     expect(bothMissing.rows.every((row) => row.scoreText === 'No score')).toBe(true);
+    expect(bothMissing.rows.every((row) => row.lines.length === 1)).toBe(true);
+    expect(bothMissing.rows[0].lines[0]).toEqual({
+      label: 'Estimated 1-rep max',
+      value: 'No score',
+    });
   });
 
   it('handles a single workout, no workouts, and keeps the comparison out of the 90-day fields', () => {
@@ -1028,6 +1055,11 @@ describe('lift detail recent workout comparison (X8)', () => {
       kind: 'weight',
     })!;
     expect(single.rows).toHaveLength(1);
+    expect(single.title).toBe('Recent workouts');
+    expect(single.subtitle).toBe(
+      'Your latest workout for this lift, with its best set and estimated 1-rep max.',
+    );
+    expect(single.subtitle).not.toContain('two');
     expect(single.deltaLine).toBe('Only one workout so far.');
     expect(single.deltaDirection).toBe('unavailable');
     expect(
@@ -1075,6 +1107,75 @@ describe('lift detail recent workout comparison (X8)', () => {
     ).toEqual(['81.5 kg', '91 kg']);
     expect(view.bestSetLine).toBe('70 kg × 9 on 30 Nov, your best ever');
     expect(view.recentComparison?.rows[0].scoreText).not.toBe(view.scoreValue);
+  });
+
+  it('keeps the recent comparison to the chosen lift when sessions include other exercises', () => {
+    const mixed = [
+      // Newer workouts for other lifts must not become the latest and must not claim their workout keys.
+      makeSession({
+        exercise: 'Squat (Barbell)',
+        workout: '2026-12-20T08:00',
+        date: '2026-12-20',
+        score: 140,
+        weightKg: 100,
+        reps: 12,
+      }),
+      makeSession({
+        exercise: 'Squat (Barbell)',
+        workout: '2026-12-16T08:00',
+        date: '2026-12-16',
+        score: 130,
+        weightKg: 100,
+        reps: 10,
+      }),
+      makeSession({
+        workout: '2026-12-16T08:00',
+        date: '2026-12-16',
+        score: 81.7,
+        weightKg: 70,
+        reps: 5,
+      }),
+      makeSession({
+        workout: '2026-11-30T08:00',
+        date: '2026-11-30',
+        score: 91,
+        weightKg: 70,
+        reps: 9,
+      }),
+    ];
+    const comparison = buildLiftRecentComparison({
+      sessions: mixed,
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(comparison.rows.map((row) => row.dateLabel)).toEqual([
+      '16 Dec 2026',
+      '30 Nov 2026',
+    ]);
+    expect(comparison.rows.map((row) => row.roleLabel)).toEqual(['Latest', 'Previous']);
+    expect(comparison.rows.map((row) => row.scoreText)).toEqual(['81.5 kg', '91 kg']);
+    expect(comparison.subtitle).toBe(
+      'Your last two workouts for this lift, each with its best set and estimated 1-rep max.',
+    );
+
+    const onlyOther = buildLiftRecentComparison({
+      sessions: [mixed[0], mixed[1]],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    });
+    expect(onlyOther).toBeNull();
+
+    const singleOwn = buildLiftRecentComparison({
+      sessions: [mixed[0], mixed[2]],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(singleOwn.rows).toHaveLength(1);
+    expect(singleOwn.rows[0].workout).toBe('2026-12-16T08:00');
+    expect(singleOwn.rows[0].scoreText).toBe('81.5 kg');
+    expect(singleOwn.subtitle).toBe(
+      'Your latest workout for this lift, with its best set and estimated 1-rep max.',
+    );
   });
 });
 

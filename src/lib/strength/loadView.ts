@@ -226,6 +226,8 @@ export interface ConsistencySectionView {
   heading: string;
   rangeLabel: string;
   countValue: string | null;
+  /** Words after the number; null when there is no number to show. */
+  countLabel: string | null;
   countText: string;
   rows: ConsistencyRowView[];
   aria: string;
@@ -254,6 +256,10 @@ export interface TrainingConsistencyViewOptions {
 
 function dayCountText(days: number): string {
   return `${days} training ${days === 1 ? 'day' : 'days'}`;
+}
+
+function dayCountLabel(days: number): string {
+  return `training ${days === 1 ? 'day' : 'days'}`;
 }
 
 /** Clear date range; the year appears once when both ends share it. */
@@ -308,6 +314,7 @@ export function buildTrainingConsistencyView(
     heading: thisHeading,
     rangeLabel: thisRange,
     countValue: thisDays > 0 ? String(thisDays) : null,
+    countLabel: thisDays > 0 ? dayCountLabel(thisDays) : null,
     countText:
       thisDays > 0
         ? dayCountText(thisDays)
@@ -336,6 +343,11 @@ export function buildTrainingConsistencyView(
     : consistency.last4FullyInHistory
       ? dayCountText(consistency.last4TrainedDays)
       : `${dayCountText(consistency.last4TrainedDays)} in the days covered by your file`;
+  const last4CountLabel = noCompleteWeeks
+    ? null
+    : consistency.last4FullyInHistory
+      ? dayCountLabel(consistency.last4TrainedDays)
+      : `${dayCountLabel(consistency.last4TrainedDays)} in the days covered by your file`;
   const historyLabel = formatDateWithYear(consistency.historyStart);
   let note: string | null = null;
   if (!consistency.last4FullyInHistory) {
@@ -347,6 +359,7 @@ export function buildTrainingConsistencyView(
     heading: 'Last 4 complete weeks',
     rangeLabel: last4Range,
     countValue: last4CountValue,
+    countLabel: last4CountLabel,
     countText: last4CountText,
     rows: consistencyRows(consistency.last4),
     aria: `Last 4 complete weeks, ${last4Range}. ${
@@ -383,8 +396,7 @@ export function buildTrainingConsistencyView(
 
   return {
     title: 'Training days',
-    subtitle:
-      'Ink marks a day with at least one workout. Multiple lifts on a day count once.',
+    subtitle: 'Each day with a working set counts once.',
     dayLabels: [...CONSISTENCY_DAY_LABELS],
     thisWeek,
     last4,
