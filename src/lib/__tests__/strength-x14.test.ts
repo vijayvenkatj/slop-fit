@@ -21,10 +21,12 @@ import {
 } from '../strength/view';
 import { buildStrengthWeightView } from '../strength/weightView';
 import type {
+  LiftKind,
   LiftPreferences,
   LiftSession,
   WorkoutSet,
 } from '../strength/types';
+import type { WeightDisplayUnit } from '../weight';
 
 const BENCH = 'Bench Press (Barbell)';
 const SQUAT = 'Squat (Barbell)';
@@ -252,6 +254,96 @@ describe('X14 pounds on every Strength surface', () => {
       scoreText: '200.5 lb',
       text: '30 Nov · 154.3 lb × 9 · 200.5 lb',
     });
+  });
+
+  it('keeps reps and time chart axes in kg numeric form while weight and added axes convert', () => {
+    const repsSessions: LiftSession[] = [
+      session('Push Up', '2025-12-23', 10, {
+        kind: 'reps',
+        weightKg: null,
+        reps: 10,
+        seconds: null,
+      }),
+      session('Push Up', '2026-11-30', 15, {
+        kind: 'reps',
+        weightKg: null,
+        reps: 15,
+        seconds: null,
+      }),
+    ];
+    const timeSessions: LiftSession[] = [
+      session('Plank', '2025-12-23', 45, {
+        kind: 'time',
+        weightKg: null,
+        reps: null,
+        seconds: 45,
+      }),
+      session('Plank', '2026-11-30', 60, {
+        kind: 'time',
+        weightKg: null,
+        reps: null,
+        seconds: 60,
+      }),
+    ];
+    const build = (
+      sessions: LiftSession[],
+      kind: LiftKind,
+      name: string,
+      unit: WeightDisplayUnit,
+    ) =>
+      buildLiftChart({
+        sessions,
+        kind,
+        anchor: '2026-12-23',
+        range: '1Y',
+        name,
+        changeLine: 'Up on a year ago',
+        unit,
+      })!;
+
+    const repsKg = build(repsSessions, 'reps', 'Push Up', 'kg');
+    const repsLb = build(repsSessions, 'reps', 'Push Up', 'lb');
+    expect(repsKg.grid.map((grid) => grid.label)).toEqual(['14', '12', '10']);
+    expect(repsKg.grid.every((grid) => grid.label.length > 0)).toBe(true);
+    expect(repsLb.grid.map((grid) => grid.label)).toEqual(
+      repsKg.grid.map((grid) => grid.label),
+    );
+
+    const timeKg = build(timeSessions, 'time', 'Plank', 'kg');
+    const timeLb = build(timeSessions, 'time', 'Plank', 'lb');
+    expect(timeKg.grid.map((grid) => grid.label)).toEqual(['60', '55', '50', '45']);
+    expect(timeKg.grid.every((grid) => grid.label.length > 0)).toBe(true);
+    expect(timeLb.grid.map((grid) => grid.label)).toEqual(
+      timeKg.grid.map((grid) => grid.label),
+    );
+
+    const weightSessions: LiftSession[] = [
+      session(BENCH, '2025-12-23', 80, { weightKg: 62, reps: 8 }),
+      session(BENCH, '2026-11-30', 91, { weightKg: 70, reps: 9 }),
+    ];
+    const weightKg = build(weightSessions, 'weight', 'Bench Press', 'kg');
+    const weightLb = build(weightSessions, 'weight', 'Bench Press', 'lb');
+    expect(weightKg.grid.map((grid) => grid.label)).toEqual(['90', '85', '80']);
+    expect(weightLb.grid.map((grid) => grid.label)).toEqual(['198.4', '187.4', '176.4']);
+
+    const addedSessions: LiftSession[] = [
+      session(PULL_UP, '2025-12-23', 31.5, {
+        kind: 'added',
+        weightKg: 7.5,
+        reps: 8,
+        bodyKg: 82.6,
+      }),
+      session(PULL_UP, '2026-12-16', 40.5, {
+        kind: 'added',
+        weightKg: 20,
+        reps: 6,
+        bodyKg: 82.6,
+      }),
+    ];
+    const addedKg = build(addedSessions, 'added', 'Pull Up', 'kg');
+    const addedLb = build(addedSessions, 'added', 'Pull Up', 'lb');
+    expect(addedKg.grid.map((grid) => grid.label)).toEqual(['+40', '+35', '+30']);
+    expect(addedLb.grid.map((grid) => grid.label)).toEqual(['+88.2', '+77.2', '+66.1']);
   });
 
   it('converts added lift notes, sets and spoken explanations in lb', () => {

@@ -527,8 +527,9 @@ function rangePhrase(range: StrengthRange): string {
 }
 
 function axisLabel(value: number, kind: LiftKind, unit: WeightDisplayUnit): string {
-  const text = formatLoggedDisplay(value, unit);
-  return kind === 'added' ? `+${text}` : text;
+  if (kind === 'weight') return formatLoggedDisplay(value, unit);
+  if (kind === 'added') return `+${formatLoggedDisplay(value, unit)}`;
+  return formatLoggedKg(value);
 }
 
 function xLabelDate(start: string, end: string, spanDays: number, fraction: number): string {
