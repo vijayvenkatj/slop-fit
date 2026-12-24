@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 8 X10. Review the Strength and weight commit after e8acc2b, check the shared-day sentence and charts on fitness_pixel10 against v4-transform using the actual stored weights. Independently rerun types and Jest, verify the final X7 dashboard link before marking X7 and X10, then delegate X12. Release only your own bound session.
+X10 correction 1. Review the follow-up to b07028b for shared range start in the summary, weight plot, shading and spoken chart. Verify 1Y and 3M start the weight overlap on 1 Oct 2026 on fitness_pixel10, run types and Jest, then X12. See .verify/v4/x10-review-{top,three,all,bottom}.png for original behavior. Release own session after checks.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -167,7 +167,7 @@ Package 8 X10. Review the Strength and weight commit after e8acc2b, check the sh
 - [x] X2 Atomic replacement and fewer-workout confirmation (evidence: 7746735, 224 tests and types passed, strength-store.test.ts empty guard and rollback. Independent fitness_pixel10 captures .verify/v4/correction2/{invalid,header,valid,fewer,returned}.png show empty imports blocked and Back restored valid preview without writing.)
 - [x] X3 Storage and lift sessions (evidence: d29eb56 migration 5, strength-store.test.ts, .verify/v4/db-after-real1 and db-after-real2 each contained 717 workouts, 8,548 sets, 3,973 sessions and 4 prefs at 82.6 kg. Read/save cancel snapshots preserved 5 sets, 3 sessions and 4 prefs.)
 - [x] X6 Body and Strength switch (evidence: d8732db, 234 tests and typecheck passed, .verify/v4/review-body.png and review-strength.png on fitness_pixel10, persisted Strength on reopen, H2 constant=26 in package4-evidence.txt.)
-- [ ] X7 Strength overview (layout verified in .verify/v4/review-strength.png and review-lower.png, 20% headline, 22 new bests, 17 of 25 up, 30 per week and 717 workouts. Lift detail, All lifts and Training load linked. Pending X10.)
+- [x] X7 Strength overview (layout verified in .verify/v4/review-strength.png and review-lower.png, 20% headline, 22 new bests, 17 of 25 up, 30 per week and 717 workouts. Lift detail, All lifts, Training load and Strength and weight linked. Verified headline and Back with b07028b and 271 tests.)
 - [x] X8 Lift detail (142cd2f, independent typecheck and 245 tests passed. On fitness_pixel10 .verify/v4/x8-check-{bench,drag,pullup2}.png show 91 kg, scrub pill and +40.5 kg. x8-r-evidence.txt covers pins, muscle persistence, all workouts and recent vibrator log for H2/H5/H7. Debug tools overlay obscures pin until moved.)
 - [x] X9 All lifts (evidence: c551a64, 255 tests and typecheck passed, independent fitness_pixel10 .verify/v4/x9-check-{list,level,search}.png, 139 total, 2 Level, 7 bench matches. package6-evidence.txt covers muscle filters and six-pin cap.)
 - [x] X11 Training load (evidence: e8acc2b, typecheck and 262 tests passed. Independent fitness_pixel10 .verify/v4/x11-review-{top,bottom,chest}.png match 13 bars, 88% hard, 51 of 52 weeks, 11 muscle averages and Chest filter with 18 lifts.)
@@ -181,6 +181,7 @@ After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sw
 ## Blocked
 
 ## Spec questions
+- X10. For a selected range, start the weight comparison at the first actual weigh-in within the range. Use the v2 trend, but an earlier carried value alone does not establish overlap. Keep the strength baseline at the range start. Without a weigh-in in range, show Log weight and no sentence.
 - X1/X2. Show the normal preview first even for smaller files so skipped rows are visible before confirming replacement on the fewer-workouts board. A file with no usable workouts cannot replace saved data.
 - X5. Keep full precision until display. The Python reference rounds lift changes before the median and uses half-even rounding on ties (including muscle averages). The headline still displays 20%. Use daily steps through the last workout for All, matching the reference at its 14-day samples. Sort same-day new bests by main lifts then workout count as written, even though ref.py sorts tied records by name. All 22 records match.
 - X4. The written formula and ref.py score a single rep with blank added weight as 0 kg. The reference excludes nonpositive scores from best comparisons. Preserve the raw zero score and exclude it from positive comparisons so it never becomes a divisor.
