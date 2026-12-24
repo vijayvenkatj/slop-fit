@@ -38,13 +38,15 @@ import type {
   StrengthRange,
   WorkoutSet,
 } from './types';
-import { type WeightDisplayUnit } from '../weight';
+import { kgToDisplay, type WeightDisplayUnit } from '../weight';
 import {
   formatBestSet,
   formatHalfDisplay,
   formatLoggedDisplay,
   formatLoggedKg,
+  formatScoreValue,
   formatSignedPercent,
+  roundToHalf,
   splitExerciseName,
 } from './view';
 
@@ -406,6 +408,211 @@ export function buildLiftWorkouts(
   return formatLiftWorkouts(groupLiftWorkouts(sets, exercise), kind, unit);
 }
 
+export interface LiftRecentComparisonRow {
+  workout: string;
+  date: string;
+  role: 'latest' | 'previous';
+  roleLabel: string;
+  dateLabel: string;
+  bestSetText: string;
+  hasScore: boolean;
+  scoreText: string;
+  aria: string;
+}
+
+export interface LiftRecentComparison {
+  rows: LiftRecentComparisonRow[];
+  deltaLine: string;
+  deltaDirection: 'up' | 'down' | 'same' | 'unavailable';
+  aria: string;
+}
+
+export interface LiftRecentComparisonInput {
+  sessions: readonly LiftSession[];
+  sets?: readonly WorkoutSet[];
+  exercise: string;
+  kind: LiftKind;
+  unit?: WeightDisplayUnit;
+}
+
+function hasUsableLiftScore(session: LiftSession): boolean {
+  return (
+    session.score !== null &&
+    Number.isFinite(session.score) &&
+    session.score > 0
+  );
+}
+
+function workoutTimeLabel(workout: string): string | null {
+  const match = /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.exec(workout);
+  return match ? match[1] : null;
+}
+
+function betterUnscoredSet(
+  candidate: WorkoutSet,
+  current: WorkoutSet,
+  kind: LiftKind,
+): boolean {
+  if (kind === 'time') {
+    const a = candidate.seconds ?? -1;
+    const b = current.seconds ?? -1;
+    if (a !== b) return a > b;
+    return (candidate.reps ?? -1) > (current.reps ?? -1);
+  }
+  const a = candidate.reps ?? -1;
+  const b = current.reps ?? -1;
+  if (a !== b) return a > b;
+  return (candidate.weightKg ?? -1) > (current.weightKg ?? -1);
+}
+
+function unscoredBestSetText(
+  sets: readonly WorkoutSet[] | undefined,
+  workout: string,
+  exercise: string,
+  kind: LiftKind,
+  unit: WeightDisplayUnit,
+): string | null {
+  if (!sets) return null;
+  let best: WorkoutSet | null = null;
+  for (const set of sets) {
+    if (set.workout !== workout || set.exercise !== exercise || !isWorkingSet(set)) {
+      continue;
+    }
+    if (best === null || betterUnscoredSet(set, best, kind)) best = set;
+  }
+  return best ? workoutSetText(best, kind, unit) : null;
+}
+
+/**
+ * X8: the last two distinct workouts for one lift, latest first, with each
+ * workout's best working set and a change between comparable session scores.
+ * This is deliberately separate from best of 90 days.
+ */
+export function buildLiftRecentComparison(
+  input: LiftRecentComparisonInput,
+): LiftRecentComparison | null {
+  const unit = input.unit ?? 'kg';
+  const isNewer = (a: LiftSession, b: LiftSession): boolean =>
+    a.date > b.date || (a.date === b.date && a.workout > b.workout);
+  let latest: LiftSession | null = null;
+  let previous: LiftSession | null = null;
+  const seenWorkouts = new Set<string>();
+  for (const session of input.sessions) {
+    if (!session.workout || seenWorkouts.has(session.workout)) continue;
+    seenWorkouts.add(session.workout);
+    if (latest === null || isNewer(session, latest)) {
+      previous = latest;
+      latest = session;
+    } else if (previous === null || isNewer(session, previous)) {
+      previous = session;
+    }
+  }
+  if (latest === null) return null;
+  const picked: LiftSession[] = previous ? [latest, previous] : [latest];
+
+  const sameDate =
+    picked.length === 2 && picked[0].date === picked[1].date;
+  const rows: LiftRecentComparisonRow[] = picked.map((session, index) => {
+    const hasScore = hasUsableLiftScore(session);
+    const bestSetText = hasScore
+      ? formatBestSet(
+          input.kind,
+          session.weightKg,
+          session.reps,
+          session.seconds,
+          unit,
+        )
+      : (unscoredBestSetText(
+          input.sets,
+          session.workout,
+          input.exercise,
+          input.kind,
+          unit,
+        ) ??
+        formatBestSet(
+          input.kind,
+          session.weightKg,
+          session.reps,
+          session.seconds,
+          unit,
+        ));
+    const role: LiftRecentComparisonRow['role'] = index === 0 ? 'latest' : 'previous';
+    const roleLabel = index === 0 ? 'Latest' : 'Previous';
+    const time = sameDate ? workoutTimeLabel(session.workout) : null;
+    const dateLabel = time
+      ? `${formatDateWithYear(session.date)} · ${time}`
+      : formatDateWithYear(session.date);
+    const scoreText = hasScore
+      ? formatScoreValue(input.kind, session.score, unit)
+      : 'No score';
+    return {
+      workout: session.workout,
+      date: session.date,
+      role,
+      roleLabel,
+      dateLabel,
+      bestSetText,
+      hasScore,
+      scoreText,
+      aria: `${roleLabel} workout, ${dateLabel}: ${bestSetText}, ${
+        hasScore ? `score ${scoreText}` : 'no score'
+      }`,
+    };
+  });
+
+  let deltaLine: string;
+  let deltaDirection: LiftRecentComparison['deltaDirection'];
+  if (rows.length === 1) {
+    deltaLine = 'Only one workout so far.';
+    deltaDirection = 'unavailable';
+  } else if (!rows[0].hasScore && !rows[1].hasScore) {
+    deltaLine = 'Neither workout has a score to compare.';
+    deltaDirection = 'unavailable';
+  } else if (!rows[0].hasScore) {
+    deltaLine = 'The latest workout has no score to compare.';
+    deltaDirection = 'unavailable';
+  } else if (!rows[1].hasScore) {
+    deltaLine = 'The previous workout has no score to compare.';
+    deltaDirection = 'unavailable';
+  } else {
+    const latest = picked[0].score as number;
+    const previous = picked[1].score as number;
+    const diff = latest - previous;
+    const ratio = previous > 0 ? latest / previous - 1 : null;
+    const roundedDiff =
+      input.kind === 'weight' || input.kind === 'added'
+        ? roundToHalf(kgToDisplay(diff, unit))
+        : Math.round(diff);
+    if (roundedDiff === 0) {
+      deltaLine = 'Same score as the previous workout.';
+      deltaDirection = 'same';
+    } else {
+      const up = diff > 0;
+      deltaDirection = up ? 'up' : 'down';
+      const magnitude = Math.abs(diff);
+      let valueText: string;
+      if (input.kind === 'weight' || input.kind === 'added') {
+        valueText = `${formatHalfDisplay(magnitude, unit)} ${unit}`;
+      } else if (input.kind === 'reps') {
+        const reps = Math.round(magnitude);
+        valueText = `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
+      } else {
+        valueText = `${Math.round(magnitude)} s`;
+      }
+      const percent = ratio === null ? null : formatSignedPercent(ratio);
+      const percentText = percent && percent !== '0%' ? ` (${percent})` : '';
+      deltaLine = `${up ? 'Up' : 'Down'} ${valueText}${percentText} from the previous workout.`;
+    }
+  }
+
+  return {
+    rows,
+    deltaLine,
+    deltaDirection,
+    aria: `${rows.map((row) => row.aria).join('. ')}. ${deltaLine}`,
+  };
+}
+
 export interface LiftDetailInput {
   exercise: string;
   sessions: readonly LiftSession[];
@@ -437,6 +644,7 @@ export interface LiftDetailView {
   workouts: LiftWorkoutRow[];
   recentWorkouts: LiftWorkoutRow[];
   workoutsLinkLabel: string;
+  recentComparison: LiftRecentComparison | null;
 }
 
 export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
@@ -497,6 +705,13 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
     workoutsLinkLabel: `All ${formatCount(workoutCount)} ${
       workoutCount === 1 ? 'workout' : 'workouts'
     }`,
+    recentComparison: buildLiftRecentComparison({
+      sessions: input.sessions,
+      sets: input.sets,
+      exercise: input.exercise,
+      kind,
+      unit,
+    }),
   };
 }
 

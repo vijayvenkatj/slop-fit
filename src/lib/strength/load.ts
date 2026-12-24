@@ -1,6 +1,7 @@
 import { addDaysKey, startOfWeekKey } from '../dates';
 import { MUSCLE_NAMES, isNotCountedMuscle, muscleForExercise, type MuscleOverrides } from './muscles';
-import { latestWorkoutDate, resolvedMuscleOverrides } from './metrics';
+import { earliestWorkoutDate, latestWorkoutDate, resolvedMuscleOverrides } from './metrics';
+import { isNotCountedExercise } from './score';
 import type { LiftPreferences, LiftSession } from './types';
 
 export interface WeeklySetCount {
@@ -137,5 +138,157 @@ export function buildTrainingLoad(
     weeksTrained: trainedWeeks.filter(Boolean).length,
     setsPerWeekYear: yearSets / 52,
     byMuscle,
+  };
+}
+
+export interface TrainingDayCell {
+  date: string;
+  /** 0 Monday .. 6 Sunday */
+  weekday: number;
+  trained: boolean;
+  /** Within the imported workout file's date range. */
+  inHistory: boolean;
+}
+
+export interface TrainingWeek {
+  weekStart: string;
+  weekEnd: string;
+  days: TrainingDayCell[];
+  trainedDays: number;
+  inHistoryDays: number;
+  fullyInHistory: boolean;
+}
+
+export interface TrainingConsistencyOptions {
+  anchor?: string;
+  firstWorkout?: string | null;
+}
+
+export interface TrainingConsistency {
+  anchor: string;
+  historyStart: string;
+  anchorWeek: TrainingWeek;
+  /** Last 4 complete Monday-start weeks before the anchor week, oldest first. */
+  last4: TrainingWeek[];
+  /** The 4 complete weeks before those, oldest first. */
+  previous4: TrainingWeek[];
+  last4Start: string;
+  last4End: string;
+  previous4Start: string;
+  previous4End: string;
+  last4TrainedDays: number;
+  last4InHistoryDays: number;
+  last4FullyInHistory: boolean;
+  previous4TrainedDays: number;
+  previous4FullyInHistory: boolean;
+  canCompare: boolean;
+}
+
+function buildConsistencyWeek(
+  weekStart: string,
+  trainedDates: ReadonlySet<string>,
+  historyStart: string,
+  anchor: string,
+): TrainingWeek {
+  const days: TrainingDayCell[] = [];
+  let trainedDays = 0;
+  let inHistoryDays = 0;
+  for (let weekday = 0; weekday < 7; weekday++) {
+    const date = addDaysKey(weekStart, weekday);
+    const inHistory = date >= historyStart && date <= anchor;
+    const trained = inHistory && trainedDates.has(date);
+    if (inHistory) inHistoryDays += 1;
+    if (trained) trainedDays += 1;
+    days.push({ date, weekday, trained, inHistory });
+  }
+  return {
+    weekStart,
+    weekEnd: addDaysKey(weekStart, 6),
+    days,
+    trainedDays,
+    inHistoryDays,
+    fullyInHistory: inHistoryDays === 7,
+  };
+}
+
+/**
+ * X11 consistency: distinct local dates with at least one working session,
+ * anchored to the latest imported workout. Days outside imported history are
+ * neutral, never missed, and blocks missing history are not compared.
+ */
+export function buildTrainingConsistency(
+  sessions: readonly LiftSession[],
+  options: TrainingConsistencyOptions = {},
+): TrainingConsistency | null {
+  const anchor = options.anchor ?? latestWorkoutDate(sessions);
+  if (anchor === null) return null;
+  const earliest =
+    options.firstWorkout !== undefined
+      ? options.firstWorkout
+      : earliestWorkoutDate(sessions);
+  const historyStart =
+    earliest !== null && earliest !== undefined && earliest <= anchor
+      ? earliest
+      : anchor;
+
+  const trainedDates = new Set<string>();
+  for (const session of sessions) {
+    if (!session.date) continue;
+    if (session.date < historyStart || session.date > anchor) continue;
+    if (session.sets <= 0) continue;
+    if (isNotCountedExercise(session.exercise)) continue;
+    trainedDates.add(session.date);
+  }
+
+  const anchorWeekStart = startOfWeekKey(anchor);
+  const anchorWeek = buildConsistencyWeek(
+    anchorWeekStart,
+    trainedDates,
+    historyStart,
+    anchor,
+  );
+  const last4Start = addDaysKey(anchorWeekStart, -28);
+  const previous4Start = addDaysKey(anchorWeekStart, -56);
+  const buildBlock = (start: string): TrainingWeek[] => {
+    const weeks: TrainingWeek[] = [];
+    for (let i = 0; i < 4; i++) {
+      weeks.push(
+        buildConsistencyWeek(
+          addDaysKey(start, i * 7),
+          trainedDates,
+          historyStart,
+          anchor,
+        ),
+      );
+    }
+    return weeks;
+  };
+  const last4 = buildBlock(last4Start);
+  const previous4 = buildBlock(previous4Start);
+  const sumTrained = (weeks: readonly TrainingWeek[]): number =>
+    weeks.reduce((total, week) => total + week.trainedDays, 0);
+  const sumInHistory = (weeks: readonly TrainingWeek[]): number =>
+    weeks.reduce((total, week) => total + week.inHistoryDays, 0);
+  const last4TrainedDays = sumTrained(last4);
+  const previous4TrainedDays = sumTrained(previous4);
+  const last4FullyInHistory = last4.every((week) => week.fullyInHistory);
+  const previous4FullyInHistory = previous4.every((week) => week.fullyInHistory);
+
+  return {
+    anchor,
+    historyStart,
+    anchorWeek,
+    last4,
+    previous4,
+    last4Start,
+    last4End: addDaysKey(anchorWeekStart, -1),
+    previous4Start,
+    previous4End: addDaysKey(anchorWeekStart, -29),
+    last4TrainedDays,
+    last4InHistoryDays: sumInHistory(last4),
+    last4FullyInHistory,
+    previous4TrainedDays,
+    previous4FullyInHistory,
+    canCompare: last4FullyInHistory && previous4FullyInHistory,
   };
 }

@@ -1,5 +1,10 @@
-import { formatShortDate, startOfWeekKey } from '../dates';
-import type { TrainingLoad } from './load';
+import {
+  formatDateWithYear,
+  formatShortDate,
+  parseDateKey,
+  startOfWeekKey,
+} from '../dates';
+import type { TrainingConsistency, TrainingLoad, TrainingWeek } from './load';
 import { MUSCLE_NAMES } from './muscles';
 
 export const LOAD_CHART_WIDTH = 318;
@@ -183,5 +188,208 @@ export function buildTrainingLoadView(
     weeksTrainedText,
     weeksAria,
     muscles,
+  };
+}
+
+export const CONSISTENCY_DAY_LABELS = [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+] as const;
+
+const CONSISTENCY_WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+export interface ConsistencyCellView {
+  trained: boolean;
+  outside: boolean;
+}
+
+export interface ConsistencyRowView {
+  weekStart: string;
+  label: string;
+  cells: ConsistencyCellView[];
+}
+
+export interface ConsistencySectionView {
+  heading: string;
+  rangeLabel: string;
+  countValue: string | null;
+  countText: string;
+  rows: ConsistencyRowView[];
+  aria: string;
+}
+
+export interface ConsistencyComparisonView {
+  previousLabel: string;
+  previousCountText: string;
+  deltaLine: string;
+}
+
+export interface TrainingConsistencyView {
+  title: string;
+  subtitle: string;
+  dayLabels: string[];
+  thisWeek: ConsistencySectionView;
+  last4: ConsistencySectionView;
+  note: string | null;
+  comparison: ConsistencyComparisonView | null;
+  aria: string;
+}
+
+export interface TrainingConsistencyViewOptions {
+  today?: string;
+}
+
+function dayCountText(days: number): string {
+  return `${days} training ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** Clear date range; the year appears once when both ends share it. */
+export function formatConsistencyRange(start: string, end: string): string {
+  const a = parseDateKey(start);
+  const b = parseDateKey(end);
+  if (a.getFullYear() === b.getFullYear()) {
+    return `${formatShortDate(start)} – ${formatDateWithYear(end)}`;
+  }
+  return `${formatDateWithYear(start)} – ${formatDateWithYear(end)}`;
+}
+
+function consistencyRows(weeks: readonly TrainingWeek[]): ConsistencyRowView[] {
+  return weeks.map((week) => ({
+    weekStart: week.weekStart,
+    label: formatShortDate(week.weekStart),
+    cells: week.days.map((day) => ({
+      trained: day.trained,
+      outside: !day.inHistory,
+    })),
+  }));
+}
+
+function spokenWeek(week: TrainingWeek): string {
+  const names = week.days
+    .filter((day) => day.trained)
+    .map((day) => CONSISTENCY_WEEKDAYS[day.weekday]);
+  const label = `Week of ${formatShortDate(week.weekStart)}`;
+  if (names.length === 0) return `${label}: no training days`;
+  return `${label}: ${names.join(', ')}`;
+}
+
+export function buildTrainingConsistencyView(
+  consistency: TrainingConsistency,
+  options: TrainingConsistencyViewOptions = {},
+): TrainingConsistencyView {
+  const today = options.today ?? consistency.anchor;
+  const anchorWeek = consistency.anchorWeek;
+  const isCurrentWeek = anchorWeek.weekStart === startOfWeekKey(today);
+  const thisHeading = isCurrentWeek
+    ? 'This week so far'
+    : `Week of ${formatShortDate(anchorWeek.weekStart)}`;
+  const thisRange = formatConsistencyRange(
+    anchorWeek.weekStart,
+    consistency.anchor,
+  );
+  const thisDays = anchorWeek.trainedDays;
+  const thisNames = anchorWeek.days
+    .filter((day) => day.trained)
+    .map((day) => CONSISTENCY_WEEKDAYS[day.weekday]);
+  const thisWeek: ConsistencySectionView = {
+    heading: thisHeading,
+    rangeLabel: thisRange,
+    countValue: thisDays > 0 ? String(thisDays) : null,
+    countText:
+      thisDays > 0
+        ? dayCountText(thisDays)
+        : 'No training days',
+    rows: consistencyRows([anchorWeek]),
+    aria: `${thisHeading}, ${thisRange}. ${
+      thisDays > 0
+        ? `${dayCountText(thisDays)}: ${thisNames.join(', ')}.`
+        : 'No training days.'
+    }`,
+  };
+
+  const last4Range = formatConsistencyRange(
+    consistency.last4Start,
+    consistency.last4End,
+  );
+  const coveredLast4Weeks = consistency.last4.filter(
+    (week) => week.fullyInHistory,
+  ).length;
+  const noCompleteWeeks = coveredLast4Weeks === 0;
+  const last4CountValue = noCompleteWeeks
+    ? null
+    : String(consistency.last4TrainedDays);
+  const last4CountText = noCompleteWeeks
+    ? 'No complete weeks in your file'
+    : consistency.last4FullyInHistory
+      ? dayCountText(consistency.last4TrainedDays)
+      : `${dayCountText(consistency.last4TrainedDays)} in the days covered by your file`;
+  const historyLabel = formatDateWithYear(consistency.historyStart);
+  let note: string | null = null;
+  if (!consistency.last4FullyInHistory) {
+    note = `Your file starts ${historyLabel}; earlier days are left blank and there are not 8 full weeks to compare.`;
+  } else if (!consistency.canCompare) {
+    note = `Your file starts ${historyLabel}, so there are not 8 full weeks to compare.`;
+  }
+  const last4: ConsistencySectionView = {
+    heading: 'Last 4 complete weeks',
+    rangeLabel: last4Range,
+    countValue: last4CountValue,
+    countText: last4CountText,
+    rows: consistencyRows(consistency.last4),
+    aria: `Last 4 complete weeks, ${last4Range}. ${
+      noCompleteWeeks
+        ? 'No complete weeks in the file.'
+        : consistency.last4FullyInHistory
+          ? `${dayCountText(consistency.last4TrainedDays)}.`
+          : `${dayCountText(consistency.last4TrainedDays)} in the days covered by the file.`
+    } ${consistency.last4.map(spokenWeek).join('. ')}.${
+      note ? ` ${note}` : ''
+    }`,
+  };
+
+  let comparison: ConsistencyComparisonView | null = null;
+  if (consistency.canCompare) {
+    const previousRange = formatConsistencyRange(
+      consistency.previous4Start,
+      consistency.previous4End,
+    );
+    const previousDays = consistency.previous4TrainedDays;
+    const diff = consistency.last4TrainedDays - previousDays;
+    const deltaLine =
+      diff > 0
+        ? `${diff} more training ${diff === 1 ? 'day' : 'days'} than the previous 4 weeks.`
+        : diff < 0
+          ? `${Math.abs(diff)} fewer training ${Math.abs(diff) === 1 ? 'day' : 'days'} than the previous 4 weeks.`
+          : 'The same number of training days as the previous 4 weeks.';
+    comparison = {
+      previousLabel: `Previous 4 weeks · ${previousRange}`,
+      previousCountText: dayCountText(previousDays),
+      deltaLine,
+    };
+  }
+
+  return {
+    title: 'Training days',
+    subtitle:
+      'Ink marks a day with at least one workout. Multiple lifts on a day count once.',
+    dayLabels: [...CONSISTENCY_DAY_LABELS],
+    thisWeek,
+    last4,
+    note,
+    comparison,
+    aria: `Training days. ${consistency.canCompare ? `${dayCountText(consistency.last4TrainedDays)} in the last 4 complete weeks, ${dayCountText(consistency.previous4TrainedDays)} in the previous 4 weeks. ${comparison?.deltaLine ?? ''}` : last4.aria}`.trim(),
   };
 }

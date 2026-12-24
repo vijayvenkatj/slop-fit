@@ -29,6 +29,7 @@ import {
   MAIN_MUSCLE_OPTIONS,
   nearestLiftDotIndex,
   type LiftChartModel,
+  type LiftRecentComparison,
   type LiftWorkoutRow,
 } from '@/lib/strength/lift';
 import { liftAllWorkoutsRoute } from '@/lib/strength/routes';
@@ -65,6 +66,46 @@ function WorkoutRow({ row, first }: { row: LiftWorkoutRow; first?: boolean }) {
         ) : null}
       </Text>
       {row.labelsText ? <Text style={styles.workoutRight}>{row.labelsText}</Text> : null}
+    </View>
+  );
+}
+
+function RecentComparisonCard({ comparison }: { comparison: LiftRecentComparison }) {
+  return (
+    <View style={styles.compareCard}>
+      <View style={{ gap: 3 }}>
+        <Text style={styles.cardTitle}>Workout to workout</Text>
+        <Text style={styles.cardSubtitle}>
+          Your last two workouts for this lift, best sets side by side. Not your best of 90 days.
+        </Text>
+      </View>
+      <View>
+        {comparison.rows.map((row, index) => (
+          <View
+            key={row.workout}
+            accessible
+            accessibilityLabel={row.aria}
+            style={[styles.compareRow, index > 0 && styles.compareRowBorder]}
+          >
+            <View style={styles.compareMetaRow}>
+              <Text style={styles.compareRole}>{`${row.roleLabel} ·`}</Text>
+              <Text style={styles.compareDate}>{row.dateLabel}</Text>
+            </View>
+            <View style={styles.compareSetRow}>
+              <Text style={styles.compareSet}>{row.bestSetText}</Text>
+              <Text
+                style={[
+                  styles.compareScore,
+                  !row.hasScore && { color: C.ink2 },
+                ]}
+              >
+                {row.scoreText}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.compareDelta}>{comparison.deltaLine}</Text>
     </View>
   );
 }
@@ -508,6 +549,10 @@ const LiftDetailScreen = React.memo(function LiftDetailScreen({
           <LegendRow />
         </View>
 
+        {detail.recentComparison ? (
+          <RecentComparisonCard comparison={detail.recentComparison} />
+        ) : null}
+
         {detail.heaviestTiles.length > 0 && detail.heaviestSubtitle ? (
           <View style={[styles.card, styles.heaviestCard]}>
             <View style={{ gap: 3 }}>
@@ -762,6 +807,61 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     paddingHorizontal: 20,
     gap: 14,
+  },
+  compareCard: {
+    backgroundColor: C.bgCard,
+    borderRadius: 30,
+    paddingTop: 18,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  compareRow: {
+    paddingVertical: 10,
+    gap: 4,
+  },
+  compareRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  compareMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: 6,
+    rowGap: 2,
+  },
+  compareRole: {
+    fontSize: 12,
+    color: C.ink2,
+  },
+  compareDate: {
+    fontSize: 14,
+    color: C.ink1,
+  },
+  compareSetRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: 10,
+    rowGap: 2,
+  },
+  compareSet: {
+    fontSize: 16,
+    lineHeight: 23,
+  },
+  compareScore: {
+    marginLeft: 'auto',
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  compareDelta: {
+    marginTop: 2,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+    fontSize: 15,
+    lineHeight: 21,
   },
   tilesGrid: {
     flexDirection: 'row',

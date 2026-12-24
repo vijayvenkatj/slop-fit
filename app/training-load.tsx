@@ -10,14 +10,17 @@ import { todayKey } from '@/lib/dates';
 import * as haptics from '@/lib/haptics';
 import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
 import { onStrengthDataChanged } from '@/state/strengthEvents';
-import { buildTrainingLoad } from '@/lib/strength/load';
+import { buildTrainingConsistency, buildTrainingLoad } from '@/lib/strength/load';
 import {
+  buildTrainingConsistencyView,
   buildTrainingLoadView,
   LOAD_BAR_WIDTH,
   LOAD_CHART_HEIGHT,
   LOAD_CHART_WIDTH,
   WEEK_TICKS_HEIGHT,
   WEEK_TICKS_WIDTH,
+  type ConsistencyRowView,
+  type TrainingConsistencyView,
   type TrainingLoadView,
 } from '@/lib/strength/loadView';
 import { allLiftsRoute } from '@/lib/strength/routes';
@@ -141,6 +144,133 @@ function WeeksTrainedCard({ view }: { view: TrainingLoadView }) {
   );
 }
 
+function ConsistencyGrid({
+  rows,
+  dayLabels,
+  aria,
+}: {
+  rows: ConsistencyRowView[];
+  dayLabels: string[];
+  aria: string;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={aria}
+      style={styles.consistencyGrid}
+    >
+      <View style={styles.consistencyRow}>
+        <View style={styles.consistencyLabelSpacer} />
+        <View style={styles.consistencyCells}>
+          {dayLabels.map((label, index) => (
+            <Text
+              key={`${label}-${index}`}
+              style={styles.consistencyDayLabel}
+            >
+              {label}
+            </Text>
+          ))}
+        </View>
+      </View>
+      {rows.map((row) => (
+        <View key={row.weekStart} style={styles.consistencyRow}>
+          <Text style={styles.consistencyWeekLabel}>{row.label}</Text>
+          <View style={styles.consistencyCells}>
+            {row.cells.map((cell, index) => (
+              <View
+                key={`${row.weekStart}-${index}`}
+                style={[
+                  styles.consistencyCell,
+                  {
+                    backgroundColor: cell.trained
+                      ? C.ink1
+                      : cell.outside
+                        ? C.line
+                        : C.quiet,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function ConsistencyCount({
+  countValue,
+  countText,
+}: {
+  countValue: string | null;
+  countText: string;
+}) {
+  return (
+    <View style={styles.consistencyCountRow}>
+      {countValue ? (
+        <Text style={styles.consistencyCountValue}>{countValue}</Text>
+      ) : null}
+      <Text style={styles.consistencyCountText}>{countText}</Text>
+    </View>
+  );
+}
+
+function ConsistencyCard({ view }: { view: TrainingConsistencyView }) {
+  return (
+    <View style={styles.consistencyCard}>
+      <View style={{ gap: 3 }}>
+        <Text style={{ fontSize: 20 }}>{view.title}</Text>
+        <Text style={styles.consistencySubtitle}>{view.subtitle}</Text>
+      </View>
+
+      <View style={styles.consistencySection}>
+        <View style={styles.consistencyHeadingRow}>
+          <Text style={styles.consistencyHeading}>{view.thisWeek.heading}</Text>
+          <Text style={styles.consistencyRange}>{view.thisWeek.rangeLabel}</Text>
+        </View>
+        <ConsistencyGrid
+          rows={view.thisWeek.rows}
+          dayLabels={view.dayLabels}
+          aria={view.thisWeek.aria}
+        />
+        <ConsistencyCount
+          countValue={view.thisWeek.countValue}
+          countText={view.thisWeek.countText}
+        />
+      </View>
+
+      <View style={styles.consistencySection}>
+        <View style={styles.consistencyHeadingRow}>
+          <Text style={styles.consistencyHeading}>{view.last4.heading}</Text>
+          <Text style={styles.consistencyRange}>{view.last4.rangeLabel}</Text>
+        </View>
+        <ConsistencyGrid
+          rows={view.last4.rows}
+          dayLabels={view.dayLabels}
+          aria={view.last4.aria}
+        />
+        <ConsistencyCount
+          countValue={view.last4.countValue}
+          countText={view.last4.countText}
+        />
+        {view.note ? (
+          <Text style={styles.consistencyNote}>{view.note}</Text>
+        ) : null}
+      </View>
+
+      {view.comparison ? (
+        <View style={styles.consistencyComparison}>
+          <Text style={styles.consistencyPrevious}>
+            {`${view.comparison.previousLabel} · ${view.comparison.previousCountText}`}
+          </Text>
+          <Text style={styles.consistencyDelta}>{view.comparison.deltaLine}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function MuscleCard({ view }: { view: TrainingLoadView }) {
   return (
     <View style={styles.muscleCard}>
@@ -233,6 +363,16 @@ export default function TrainingLoadScreen() {
     return buildTrainingLoadView(load, { today });
   }, [data, today]);
 
+  const consistency = useMemo(() => {
+    if (!data || data.workoutCount === 0 || !data.anchor) return null;
+    const model = buildTrainingConsistency(data.sessions, {
+      anchor: data.anchor,
+      firstWorkout: data.firstWorkout,
+    });
+    if (!model) return null;
+    return buildTrainingConsistencyView(model, { today });
+  }, [data, today]);
+
   return (
     <View style={[styles.root, { paddingTop: insets.top + 16 }]}>
       <Header />
@@ -244,6 +384,7 @@ export default function TrainingLoadScreen() {
           <>
             <SummaryCard view={view} />
             <WeeksTrainedCard view={view} />
+            {consistency ? <ConsistencyCard view={consistency} /> : null}
             <MuscleCard view={view} />
           </>
         ) : data ? (
@@ -370,6 +511,105 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: C.ink2,
     lineHeight: 19,
+  },
+  consistencyCard: {
+    backgroundColor: C.bgCard,
+    borderRadius: 30,
+    paddingTop: 18,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    gap: 14,
+  },
+  consistencySubtitle: {
+    fontSize: 13,
+    color: C.ink2,
+    lineHeight: 19,
+  },
+  consistencySection: {
+    gap: 8,
+  },
+  consistencyHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    rowGap: 2,
+  },
+  consistencyHeading: {
+    fontSize: 16,
+  },
+  consistencyRange: {
+    fontSize: 13,
+    color: C.ink2,
+  },
+  consistencyGrid: {
+    gap: 6,
+  },
+  consistencyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  consistencyLabelSpacer: {
+    width: 54,
+  },
+  consistencyWeekLabel: {
+    width: 54,
+    fontSize: 12,
+    color: C.ink2,
+  },
+  consistencyCells: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 4,
+  },
+  consistencyDayLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 11,
+    color: C.ink2,
+  },
+  consistencyCell: {
+    flex: 1,
+    height: 18,
+    borderRadius: 6,
+  },
+  consistencyCountRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: 6,
+    rowGap: 2,
+  },
+  consistencyCountValue: {
+    fontSize: 28,
+    fontWeight: '300',
+    letterSpacing: -0.5,
+    lineHeight: 32,
+  },
+  consistencyCountText: {
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  consistencyNote: {
+    fontSize: 13,
+    color: C.ink2,
+    lineHeight: 19,
+  },
+  consistencyComparison: {
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+    paddingTop: 12,
+    gap: 4,
+  },
+  consistencyPrevious: {
+    fontSize: 14,
+    color: C.ink2,
+    lineHeight: 20,
+  },
+  consistencyDelta: {
+    fontSize: 15,
+    lineHeight: 21,
   },
   emptyCard: {
     backgroundColor: C.bgCard,

@@ -11,6 +11,7 @@ import {
   buildLiftChart,
   buildLiftDetail,
   buildLiftHeader,
+  buildLiftRecentComparison,
   heaviestSingleAdded,
   liftChartPill,
   nearestLiftDotIndex,
@@ -725,6 +726,358 @@ const REAL_CSV = join(__dirname, '../../../.verify/v4/workout_data.csv');
 const hasRealCsv = existsSync(REAL_CSV);
 const itReal = hasRealCsv ? it : it.skip;
 
+describe('lift detail recent workout comparison (X8)', () => {
+  it('compares the last two distinct workouts latest first and keeps same-day timestamps distinct', () => {
+    const sessions = [
+      makeSession({
+        workout: '2026-11-20T08:00',
+        date: '2026-11-20',
+        score: 80,
+        weightKg: 80,
+        reps: 1,
+      }),
+      makeSession({
+        workout: '2026-12-16T08:00',
+        date: '2026-12-16',
+        score: 91,
+        weightKg: 70,
+        reps: 9,
+      }),
+      makeSession({
+        workout: '2026-12-16T17:30',
+        date: '2026-12-16',
+        score: 70 * (1 + 5 / 30),
+        weightKg: 70,
+        reps: 5,
+      }),
+    ];
+    const comparison = buildLiftRecentComparison({
+      sessions,
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(comparison.rows.map((row) => row.roleLabel)).toEqual(['Latest', 'Previous']);
+    expect(comparison.rows.map((row) => row.dateLabel)).toEqual([
+      '16 Dec 2026 · 17:30',
+      '16 Dec 2026 · 08:00',
+    ]);
+    expect(comparison.rows.map((row) => row.bestSetText)).toEqual([
+      '70 kg × 5',
+      '70 kg × 9',
+    ]);
+    expect(comparison.rows.map((row) => row.scoreText)).toEqual(['81.5 kg', '91 kg']);
+    expect(comparison.deltaLine).toBe(
+      'Down 9.5 kg (−10%) from the previous workout.',
+    );
+    expect(comparison.deltaDirection).toBe('down');
+    expect(comparison.aria).toContain('Latest workout, 16 Dec 2026 · 17:30');
+  });
+
+  it('shows years across a year boundary and converts weights and added scores to lb', () => {
+    const weight = buildLiftRecentComparison({
+      sessions: [
+        makeSession({
+          workout: '2026-12-23T08:00',
+          date: '2026-12-23',
+          score: 70,
+          weightKg: 70,
+          reps: 1,
+        }),
+        makeSession({
+          workout: '2027-01-05T08:00',
+          date: '2027-01-05',
+          score: 80,
+          weightKg: 80,
+          reps: 1,
+        }),
+      ],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+      unit: 'lb',
+    })!;
+    expect(weight.rows.map((row) => row.dateLabel)).toEqual([
+      '5 Jan 2027',
+      '23 Dec 2026',
+    ]);
+    expect(weight.rows.map((row) => row.bestSetText)).toEqual([
+      '176.4 lb × 1',
+      '154.3 lb × 1',
+    ]);
+    expect(weight.rows.map((row) => row.scoreText)).toEqual(['176.5 lb', '154.5 lb']);
+    expect(weight.deltaLine).toBe('Up 22 lb (+14%) from the previous workout.');
+
+    const added = buildLiftRecentComparison({
+      sessions: [
+        makeSession({
+          exercise: 'Pull Up (Weighted)',
+          kind: 'added',
+          workout: '2025-11-25T08:00',
+          date: '2025-11-25',
+          score: 31.5,
+          weightKg: 7.5,
+          reps: 8,
+          bodyKg: 82.6,
+        }),
+        makeSession({
+          exercise: 'Pull Up (Weighted)',
+          kind: 'added',
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: 40.5,
+          weightKg: 20,
+          reps: 6,
+          bodyKg: 82.6,
+        }),
+      ],
+      exercise: 'Pull Up (Weighted)',
+      kind: 'added',
+      unit: 'lb',
+    })!;
+    expect(added.rows.map((row) => row.bestSetText)).toEqual([
+      '+44.1 lb × 6',
+      '+16.5 lb × 8',
+    ]);
+    expect(added.rows.map((row) => row.scoreText)).toEqual(['+89.5 lb', '+69.5 lb']);
+    expect(added.deltaLine).toBe('Up 20 lb (+29%) from the previous workout.');
+  });
+
+  it('formats reps, time and unchanged scores without advice', () => {
+    const reps = buildLiftRecentComparison({
+      sessions: [
+        makeSession({
+          exercise: 'Pull Up',
+          kind: 'reps',
+          workout: '2026-12-01T08:00',
+          date: '2026-12-01',
+          score: 10,
+          weightKg: null,
+          reps: 10,
+        }),
+        makeSession({
+          exercise: 'Pull Up',
+          kind: 'reps',
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: 12,
+          weightKg: null,
+          reps: 12,
+        }),
+      ],
+      exercise: 'Pull Up',
+      kind: 'reps',
+    })!;
+    expect(reps.rows.map((row) => row.bestSetText)).toEqual(['12 reps', '10 reps']);
+    expect(reps.rows.map((row) => row.scoreText)).toEqual(['12 reps', '10 reps']);
+    expect(reps.deltaLine).toBe('Up 2 reps (+20%) from the previous workout.');
+
+    const time = buildLiftRecentComparison({
+      sessions: [
+        makeSession({
+          exercise: 'Plank',
+          kind: 'time',
+          workout: '2026-12-01T08:00',
+          date: '2026-12-01',
+          score: 60,
+          weightKg: null,
+          reps: null,
+          seconds: 60,
+        }),
+        makeSession({
+          exercise: 'Plank',
+          kind: 'time',
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: 75,
+          weightKg: null,
+          reps: null,
+          seconds: 75,
+        }),
+      ],
+      exercise: 'Plank',
+      kind: 'time',
+    })!;
+    expect(time.rows.map((row) => row.bestSetText)).toEqual(['75 s', '60 s']);
+    expect(time.rows.map((row) => row.scoreText)).toEqual(['75 s', '60 s']);
+    expect(time.deltaLine).toBe('Up 15 s (+25%) from the previous workout.');
+
+    const same = buildLiftRecentComparison({
+      sessions: [
+        makeSession({ workout: '2026-12-12T08:00', date: '2026-12-12', score: 40.5 }),
+        makeSession({ workout: '2026-12-16T08:00', date: '2026-12-16', score: 40.5 }),
+      ],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(same.deltaLine).toBe('Same score as the previous workout.');
+    expect(same.deltaDirection).toBe('same');
+    expect(JSON.stringify(same)).not.toMatch(/\b(low|warning|should|missed|try)\b/i);
+  });
+
+  it('keeps unscored recent workouts visible and never treats a missing score as zero', () => {
+    const sessions = [
+      makeSession({
+        workout: '2026-11-30T08:00',
+        date: '2026-11-30',
+        score: 91,
+        weightKg: 70,
+        reps: 9,
+      }),
+      makeSession({
+        workout: '2026-12-16T08:00',
+        date: '2026-12-16',
+        score: null,
+        weightKg: null,
+        reps: null,
+      }),
+    ];
+    const sets = [
+      makeSet({
+        workout: '2026-12-16T08:00',
+        date: '2026-12-16',
+        weightKg: null,
+        reps: 5,
+        setIndex: 0,
+      }),
+      makeSet({
+        workout: '2026-12-16T08:00',
+        date: '2026-12-16',
+        weightKg: null,
+        reps: 8,
+        setIndex: 1,
+      }),
+    ];
+    const latestMissing = buildLiftRecentComparison({
+      sessions,
+      sets,
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(latestMissing.rows).toHaveLength(2);
+    expect(latestMissing.rows[0]).toMatchObject({
+      roleLabel: 'Latest',
+      dateLabel: '16 Dec 2026',
+      hasScore: false,
+      scoreText: 'No score',
+      bestSetText: '8 reps',
+    });
+    expect(latestMissing.rows[1].scoreText).toBe('91 kg');
+    expect(latestMissing.deltaLine).toBe(
+      'The latest workout has no score to compare.',
+    );
+    expect(latestMissing.deltaDirection).toBe('unavailable');
+    expect(JSON.stringify(latestMissing)).not.toMatch(/\b0 kg\b/);
+    expect(JSON.stringify(latestMissing)).not.toMatch(/\b0%/);
+
+    const previousMissing = buildLiftRecentComparison({
+      sessions: [
+        makeSession({
+          workout: '2026-11-30T08:00',
+          date: '2026-11-30',
+          score: null,
+          weightKg: null,
+          reps: null,
+        }),
+        makeSession({
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: 81.7,
+          weightKg: 70,
+          reps: 5,
+        }),
+      ],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(previousMissing.deltaLine).toBe(
+      'The previous workout has no score to compare.',
+    );
+    expect(previousMissing.rows[1].bestSetText).toBe('—');
+
+    const bothMissing = buildLiftRecentComparison({
+      sessions: [
+        makeSession({ score: null, weightKg: null, reps: null }),
+        makeSession({
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: null,
+          weightKg: null,
+          reps: null,
+        }),
+      ],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(bothMissing.deltaLine).toBe(
+      'Neither workout has a score to compare.',
+    );
+    expect(bothMissing.rows.every((row) => row.scoreText === 'No score')).toBe(true);
+  });
+
+  it('handles a single workout, no workouts, and keeps the comparison out of the 90-day fields', () => {
+    const single = buildLiftRecentComparison({
+      sessions: [
+        makeSession({
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: 81.7,
+          weightKg: 70,
+          reps: 5,
+        }),
+      ],
+      exercise: 'Bench Press (Barbell)',
+      kind: 'weight',
+    })!;
+    expect(single.rows).toHaveLength(1);
+    expect(single.deltaLine).toBe('Only one workout so far.');
+    expect(single.deltaDirection).toBe('unavailable');
+    expect(
+      buildLiftRecentComparison({
+        sessions: [],
+        exercise: 'Bench Press (Barbell)',
+        kind: 'weight',
+      }),
+    ).toBeNull();
+
+    const view = buildLiftDetail({
+      exercise: 'Bench Press (Barbell)',
+      sessions: [
+        makeSession({
+          workout: '2026-11-20T08:00',
+          date: '2026-11-20',
+          score: 80,
+          weightKg: 80,
+          reps: 1,
+        }),
+        makeSession({
+          workout: '2026-11-30T08:00',
+          date: '2026-11-30',
+          score: 91,
+          weightKg: 70,
+          reps: 9,
+        }),
+        makeSession({
+          workout: '2026-12-16T08:00',
+          date: '2026-12-16',
+          score: 81.7,
+          weightKg: 70,
+          reps: 5,
+        }),
+      ],
+      sets: [],
+      anchor: '2026-12-23',
+    });
+    expect(view.recentComparison?.rows.map((row) => row.dateLabel)).toEqual([
+      '16 Dec 2026',
+      '30 Nov 2026',
+    ]);
+    expect(
+      view.recentComparison?.rows.map((row) => row.scoreText),
+    ).toEqual(['81.5 kg', '91 kg']);
+    expect(view.bestSetLine).toBe('70 kg × 9 on 30 Nov, your best ever');
+    expect(view.recentComparison?.rows[0].scoreText).not.toBe(view.scoreValue);
+  });
+});
+
 describe('real workout file lift detail (X8)', () => {
   const parsed = hasRealCsv ? parseStrengthCSV(readFileSync(REAL_CSV, 'utf8')) : null;
   const summary = parsed ? summarizeStrength(parsed.sets, 82.6) : null;
@@ -925,5 +1278,37 @@ describe('real workout file lift detail (X8)', () => {
     expect(time.view.scoreTitle).toBe('Longest hold');
     expect(time.view.heaviestTiles).toEqual([]);
     expect(time.view.addedNote).toBeNull();
+  });
+
+  itReal('compares the latest two workouts for bench and weighted pull-ups', () => {
+    const bench = detailFor('Bench Press (Barbell)', 'weight').view;
+    expect(bench.recentComparison?.rows.map((row) => row.dateLabel)).toEqual([
+      '16 Dec 2026',
+      '30 Nov 2026',
+    ]);
+    expect(
+      bench.recentComparison?.rows.map((row) => row.bestSetText),
+    ).toEqual(['70 kg × 5', '70 kg × 9']);
+    expect(
+      bench.recentComparison?.rows.map((row) => row.scoreText),
+    ).toEqual(['81.5 kg', '91 kg']);
+    expect(bench.recentComparison?.deltaLine).toBe(
+      'Down 9.5 kg (−10%) from the previous workout.',
+    );
+    expect(bench.bestSetLine).toBe('70 kg × 9 on 30 Nov, your best ever');
+
+    const pullup = detailFor('Pull Up (Weighted)', 'added').view;
+    expect(
+      pullup.recentComparison?.rows.map((row) => row.dateLabel),
+    ).toEqual(['16 Dec 2026', '12 Dec 2026']);
+    expect(
+      pullup.recentComparison?.rows.map((row) => row.bestSetText),
+    ).toEqual(['+20 kg × 6', '+20 kg × 6']);
+    expect(
+      pullup.recentComparison?.rows.map((row) => row.scoreText),
+    ).toEqual(['+40.5 kg', '+40.5 kg']);
+    expect(pullup.recentComparison?.deltaLine).toBe(
+      'Same score as the previous workout.',
+    );
   });
 });
