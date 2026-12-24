@@ -17,3 +17,16 @@ export function liftDetailRoute(exercise: string): LiftDetailRoute {
 export function liftAllWorkoutsRoute(exercise: string): LiftAllWorkoutsRoute {
   return { pathname: '/lift/[exercise]', params: { exercise, all: '1' } };
 }
+
+export interface AllLiftsRoute {
+  pathname: '/all-lifts';
+  params: { muscle?: string };
+}
+
+/** X9/X11 All lifts, optionally opened filtered to one muscle (including "Not set"). */
+export function allLiftsRoute(muscle?: string | null): AllLiftsRoute {
+  const trimmed = typeof muscle === 'string' ? muscle.trim() : '';
+  return trimmed
+    ? { pathname: '/all-lifts', params: { muscle: trimmed } }
+    : { pathname: '/all-lifts', params: {} };
+}

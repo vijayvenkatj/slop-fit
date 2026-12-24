@@ -7,7 +7,7 @@ import {
   type StrengthSqlValue,
   type StrengthTransaction,
 } from '@/lib/strength/store';
-import { planTogglePin } from '@/lib/strength/prefs';
+import { createSerialQueue, planTogglePin } from '@/lib/strength/prefs';
 import type {
   LiftKind,
   LiftPreferences,
@@ -226,8 +226,7 @@ export interface LiftPinResult {
   blocked: boolean;
 }
 
-/** X8/X9: persist pin toggle; max 6 main lifts, other preference preserved. */
-export async function toggleLiftPin(exercise: string): Promise<LiftPinResult> {
+async function toggleLiftPinNow(exercise: string): Promise<LiftPinResult> {
   const db = await getDb();
   const rows = await db.getAllAsync<LiftPrefRow>(
     'SELECT exercise, pin_order, muscle FROM lift_prefs ORDER BY exercise ASC',
@@ -243,6 +242,13 @@ export async function toggleLiftPin(exercise: string): Promise<LiftPinResult> {
     updated?.muscle ?? null,
   );
   return { pinned: plan.pinned, blocked: false };
+}
+
+const enqueuePinToggle = createSerialQueue();
+
+/** X8/X9: persist pin toggle; max 6 main lifts, other preference preserved. */
+export function toggleLiftPin(exercise: string): Promise<LiftPinResult> {
+  return enqueuePinToggle(() => toggleLiftPinNow(exercise));
 }
 
 /** X8: persist a main muscle override without changing pin_order. */

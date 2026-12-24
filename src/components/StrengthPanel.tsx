@@ -14,7 +14,7 @@ import {
   buildStrengthOverview,
   type StrengthOverview,
 } from '@/lib/strength/view';
-import { liftDetailRoute } from '@/lib/strength/routes';
+import { allLiftsRoute, liftDetailRoute } from '@/lib/strength/routes';
 
 const EMPTY_PREVIEW_ROWS = [
   { title: 'Main lifts', subtitle: 'How strong you are now, and a year ago' },
@@ -200,10 +200,19 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
 function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
   const all = overview.allLifts;
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={all.aria}
-      style={[styles.card, styles.allLiftsCard]}
+      android_ripple={{ color: C.rippleDark }}
+      onPress={() => {
+        haptics.tap();
+        router.push(allLiftsRoute() as never);
+      }}
+      style={({ pressed }) => [
+        styles.card,
+        styles.allLiftsCard,
+        pressed && { opacity: 0.86 },
+      ]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 20 }}>All lifts</Text>
@@ -228,7 +237,7 @@ function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
           {`New ${all.newCount}`}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -437,6 +446,7 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     paddingHorizontal: 20,
     gap: 12,
+    overflow: 'hidden',
   },
   loadCard: {
     minHeight: 72,

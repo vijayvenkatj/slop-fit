@@ -134,6 +134,12 @@ export function formatBestSet(
   return seconds === null ? '—' : `${Math.round(seconds)} s`;
 }
 
+function formatSignedCount(diff: number, unit: string): string {
+  const rounded = Math.round(diff);
+  if (rounded === 0) return `0 ${unit}`;
+  return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded)} ${unit}`;
+}
+
 export function formatLiftChange(lift: LiftMetrics): string {
   if (lift.change === null) {
     if (lift.status === 'new') return 'New';
@@ -142,6 +148,19 @@ export function formatLiftChange(lift: LiftMetrics): string {
   }
   if (lift.kind === 'added' && lift.now && lift.yearAgo) {
     return formatSignedKg((lift.now.score as number) - (lift.yearAgo.score as number));
+  }
+  if (lift.kind === 'reps' && lift.now && lift.yearAgo) {
+    const diff = Math.round(
+      (lift.now.score as number) - (lift.yearAgo.score as number),
+    );
+    const unit = Math.abs(diff) === 1 ? 'rep' : 'reps';
+    return formatSignedCount(diff, unit);
+  }
+  if (lift.kind === 'time' && lift.now && lift.yearAgo) {
+    const diff = Math.round(
+      (lift.now.score as number) - (lift.yearAgo.score as number),
+    );
+    return formatSignedCount(diff, 's');
   }
   return formatSignedPercent(lift.change);
 }

@@ -74,3 +74,16 @@ export function planMuscleChange(
   }
   return list;
 }
+
+/** Runs async preference writes in order so simultaneous pin presses cannot race the cap. */
+export function createSerialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T,>(task: () => Promise<T>): Promise<T> => {
+    const run = tail.then(task, task);
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+}

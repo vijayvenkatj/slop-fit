@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { C } from '@/theme';
 import * as haptics from '@/lib/haptics';
@@ -13,11 +13,15 @@ export function PinButton({
   pinned,
   onChanged,
   size = 48,
+  variant = 'detail',
+  accessibilityLabel,
 }: {
   exercise: string;
   pinned: boolean;
   onChanged?: (pinned: boolean) => void;
   size?: number;
+  variant?: 'detail' | 'row';
+  accessibilityLabel?: string;
 }) {
   const { showToast } = useToast();
   const pending = useRef(false);
@@ -42,11 +46,16 @@ export function PinButton({
     }
   };
 
-  const fg = pinned ? C.inkInverse : C.ink1;
+  const row = variant === 'row';
+  const fg = pinned ? C.inkInverse : row ? C.ink2 : C.ink1;
+  const innerSize = row ? 32 : size;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={pinned ? 'Remove from main lifts' : 'Add to main lifts'}
+      accessibilityLabel={
+        accessibilityLabel ??
+        (pinned ? 'Remove from main lifts' : 'Add to main lifts')
+      }
       accessibilityState={{ selected: pinned }}
       android_ripple={{ color: pinned ? C.rippleLight : C.rippleDark, borderless: false }}
       onPress={onPress}
@@ -56,21 +65,33 @@ export function PinButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: pinned ? C.ink1 : C.bgCard,
+          backgroundColor: row ? 'transparent' : pinned ? C.ink1 : C.bgCard,
         },
         pressed && { opacity: 0.86 },
       ]}
     >
-      <Svg width={20} height={20} viewBox="0 0 24 24" aria-hidden>
-        <Path
-          d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"
-          fill={pinned ? C.inkInverse : 'none'}
-          stroke={fg}
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      <View
+        style={[
+          styles.circle,
+          row && {
+            width: innerSize,
+            height: innerSize,
+            borderRadius: innerSize / 2,
+            backgroundColor: pinned ? C.ink1 : 'transparent',
+          },
+        ]}
+      >
+        <Svg width={row ? 16 : 20} height={row ? 16 : 20} viewBox="0 0 24 24" aria-hidden>
+          <Path
+            d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"
+            fill={pinned ? C.inkInverse : 'none'}
+            stroke={fg}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </View>
     </Pressable>
   );
 }
@@ -81,5 +102,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     flexShrink: 0,
+  },
+  circle: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

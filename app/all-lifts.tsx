@@ -1,0 +1,531 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type ListRenderItemInfo,
+} from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/Buttons';
+import { PinButton } from '@/components/PinButton';
+import { Icon, Text } from '@/components/ui';
+import { C } from '@/theme';
+import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
+import { onStrengthDataChanged } from '@/state/strengthEvents';
+import * as haptics from '@/lib/haptics';
+import {
+  buildAllLifts,
+  filterAllLifts,
+  type AllLiftsGroup,
+  type AllLiftsGroupCounts,
+  type AllLiftsRow,
+} from '@/lib/strength/allLifts';
+import { formatCount } from '@/lib/strength/import';
+import { liftDetailRoute } from '@/lib/strength/routes';
+
+const GROUPS: { value: AllLiftsGroup; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'up', label: 'Up' },
+  { value: 'level', label: 'Level' },
+  { value: 'down', label: 'Down' },
+  { value: 'new', label: 'New' },
+  { value: 'stopped', label: 'Stopped' },
+];
+
+const EMPTY_COUNTS: AllLiftsGroupCounts = {
+  all: 0,
+  up: 0,
+  level: 0,
+  down: 0,
+  new: 0,
+  stopped: 0,
+};
+
+type LiftListItem =
+  | {
+      key: string;
+      kind: 'header';
+      title: string;
+      right: string | null;
+      first: boolean;
+    }
+  | {
+      key: string;
+      kind: 'row';
+      row: AllLiftsRow;
+      last: boolean;
+    };
+
+const LiftRow = React.memo(function LiftRow({
+  row,
+  last,
+  onOpen,
+}: {
+  row: AllLiftsRow;
+  last: boolean;
+  onOpen: (row: AllLiftsRow) => void;
+}) {
+  return (
+    <View style={[styles.rowCard, last && styles.rowCardLast]}>
+      <View style={styles.rowInner}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={row.aria}
+          android_ripple={{ color: C.rippleDark }}
+          onPress={() => onOpen(row)}
+          style={({ pressed }) => [styles.rowLink, pressed && { opacity: 0.6 }]}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={styles.rowName} numberOfLines={1}>
+              {row.name}
+            </Text>
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {row.subtitle}
+            </Text>
+          </View>
+          <View style={styles.rowRight}>
+            {row.scoreText ? (
+              <Text style={styles.rowValue} numberOfLines={1}>
+                {row.scoreText}
+              </Text>
+            ) : null}
+            <Text style={styles.rowChange} numberOfLines={1}>
+              {row.changeText}
+            </Text>
+          </View>
+        </Pressable>
+        <View style={{ marginRight: -8 }}>
+          <PinButton
+            exercise={row.exercise}
+            pinned={row.pinned}
+            variant="row"
+            accessibilityLabel={row.pinAria}
+          />
+        </View>
+      </View>
+    </View>
+  );
+});
+
+export default function AllLiftsScreen() {
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ muscle?: string | string[] }>();
+  const rawMuscle = Array.isArray(params.muscle) ? params.muscle[0] : params.muscle;
+  const routeMuscle =
+    typeof rawMuscle === 'string' && rawMuscle.trim() ? rawMuscle.trim() : null;
+
+  const [data, setData] = useState<StrengthScreenData | null>(null);
+  const [query, setQuery] = useState('');
+  const [group, setGroup] = useState<AllLiftsGroup>('all');
+  const [muscleFilter, setMuscleFilter] = useState<string | null>(routeMuscle);
+
+  useEffect(() => {
+    setMuscleFilter(routeMuscle);
+  }, [routeMuscle]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      let revision = 0;
+      const load = () => {
+        const request = ++revision;
+        loadStrengthScreenData()
+          .then((next) => {
+            if (alive && request === revision) setData(next);
+          })
+          .catch(() => {});
+      };
+      load();
+      const unsubscribe = onStrengthDataChanged(load);
+      return () => {
+        alive = false;
+        unsubscribe();
+      };
+    }, []),
+  );
+
+  const model = useMemo(() => {
+    if (!data) return null;
+    return buildAllLifts({
+      sessions: data.sessions,
+      prefs: data.prefs,
+      anchor: data.anchor,
+    });
+  }, [data]);
+
+  const filtered = useMemo(() => {
+    if (!model) return null;
+    return filterAllLifts(model.rows, {
+      query,
+      group,
+      muscle: muscleFilter,
+    });
+  }, [model, query, group, muscleFilter]);
+
+  const listItems = useMemo<LiftListItem[]>(() => {
+    if (!filtered || !model) return [];
+    const pinned = filtered.rows.filter((row) => row.pinned);
+    const other = filtered.rows.filter((row) => !row.pinned);
+    const items: LiftListItem[] = [];
+    if (pinned.length > 0) {
+      items.push({
+        key: 'header-main',
+        kind: 'header',
+        title: 'Main lifts',
+        right: `${model.pinnedCount} of ${model.maxPinned}`,
+        first: true,
+      });
+      pinned.forEach((row, index) => {
+        items.push({
+          key: `main-${row.exercise}`,
+          kind: 'row',
+          row,
+          last: index === pinned.length - 1,
+        });
+      });
+    }
+    if (other.length > 0) {
+      items.push({
+        key: 'header-other',
+        kind: 'header',
+        title: 'Everything else',
+        right: null,
+        first: pinned.length === 0,
+      });
+      other.forEach((row, index) => {
+        items.push({
+          key: `other-${row.exercise}`,
+          kind: 'row',
+          row,
+          last: index === other.length - 1,
+        });
+      });
+    }
+    return items;
+  }, [filtered, model]);
+
+  const goBack = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/progress' as never);
+  }, []);
+
+  const openLift = useCallback((row: AllLiftsRow) => {
+    haptics.tap();
+    router.push(liftDetailRoute(row.exercise) as never);
+  }, []);
+
+  const removeMuscle = useCallback(() => {
+    haptics.segmentTick();
+    setMuscleFilter(null);
+    router.setParams({ muscle: undefined });
+  }, []);
+
+  const renderItem = useCallback(
+    ({ item }: ListRenderItemInfo<LiftListItem>) => {
+      if (item.kind === 'header') {
+        return (
+          <View
+            style={[
+              styles.sectionHeader,
+              !item.first && styles.sectionHeaderNext,
+            ]}
+          >
+            <Text style={{ fontSize: 18 }}>{item.title}</Text>
+            {item.right ? (
+              <Text style={{ fontSize: 13, color: C.ink2 }}>{item.right}</Text>
+            ) : null}
+          </View>
+        );
+      }
+      return <LiftRow row={item.row} last={item.last} onOpen={openLift} />;
+    },
+    [openLift],
+  );
+
+  const counts = filtered?.counts ?? EMPTY_COUNTS;
+
+  if (!model || !filtered) {
+    return (
+      <View style={styles.root}>
+        <View
+          style={[
+            styles.content,
+            { paddingTop: insets.top + 16, flex: 1 },
+          ]}
+        >
+          <View style={styles.topHeader}>
+            <BackButton onPress={goBack} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.title}>All lifts</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <FlatList
+        data={listItems}
+        keyExtractor={(item) => item.key}
+        renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={14}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + 16,
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+        ListHeaderComponent={
+          <View style={{ gap: 12, marginBottom: 12 }}>
+            <View style={styles.topHeader}>
+              <BackButton onPress={goBack} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={styles.title}>All lifts</Text>
+              </View>
+            </View>
+
+            <View style={styles.searchBox}>
+              <Icon name="search" size={18} color={C.ink2} strokeWidth={1.8} />
+              <TextInput
+                accessibilityLabel="Search lifts"
+                value={query}
+                onChangeText={setQuery}
+                placeholder={`Search ${formatCount(counts.all)} lifts`}
+                placeholderTextColor={C.placeholder}
+                maxFontSizeMultiplier={1.3}
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={styles.searchInput}
+              />
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={styles.chipsScroll}
+              contentContainerStyle={styles.chipsContent}
+            >
+              {GROUPS.map((entry) => {
+                const active = group === entry.value;
+                const label = `${entry.label} ${counts[entry.value]}`;
+                return (
+                  <Pressable
+                    key={entry.value}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: active }}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    onPress={() => {
+                      if (active) return;
+                      haptics.segmentTick();
+                      setGroup(entry.value);
+                    }}
+                    style={[styles.chip, active && styles.chipOn]}
+                  >
+                    <Text
+                      style={[styles.chipText, active && styles.chipTextOn]}
+                      numberOfLines={1}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {muscleFilter ? (
+              <View style={styles.muscleRow}>
+                <Text style={{ fontSize: 13, color: C.ink2 }}>Muscle</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove muscle filter ${muscleFilter}`}
+                  hitSlop={{ top: 4, bottom: 4 }}
+                  onPress={removeMuscle}
+                  style={({ pressed }) => [
+                    styles.musclePill,
+                    pressed && { opacity: 0.86 },
+                  ]}
+                >
+                  <Text style={styles.musclePillText}>{muscleFilter}</Text>
+                  <Icon name="close" size={14} color={C.inkInverse} strokeWidth={2} />
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyCard}>
+            <Text style={{ fontSize: 15, color: C.ink2, textAlign: 'center' }}>
+              {!filtered || filtered.counts.all === 0
+                ? query.trim()
+                  ? `No matches for “${query.trim()}”`
+                  : muscleFilter
+                    ? `No lifts for ${muscleFilter}`
+                    : 'No lifts yet.'
+                : group !== 'all'
+                  ? `No lifts are ${GROUPS.find((g) => g.value === group)?.label.toLowerCase()} right now.`
+                  : 'No lifts match.'}
+            </Text>
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: C.bgCanvas,
+  },
+  content: {
+    paddingHorizontal: 16,
+  },
+  topHeader: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  title: {
+    fontSize: 18,
+    lineHeight: 22,
+  },
+  searchBox: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: C.bgCard,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 16,
+    color: C.ink1,
+    paddingVertical: 0,
+  },
+  chipsScroll: {
+    marginRight: -16,
+  },
+  chipsContent: {
+    gap: 8,
+    paddingRight: 16,
+  },
+  chip: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: C.bgCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  chipOn: {
+    backgroundColor: C.ink1,
+  },
+  chipText: {
+    fontSize: 14,
+    color: C.ink1,
+  },
+  chipTextOn: {
+    color: C.inkInverse,
+  },
+  muscleRow: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  musclePill: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    backgroundColor: C.ink1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  musclePillText: {
+    fontSize: 14,
+    color: C.inkInverse,
+  },
+  sectionHeader: {
+    backgroundColor: C.bgCard,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingTop: 16,
+    paddingBottom: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  sectionHeaderNext: {
+    marginTop: 12,
+  },
+  rowCard: {
+    backgroundColor: C.bgCard,
+    paddingHorizontal: 20,
+  },
+  rowCardLast: {
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    paddingBottom: 4,
+  },
+  rowInner: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  rowLink: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  rowName: {
+    fontSize: 16,
+  },
+  rowSub: {
+    fontSize: 13,
+    color: C.ink2,
+  },
+  rowRight: {
+    alignItems: 'flex-end',
+    gap: 2,
+    flexShrink: 0,
+  },
+  rowValue: {
+    fontSize: 16,
+  },
+  rowChange: {
+    fontSize: 13,
+    color: C.ink2,
+  },
+  emptyCard: {
+    backgroundColor: C.bgCard,
+    borderRadius: 30,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+  },
+});
