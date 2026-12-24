@@ -9,6 +9,12 @@ The capability check is complete. Verify each diff, privacy, types, tests and ap
 
 # SlopFit — summary
 
+**2026-12-25 · v4 Strength complete.** All X1–X14 verified. Local workout CSV import, Body and Strength switch, lift charts and search, main lifts and muscle preferences, training load, strength and weight comparisons, lb and large text are in the release. `scripts/done.sh` exited 0 with TypeScript, 316 tests in 37 suites and the Android release build. Evidence in `.verify/v4/done-final.log`.
+
+Release median / slowest in milliseconds on fitness_pixel10 were 1599 / 1728 for import, 75 / 125 for Strength, 94 / 124 for lift detail and 27 / 39 per search letter. All measured runs passed. Startup median was 1169 ms versus 1187 ms before the final optimization.
+
+The final sweep verified 717 workouts, 8,548 sets and 3,973 lift sessions at 82.6 kg. Backup keeps pins and muscle choices. Keep the CSV separately for restoring workouts. The emulator clear removed 12 prior internal backup snapshots, preserved on the host in `.verify/v4/sweep12-protected/internal-auto-backups/`. External backups remain. No open v4 blockers. The written rules take precedence on precision, daily chart sampling and tied bests. See Spec questions for comparison dates and empty imports.
+
 2026-12-21 — D1, F3, A1, S1. Today, Foods, Progress and Me share one dock, consistent headers and persistent tabs. Today and Progress share a daily read that expires on writes and day changes. On fitness_pixel10, switching tabs preserved yesterday, Recipes, the one-month chart and scroll position. Reselecting Progress returned to the top, Android Back returned to Today and + opened search (.verify/tabs-verify.sh, .verify/tabs-scroll.sh). TypeScript, 166 tests and the release build passed (.verify/tabs-clean.log).
 
 2026-12-21 — N5, C3, G4, G11, M1. Today now shares one adjustment across both cards. Change plan defers the decision until the phase save transaction. The log sheet and coach ignore invalid legacy starts consistently. Progress distinguishes a pending handoff from active maintenance, and date previews follow queued phases. Verified with 163 tests, typecheck and release build (.verify/verified-flow.log). On fitness_pixel10 the same day changed from 58 vs 97 to 58 in both places (.verify/flow-before.png, flow-after.png). Progress showed the active Maintain phase (.verify/flow-progress.png). A mocked Change plan press opened the editor without writing (.verify/check-change.cjs). Check-in save and phase boundary coverage is automated rather than a live check-in on the existing emulator plan.
@@ -46,7 +52,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 12. Review the final fitness_pixel10 import, pin, muscle, reimport, backup, clear, restore and reimport sweep after 2e0ef44. Verify real reference numbers at 82.6 kg and original preferences, review saved evidence, rerun types and tests, run scripts/done.sh and record the final summary. Release only your own bound session.
+No remaining v4 work. The final sweep and scripts/done.sh passed. Stop here.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -176,7 +182,7 @@ Package 12. Review the final fitness_pixel10 import, pin, muscle, reimport, back
 - [x] X14 Pounds, large text, accessibility and backup (evidence: 3e8a344 and 408cf86, independent types and 299 tests, .verify/v4/x14-lb-13x-* and x14-correction1-reps-{kg,lb}.png show identical 15/10/5 axis, live Pull Up chart and spoken summary checked. Backup includes only lift preferences from Strength. Before/after DB comparison confirmed all 8,548 sets, 3,973 sessions and 4 original prefs identical.)
 - [x] X13 Release speed and lazy loading (evidence: 2e0ef44, .verify/v4/x13-correction1-*.log release median/slowest ms over five runs each, import 1599/1728, Strength 75/125, lift 94/124, search 27/39 across 25 letters. Startup median 1169 vs 1187 ms. Independent types and 316 tests passed, live 20% dashboard and All 211 workouts checked.)
 
-After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sweep with 82.6 kg before comparison. Run scripts/done.sh.
+Final sweep passed on fitness_pixel10. Import, extra pin, muscle change, reimport, backup, clear, restore and CSV reimport preserved custom preferences without duplicates. Original data and settings restored. Independent comparison confirmed workout rows, sessions, default preferences, 430 food logs and 35 weights. See .verify/v4/sweep12-evidence.md, sweep12-reference-check.txt and sweep12-review.png.
 
 ## Blocked
 
