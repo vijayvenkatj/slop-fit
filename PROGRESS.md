@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-X5 correction 1. Review the DeepSeek changes after 336b0da to use LiftSession counts for training load and handle inherited exercise names. Rerun npx tsc --noEmit and npx jest --ci including the local reference comparisons before ticking X5 and starting X1–X3. Initial independent check passed 205 tests (.verify/v4/x5-check.log).
+Package 3 (X1–X3). Review the DeepSeek migration and import diff after 623d5ee. Rerun typecheck and Jest, inspect fitness_pixel10 and compare the preview, wrong-file and fewer-workout screenshots against their boards. Verify cancellation, replacement, persistence and privacy before ticking X1–X3. Package 4 connects the import route to the Strength switch.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -162,7 +162,7 @@ X5 correction 1. Review the DeepSeek changes after 336b0da to use LiftSession co
 
 ## v4 strength
 - [x] X4 CSV parsing, lift kinds and set scores (evidence: 883a149 and 8742552, strength.test.ts including real-file counts, kinds and scores, zero added weight and malformed month. Independent typecheck and 181 tests passed in .verify/v4/x4-verified.log)
-- [ ] X5 Comparisons, groups, headline, line, new bests, load and sentence
+- [x] X5 Comparisons, groups, headline, line, new bests, load and sentence (evidence: 336b0da and 623d5ee, strength-x5.test.ts compared 139 lifts, 22 records, lines and session-based totals to data.json at 82.6 kg. Independent typecheck and 207 tests passed in .verify/v4/x5-verified.log. See Spec questions for rounding, sampling and order.)
 - [ ] X1 File picker and import preview
 - [ ] X2 Atomic replacement and fewer-workout confirmation
 - [ ] X3 Storage and lift sessions
