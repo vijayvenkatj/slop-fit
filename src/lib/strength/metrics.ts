@@ -135,12 +135,13 @@ function upperBound(sessions: readonly LiftSession[], date: string): number {
   return lo;
 }
 
-/** Best score in (day - 90 days, day]; ties go to the most recent session. Sorted input. */
-export function bestOf90AtSorted(
+/** Best score in (fromDate, day] when fromDate is day - 90 days. Sorted input. */
+export function bestOf90AtSortedFromDate(
   sortedSessions: readonly LiftSession[],
   day: string,
+  fromDate: string,
 ): LiftSession | null {
-  const from = upperBound(sortedSessions, addDaysKey(day, -BEST_WINDOW_DAYS));
+  const from = upperBound(sortedSessions, fromDate);
   const to = upperBound(sortedSessions, day);
   let best: LiftSession | null = null;
   for (let i = from; i < to; i++) {
@@ -154,6 +155,14 @@ export function bestOf90AtSorted(
     }
   }
   return best;
+}
+
+/** Best score in (day - 90 days, day]; ties go to the most recent session. Sorted input. */
+export function bestOf90AtSorted(
+  sortedSessions: readonly LiftSession[],
+  day: string,
+): LiftSession | null {
+  return bestOf90AtSortedFromDate(sortedSessions, day, addDaysKey(day, -BEST_WINDOW_DAYS));
 }
 
 /** Best of 90 days at a day: highest score with date after day - 90 days, up to day. */
@@ -191,11 +200,10 @@ export function first90Days(sessions: readonly LiftSession[]): LiftSession | nul
   return first90DaysSorted(sortLiftSessions(sessions));
 }
 
-/** The session where the final all-time best was first reached by beating an earlier result. */
-export function bestEverFirstReached(
-  sessions: readonly LiftSession[],
+/** The session where the final all-time best was first reached by beating an earlier result. Sorted input. */
+export function bestEverFirstReachedSorted(
+  sorted: readonly LiftSession[],
 ): LiftSession | null {
-  const sorted = sortLiftSessions(sessions);
   let best: number | null = null;
   let reached: LiftSession | null = null;
   for (const session of sorted) {
@@ -211,6 +219,13 @@ export function bestEverFirstReached(
     }
   }
   return reached;
+}
+
+/** The session where the final all-time best was first reached by beating an earlier result. */
+export function bestEverFirstReached(
+  sessions: readonly LiftSession[],
+): LiftSession | null {
+  return bestEverFirstReachedSorted(sortLiftSessions(sessions));
 }
 
 export function classifyStrengthChange(change: number): LiftChangeDirection {
@@ -243,14 +258,14 @@ export function isAtBestEver(now: LiftSession | null, ever: LiftSession | null):
   return Math.abs((now.score as number) - (ever.score as number)) <= SCORE_EPS;
 }
 
-export function evaluateLiftWithMode(
-  sessions: readonly LiftSession[],
+/** Same as evaluateLiftWithMode with already-sorted sessions. */
+export function evaluateLiftSortedWithMode(
+  sorted: readonly LiftSession[],
   kind: LiftKind,
   muscle: string,
   anchor: string,
   mode: StrengthComparisonMode,
 ): LiftMetrics | null {
-  const sorted = sortLiftSessions(sessions);
   if (sorted.length === 0) return null;
   const now = bestOf90AtSorted(sorted, anchor);
   const yearAgo = bestOf90AtSorted(sorted, addDaysKey(anchor, -YEAR_DAYS));
@@ -303,6 +318,16 @@ export function evaluateLiftWithMode(
     first90,
     atBestEver: isAtBestEver(now, ever),
   };
+}
+
+export function evaluateLiftWithMode(
+  sessions: readonly LiftSession[],
+  kind: LiftKind,
+  muscle: string,
+  anchor: string,
+  mode: StrengthComparisonMode,
+): LiftMetrics | null {
+  return evaluateLiftSortedWithMode(sortLiftSessions(sessions), kind, muscle, anchor, mode);
 }
 
 export function evaluateLift(
@@ -390,7 +415,7 @@ function compareNewBests(
  * Lifts with 5+ workouts whose best ever was first reached in the last 90 days
  * by beating an earlier result. Ordered by date desc, main lifts, then workouts.
  */
-export function findNewBests(
+function findNewBestsSorted(
   sessionsByExercise: ReadonlyMap<string, readonly LiftSession[]>,
   mainLifts: readonly string[],
   anchor: string,
@@ -400,7 +425,7 @@ export function findNewBests(
   const rows: NewBest[] = [];
   for (const [exercise, sessions] of sessionsByExercise) {
     if (sessions.length < 5) continue;
-    const reached = bestEverFirstReached(sessions);
+    const reached = bestEverFirstReachedSorted(sessions);
     if (!reached) continue;
     if (!(reached.date > fromDate && reached.date <= anchor)) continue;
     rows.push({
@@ -419,6 +444,18 @@ export function findNewBests(
   }
   rows.sort((a, b) => compareNewBests(a, b, mainIndex));
   return rows;
+}
+
+export function findNewBests(
+  sessionsByExercise: ReadonlyMap<string, readonly LiftSession[]>,
+  mainLifts: readonly string[],
+  anchor: string,
+): NewBest[] {
+  const sorted = new Map<string, readonly LiftSession[]>();
+  for (const [exercise, sessions] of sessionsByExercise) {
+    sorted.set(exercise, sortLiftSessions(sessions));
+  }
+  return findNewBestsSorted(sorted, mainLifts, anchor);
 }
 
 export interface StrengthAnalysisOptions {
@@ -441,6 +478,8 @@ export interface StrengthAnalysis {
   headlineLifts: string[];
   headline: number | null;
   newBests: NewBest[];
+  /** Sorted sessions per counted exercise, reused by the screens. */
+  sessionsByExercise: Map<string, LiftSession[]>;
 }
 
 export function resolvedMuscleOverrides(
@@ -486,7 +525,7 @@ export function analyzeStrength(
   if (anchor !== null) {
     const exercises = Object.keys(summary.kinds).sort(compareText);
     for (const exercise of exercises) {
-      const metrics = evaluateLiftWithMode(
+      const metrics = evaluateLiftSortedWithMode(
         sessionsByExercise.get(exercise) ?? [],
         summary.kinds[exercise],
         muscleForExercise(exercise, overrides),
@@ -510,7 +549,8 @@ export function analyzeStrength(
     mainLifts,
     headlineLifts: selectedHeadline.map((lift) => lift.exercise),
     headline,
-    newBests: anchor === null ? [] : findNewBests(sessionsByExercise, mainLifts, anchor),
+    newBests: anchor === null ? [] : findNewBestsSorted(sessionsByExercise, mainLifts, anchor),
+    sessionsByExercise,
   };
 }
 

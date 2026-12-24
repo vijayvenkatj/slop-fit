@@ -7,6 +7,57 @@ import { toggleLiftPin } from '@/db/strength';
 import { notifyStrengthDataChanged } from '@/state/strengthEvents';
 import { useToast } from '@/state/Toast';
 
+const PinGlyph = React.memo(function PinGlyph({
+  pinned,
+  row,
+  fg,
+  innerSize,
+}: {
+  pinned: boolean;
+  row: boolean;
+  fg: string;
+  innerSize: number;
+}) {
+  if (row && !pinned) {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 24 24" aria-hidden>
+        <Path
+          d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"
+          fill="none"
+          stroke={fg}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.circle,
+        row && {
+          width: innerSize,
+          height: innerSize,
+          borderRadius: innerSize / 2,
+          backgroundColor: pinned ? C.ink1 : 'transparent',
+        },
+      ]}
+    >
+      <Svg width={row ? 16 : 20} height={row ? 16 : 20} viewBox="0 0 24 24" aria-hidden>
+        <Path
+          d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"
+          fill={pinned ? C.inkInverse : 'none'}
+          stroke={fg}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
+  );
+});
+
 /** X8/X9 reusable persisted main-lift pin toggle with H5 and the 6-lift cap. */
 export function PinButton({
   exercise,
@@ -67,31 +118,16 @@ export function PinButton({
           borderRadius: size / 2,
           backgroundColor: row ? 'transparent' : pinned ? C.ink1 : C.bgCard,
         },
+        row && styles.rowButton,
         pressed && { opacity: 0.86 },
       ]}
     >
-      <View
-        style={[
-          styles.circle,
-          row && {
-            width: innerSize,
-            height: innerSize,
-            borderRadius: innerSize / 2,
-            backgroundColor: pinned ? C.ink1 : 'transparent',
-          },
-        ]}
-      >
-        <Svg width={row ? 16 : 20} height={row ? 16 : 20} viewBox="0 0 24 24" aria-hidden>
-          <Path
-            d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"
-            fill={pinned ? C.inkInverse : 'none'}
-            stroke={fg}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      </View>
+      <PinGlyph
+        pinned={pinned}
+        row={row}
+        fg={fg}
+        innerSize={innerSize}
+      />
     </Pressable>
   );
 }
@@ -102,6 +138,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     flexShrink: 0,
+  },
+  rowButton: {
+    marginRight: -8,
   },
   circle: {
     alignItems: 'center',

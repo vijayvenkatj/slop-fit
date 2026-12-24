@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -14,10 +14,20 @@ import { BackButton } from '@/components/Buttons';
 import { PinButton } from '@/components/PinButton';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
-import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
+import {
+  loadStrengthScreenData,
+  loadStrengthScreenDataSync,
+  type StrengthScreenData,
+} from '@/db/strength';
 import { onStrengthDataChanged } from '@/state/strengthEvents';
 import { useSettings } from '@/state/Settings';
 import * as haptics from '@/lib/haptics';
+import {
+  afterRenderedFrame,
+  beginPerf,
+  logPerfSince,
+  perfNow,
+} from '@/lib/perf';
 import {
   buildAllLifts,
   filterAllLifts,
@@ -46,20 +56,19 @@ const EMPTY_COUNTS: AllLiftsGroupCounts = {
   stopped: 0,
 };
 
-type LiftListItem =
-  | {
-      key: string;
-      kind: 'header';
-      title: string;
-      right: string | null;
-      first: boolean;
-    }
-  | {
-      key: string;
-      kind: 'row';
-      row: AllLiftsRow;
-      last: boolean;
-    };
+interface LiftSectionHeader {
+  title: string;
+  right: string | null;
+  first: boolean;
+}
+
+interface LiftListItem {
+  /** Index slot key: rows recycle their native views when the filter changes. */
+  key: string;
+  row: AllLiftsRow;
+  last: boolean;
+  header: LiftSectionHeader | null;
+}
 
 const LiftRow = React.memo(function LiftRow({
   row,
@@ -80,23 +89,27 @@ const LiftRow = React.memo(function LiftRow({
           onPress={() => onOpen(row)}
           style={({ pressed }) => [styles.rowLink, pressed && { opacity: 0.6 }]}
         >
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={styles.rowName}>{row.name}</Text>
+          <Text style={styles.rowName} numberOfLines={2}>
+            {row.name}
+            {'\n'}
             <Text style={styles.rowSub}>{row.subtitle}</Text>
-          </View>
-          <View style={styles.rowRight}>
-            {row.scoreText ? <Text style={styles.rowValue}>{row.scoreText}</Text> : null}
+          </Text>
+          <Text
+            style={[
+              styles.rowRight,
+              !row.scoreText && styles.rowRightSingle,
+            ]}
+          >
+            {row.scoreText ? `${row.scoreText}\n` : ''}
             <Text style={styles.rowChange}>{row.changeText}</Text>
-          </View>
+          </Text>
         </Pressable>
-        <View style={{ marginRight: -8 }}>
-          <PinButton
-            exercise={row.exercise}
-            pinned={row.pinned}
-            variant="row"
-            accessibilityLabel={row.pinAria}
-          />
-        </View>
+        <PinButton
+          exercise={row.exercise}
+          pinned={row.pinned}
+          variant="row"
+          accessibilityLabel={row.pinAria}
+        />
       </View>
     </View>
   );
@@ -110,10 +123,19 @@ export default function AllLiftsScreen() {
   const routeMuscle =
     typeof rawMuscle === 'string' && rawMuscle.trim() ? rawMuscle.trim() : null;
 
-  const [data, setData] = useState<StrengthScreenData | null>(null);
+  const [data, setData] = useState<StrengthScreenData | null>(() => {
+    try {
+      return loadStrengthScreenDataSync();
+    } catch {
+      return null;
+    }
+  });
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<AllLiftsGroup>('all');
   const [muscleFilter, setMuscleFilter] = useState<string | null>(routeMuscle);
+  const pendingSearchRef = useRef<{ text: string; startedAt: number } | null>(null);
+  const initialLoadedRef = useRef(data !== null);
+  const firstFocusRef = useRef(true);
 
   useEffect(() => {
     setMuscleFilter(routeMuscle);
@@ -125,13 +147,20 @@ export default function AllLiftsScreen() {
       let revision = 0;
       const load = () => {
         const request = ++revision;
-        loadStrengthScreenData()
-          .then((next) => {
-            if (alive && request === revision) setData(next);
-          })
-          .catch(() => {});
+        try {
+          setData(loadStrengthScreenDataSync());
+        } catch {
+          loadStrengthScreenData()
+            .then((next) => {
+              if (alive && request === revision) setData(next);
+            })
+            .catch(() => {});
+        }
       };
-      load();
+      if (!(firstFocusRef.current && initialLoadedRef.current)) {
+        load();
+      }
+      firstFocusRef.current = false;
       const unsubscribe = onStrengthDataChanged(load);
       return () => {
         alive = false;
@@ -160,45 +189,56 @@ export default function AllLiftsScreen() {
     });
   }, [model, query, group, muscleFilter]);
 
+  useEffect(() => {
+    const pending = pendingSearchRef.current;
+    if (!pending || pending.text !== query || !filtered || !model) return;
+    return afterRenderedFrame(() => {
+      if (pendingSearchRef.current !== pending) return;
+      pendingSearchRef.current = null;
+      logPerfSince('search', pending.startedAt);
+    });
+  }, [query, filtered, model]);
+
+  const changeQuery = useCallback((text: string) => {
+    pendingSearchRef.current = { text, startedAt: perfNow() };
+    setQuery(text);
+  }, []);
+
   const listItems = useMemo<LiftListItem[]>(() => {
     if (!filtered || !model) return [];
     const pinned = filtered.rows.filter((row) => row.pinned);
     const other = filtered.rows.filter((row) => !row.pinned);
     const items: LiftListItem[] = [];
-    if (pinned.length > 0) {
+    pinned.forEach((row, index) => {
       items.push({
-        key: 'header-main',
-        kind: 'header',
-        title: 'Main lifts',
-        right: `${model.pinnedCount} of ${model.maxPinned}`,
-        first: true,
+        key: `slot-${items.length}`,
+        row,
+        last: index === pinned.length - 1,
+        header:
+          index === 0
+            ? {
+                title: 'Main lifts',
+                right: `${model.pinnedCount} of ${model.maxPinned}`,
+                first: true,
+              }
+            : null,
       });
-      pinned.forEach((row, index) => {
-        items.push({
-          key: `main-${row.exercise}`,
-          kind: 'row',
-          row,
-          last: index === pinned.length - 1,
-        });
-      });
-    }
-    if (other.length > 0) {
+    });
+    other.forEach((row, index) => {
       items.push({
-        key: 'header-other',
-        kind: 'header',
-        title: 'Everything else',
-        right: null,
-        first: pinned.length === 0,
+        key: `slot-${items.length}`,
+        row,
+        last: index === other.length - 1,
+        header:
+          index === 0
+            ? {
+                title: 'Everything else',
+                right: null,
+                first: pinned.length === 0,
+              }
+            : null,
       });
-      other.forEach((row, index) => {
-        items.push({
-          key: `other-${row.exercise}`,
-          kind: 'row',
-          row,
-          last: index === other.length - 1,
-        });
-      });
-    }
+    });
     return items;
   }, [filtered, model]);
 
@@ -208,6 +248,7 @@ export default function AllLiftsScreen() {
   }, []);
 
   const openLift = useCallback((row: AllLiftsRow) => {
+    beginPerf('lift_open');
     haptics.tap();
     router.push(liftDetailRoute(row.exercise) as never);
   }, []);
@@ -219,24 +260,25 @@ export default function AllLiftsScreen() {
   }, []);
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<LiftListItem>) => {
-      if (item.kind === 'header') {
-        return (
+    ({ item }: ListRenderItemInfo<LiftListItem>) => (
+      <>
+        {item.header ? (
           <View
+            key="header"
             style={[
               styles.sectionHeader,
-              !item.first && styles.sectionHeaderNext,
+              !item.header.first && styles.sectionHeaderNext,
             ]}
           >
-            <Text style={{ fontSize: 18 }}>{item.title}</Text>
-            {item.right ? (
-              <Text style={{ fontSize: 13, color: C.ink2 }}>{item.right}</Text>
+            <Text style={{ fontSize: 18 }}>{item.header.title}</Text>
+            {item.header.right ? (
+              <Text style={{ fontSize: 13, color: C.ink2 }}>{item.header.right}</Text>
             ) : null}
           </View>
-        );
-      }
-      return <LiftRow row={item.row} last={item.last} onOpen={openLift} />;
-    },
+        ) : null}
+        <LiftRow key="row" row={item.row} last={item.last} onOpen={openLift} />
+      </>
+    ),
     [openLift],
   );
 
@@ -270,9 +312,9 @@ export default function AllLiftsScreen() {
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        initialNumToRender={14}
-        maxToRenderPerBatch={12}
-        windowSize={7}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={2}
         contentContainerStyle={[
           styles.content,
           {
@@ -294,7 +336,7 @@ export default function AllLiftsScreen() {
               <TextInput
                 accessibilityLabel="Search lifts"
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={changeQuery}
                 placeholder={`Search ${formatCount(counts.all)} lifts`}
                 placeholderTextColor={C.placeholder}
                 maxFontSizeMultiplier={1.3}
@@ -498,23 +540,31 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowName: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 16,
+    lineHeight: 20,
   },
   rowSub: {
     fontSize: 13,
     color: C.ink2,
+    lineHeight: 17,
   },
   rowRight: {
-    alignItems: 'flex-end',
-    gap: 2,
+    fontSize: 16,
+    lineHeight: 20,
+    textAlign: 'right',
     flexShrink: 0,
   },
-  rowValue: {
-    fontSize: 16,
+  rowRightSingle: {
+    fontSize: 13,
+    lineHeight: 17,
+    color: C.ink2,
   },
   rowChange: {
     fontSize: 13,
     color: C.ink2,
+    lineHeight: 17,
   },
   emptyCard: {
     backgroundColor: C.bgCard,

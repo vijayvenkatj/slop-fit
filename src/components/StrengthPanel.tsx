@@ -1,14 +1,24 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { C } from '@/theme';
 import { formatDateWithYear, todayKey } from '@/lib/dates';
 import * as haptics from '@/lib/haptics';
+import {
+  afterRenderedFrame,
+  beginPerf,
+  finishPerf,
+  hasPendingPerf,
+} from '@/lib/perf';
 import { PrimaryButton } from './Buttons';
 import { TickBar } from './TickBar';
 import { Icon, Text } from './ui';
-import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
+import {
+  loadStrengthScreenData,
+  loadStrengthScreenDataSync,
+  type StrengthScreenData,
+} from '@/db/strength';
 import { onStrengthDataChanged } from '@/state/strengthEvents';
 import { useSettings } from '@/state/Settings';
 import {
@@ -145,15 +155,17 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
           accessibilityLabel={row.aria}
           android_ripple={{ color: C.rippleDark }}
           onPress={() => {
+            beginPerf('lift_open');
             haptics.tap();
             router.push(liftDetailRoute(row.exercise) as never);
           }}
           style={({ pressed }) => [styles.mainRow, pressed && { opacity: 0.6 }]}
         >
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={{ fontSize: 17 }}>{row.name}</Text>
-            <Text style={{ fontSize: 13, color: C.ink2 }}>{row.bestSet}</Text>
-          </View>
+          <Text style={styles.mainName} numberOfLines={2}>
+            {row.name}
+            {'\n'}
+            <Text style={styles.mainBest}>{row.bestSet}</Text>
+          </Text>
           <Svg width={84} height={36} viewBox="0 0 84 36" style={{ flexShrink: 0 }}>
             {row.spark.path ? (
               <Path
@@ -169,12 +181,11 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
               <Circle cx={row.spark.end.x} cy={row.spark.end.y} r={4} fill={C.ember} />
             ) : null}
           </Svg>
-          <View style={{ minWidth: 78, alignItems: 'flex-end', gap: 3 }}>
-            <Text style={{ fontSize: 17, textAlign: 'right' }}>{row.scoreText}</Text>
-            <Text style={{ fontSize: 13, color: C.ink2, textAlign: 'right' }}>
-              {row.changeText}
-            </Text>
-          </View>
+          <Text style={styles.mainRight}>
+            {row.scoreText}
+            {row.changeText ? `\n` : ''}
+            <Text style={styles.mainChange}>{row.changeText}</Text>
+          </Text>
         </Pressable>
       ))}
       {overview.comparison === 'waiting' && overview.firstComparisonDate ? (
@@ -208,16 +219,18 @@ function NewBestsCard({ overview }: { overview: StrengthOverview }) {
           accessibilityLabel={row.aria}
           android_ripple={{ color: C.rippleDark }}
           onPress={() => {
+            beginPerf('lift_open');
             haptics.tap();
             router.push(liftDetailRoute(row.exercise) as never);
           }}
           style={({ pressed }) => [styles.bestRow, pressed && { opacity: 0.6 }]}
         >
           <View style={styles.bestDot} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 16 }}>{row.name}</Text>
-            <Text style={{ fontSize: 13, color: C.ink2 }}>{row.detail}</Text>
-          </View>
+          <Text style={styles.bestName} numberOfLines={2}>
+            {row.name}
+            {'\n'}
+            <Text style={styles.bestDetail}>{row.detail}</Text>
+          </Text>
           <Text style={{ fontSize: 16 }}>{row.value}</Text>
         </Pressable>
       ))}
@@ -286,10 +299,11 @@ function TrainingLoadCard({ overview }: { overview: StrengthOverview }) {
         pressed && { opacity: 0.86 },
       ]}
     >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 17 }}>Training load</Text>
-        <Text style={{ fontSize: 13, color: C.ink2 }}>Working sets, average of 12 weeks</Text>
-      </View>
+      <Text style={styles.loadText}>
+        Training load
+        {'\n'}
+        <Text style={styles.loadSub}>Working sets, average of 12 weeks</Text>
+      </Text>
       <Text style={{ fontSize: 17 }}>
         {overview.trainingLoadAverage}{' '}
         <Text style={{ fontSize: 13, color: C.ink2 }}>a week</Text>
@@ -324,29 +338,71 @@ export function StrengthPanel({
 }: {
   onLoaded: (hasWorkouts: boolean) => void;
 }) {
-  const [data, setData] = useState<StrengthScreenData | null>(null);
+  const [data, setData] = useState<StrengthScreenData | null>(() => {
+    try {
+      return loadStrengthScreenDataSync();
+    } catch {
+      return null;
+    }
+  });
   const { weightUnit } = useSettings();
+  const focusedRef = useRef(false);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const cancelFinishRef = useRef<(() => void) | null>(null);
+  const initialLoadedRef = useRef(data !== null);
+  const firstFocusRef = useRef(true);
+
+  const scheduleFinish = useCallback(() => {
+    if (!focusedRef.current || !dataRef.current) return;
+    if (!hasPendingPerf('import') && !hasPendingPerf('strength_open')) return;
+    cancelFinishRef.current?.();
+    cancelFinishRef.current = afterRenderedFrame(() => {
+      cancelFinishRef.current = null;
+      if (!focusedRef.current) return;
+      finishPerf('import');
+      finishPerf('strength_open');
+    });
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      focusedRef.current = true;
       const load = () => {
-        loadStrengthScreenData()
-          .then((next) => {
-            if (!alive) return;
-            setData(next);
-            onLoaded(next.workoutCount > 0);
-          })
-          .catch(() => {});
+        try {
+          const next = loadStrengthScreenDataSync();
+          setData(next);
+        } catch {
+          loadStrengthScreenData()
+            .then((next) => {
+              if (alive) setData(next);
+            })
+            .catch(() => {});
+        }
       };
-      load();
+      const skippedLoad = firstFocusRef.current && initialLoadedRef.current;
+      if (!skippedLoad) load();
+      firstFocusRef.current = false;
+      if (skippedLoad) scheduleFinish();
       const unsubscribe = onStrengthDataChanged(load);
       return () => {
         alive = false;
+        focusedRef.current = false;
+        cancelFinishRef.current?.();
+        cancelFinishRef.current = null;
         unsubscribe();
       };
-    }, [onLoaded]),
+    }, [scheduleFinish]),
   );
+
+  useLayoutEffect(() => {
+    if (data) onLoaded(data.workoutCount > 0);
+  }, [data, onLoaded]);
+
+  useEffect(() => {
+    scheduleFinish();
+  }, [data, scheduleFinish]);
 
   const today = todayKey();
   const overview = useMemo(() => {
@@ -441,6 +497,29 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: C.line,
   },
+  mainName: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 17,
+    lineHeight: 21,
+  },
+  mainBest: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: C.ink2,
+  },
+  mainRight: {
+    minWidth: 78,
+    flexShrink: 0,
+    fontSize: 17,
+    lineHeight: 21,
+    textAlign: 'right',
+  },
+  mainChange: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: C.ink2,
+  },
   firstCompareRow: {
     borderTopWidth: 1,
     borderTopColor: C.line,
@@ -479,6 +558,17 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: C.line,
   },
+  bestName: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 16,
+    lineHeight: 20,
+  },
+  bestDetail: {
+    fontSize: 13,
+    lineHeight: 17,
+    color: C.ink2,
+  },
   bestDot: {
     width: 8,
     height: 8,
@@ -504,6 +594,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     overflow: 'hidden',
+  },
+  loadText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 17,
+    lineHeight: 21,
+  },
+  loadSub: {
+    fontSize: 13,
+    lineHeight: 17,
+    color: C.ink2,
   },
   freshText: {
     fontSize: 13,

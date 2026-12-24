@@ -1,6 +1,8 @@
-import { addDaysKey } from '../dates';
+import { addDaysKey, dateKey, parseDateKey } from '../dates';
 import {
+  BEST_WINDOW_DAYS,
   bestOf90AtSorted,
+  bestOf90AtSortedFromDate,
   first90DaysSorted,
   median,
   sortLiftSessions,
@@ -80,6 +82,28 @@ export function lineValueOnDate(
   return line[lo - 1].value;
 }
 
+/** Daily best of 90 days for one lift over [start, end], compressed to corners. Sorted input. */
+export function liftStrengthLineSorted(
+  sorted: readonly LiftSession[],
+  start: string,
+  end: string,
+): StrengthLinePoint[] {
+  if (start > end) return [];
+  const daily: StrengthLinePoint[] = [];
+  const cursorDate = parseDateKey(start);
+  const windowDate = parseDateKey(start);
+  windowDate.setDate(windowDate.getDate() - BEST_WINDOW_DAYS);
+  while (true) {
+    const cursor = dateKey(cursorDate);
+    if (cursor > end) break;
+    const best = bestOf90AtSortedFromDate(sorted, cursor, dateKey(windowDate));
+    daily.push({ date: cursor, value: best ? (best.score as number) : null });
+    cursorDate.setDate(cursorDate.getDate() + 1);
+    windowDate.setDate(windowDate.getDate() + 1);
+  }
+  return compressStrengthLine(daily);
+}
+
 /** Daily best of 90 days for one lift over [start, end], compressed to corners. */
 export function liftStrengthLine(
   sessions: readonly LiftSession[],
@@ -87,15 +111,7 @@ export function liftStrengthLine(
   end: string,
 ): StrengthLinePoint[] {
   if (start > end) return [];
-  const sorted = sortLiftSessions(sessions);
-  const daily: StrengthLinePoint[] = [];
-  let cursor = start;
-  while (cursor <= end) {
-    const best = bestOf90AtSorted(sorted, cursor);
-    daily.push({ date: cursor, value: best ? (best.score as number) : null });
-    cursor = addDaysKey(cursor, 1);
-  }
-  return compressStrengthLine(daily);
+  return liftStrengthLineSorted(sortLiftSessions(sessions), start, end);
 }
 
 function firstAllLiftsDaySorted(
@@ -109,18 +125,24 @@ function firstAllLiftsDaySorted(
     const first = list[0].date;
     if (start === null || first < start) start = first;
   }
-  if (start === null) return null;
-  let cursor = start;
-  while (cursor <= anchor) {
+  if (start === null || start > anchor) return null;
+  const cursorDate = parseDateKey(start);
+  const windowDate = parseDateKey(start);
+  windowDate.setDate(windowDate.getDate() - BEST_WINDOW_DAYS);
+  while (true) {
+    const cursor = dateKey(cursorDate);
+    if (cursor > anchor) break;
+    const windowStart = dateKey(windowDate);
     let allHaveBest = true;
     for (const list of sortedLists) {
-      if (!bestOf90AtSorted(list, cursor)) {
+      if (!bestOf90AtSortedFromDate(list, cursor, windowStart)) {
         allHaveBest = false;
         break;
       }
     }
     if (allHaveBest) return cursor;
-    cursor = addDaysKey(cursor, 1);
+    cursorDate.setDate(cursorDate.getDate() + 1);
+    windowDate.setDate(windowDate.getDate() + 1);
   }
   return null;
 }
@@ -142,6 +164,8 @@ export interface StrengthIndexLineOptions {
   headlineLifts: readonly string[];
   range: StrengthRange;
   anchor: string;
+  /** Internal fast path: each exercise list is already sorted. */
+  assumeSorted?: boolean;
 }
 
 /**
@@ -150,10 +174,13 @@ export interface StrengthIndexLineOptions {
  * All starts on the first day every headline lift has a value. Gaps stay null.
  */
 export function strengthIndexLine(options: StrengthIndexLineOptions): StrengthLinePoint[] {
-  const { sessionsByExercise, headlineLifts, range, anchor } = options;
+  const { sessionsByExercise, headlineLifts, range, anchor, assumeSorted } = options;
   const names = uniqueNames(headlineLifts);
   if (names.length === 0) return [];
-  const sortedLists = names.map((name) => sortLiftSessions(sessionsByExercise.get(name) ?? []));
+  const sortedLists = names.map((name) => {
+    const list = sessionsByExercise.get(name) ?? [];
+    return assumeSorted ? list : sortLiftSessions(list);
+  });
   if (sortedLists.some((list) => list.length === 0)) return [];
 
   let start: string | null;
@@ -166,8 +193,13 @@ export function strengthIndexLine(options: StrengthIndexLineOptions): StrengthLi
 
   const baselines = sortedLists.map((list) => bestOf90AtSorted(list, start));
   const daily: StrengthLinePoint[] = [];
-  let cursor = start;
-  while (cursor <= anchor) {
+  const cursorDate = parseDateKey(start);
+  const windowDate = parseDateKey(start);
+  windowDate.setDate(windowDate.getDate() - BEST_WINDOW_DAYS);
+  while (true) {
+    const cursor = dateKey(cursorDate);
+    if (cursor > anchor) break;
+    const windowStart = dateKey(windowDate);
     let values: number[] | null = [];
     for (let i = 0; i < sortedLists.length; i++) {
       const baseline = baselines[i];
@@ -175,7 +207,7 @@ export function strengthIndexLine(options: StrengthIndexLineOptions): StrengthLi
         values = null;
         break;
       }
-      const current = bestOf90AtSorted(sortedLists[i], cursor);
+      const current = bestOf90AtSortedFromDate(sortedLists[i], cursor, windowStart);
       if (!current) {
         values = null;
         break;
@@ -186,7 +218,8 @@ export function strengthIndexLine(options: StrengthIndexLineOptions): StrengthLi
     }
     const value = values === null ? null : median(values);
     daily.push({ date: cursor, value });
-    cursor = addDaysKey(cursor, 1);
+    cursorDate.setDate(cursorDate.getDate() + 1);
+    windowDate.setDate(windowDate.getDate() + 1);
   }
   return compressStrengthLine(daily);
 }
@@ -195,6 +228,8 @@ export interface StrengthStartLineOptions {
   sessionsByExercise: ReadonlyMap<string, readonly LiftSession[]>;
   headlineLifts: readonly string[];
   anchor: string;
+  /** Internal fast path: each exercise list is already sorted. */
+  assumeSorted?: boolean;
 }
 
 /**
@@ -203,10 +238,13 @@ export interface StrengthStartLineOptions {
  * first 90-day best, minus 1. Starts on the first day all lifts have a value.
  */
 export function strengthStartLine(options: StrengthStartLineOptions): StrengthLinePoint[] {
-  const { sessionsByExercise, headlineLifts, anchor } = options;
+  const { sessionsByExercise, headlineLifts, anchor, assumeSorted } = options;
   const names = uniqueNames(headlineLifts);
   if (names.length === 0) return [];
-  const sortedLists = names.map((name) => sortLiftSessions(sessionsByExercise.get(name) ?? []));
+  const sortedLists = names.map((name) => {
+    const list = sessionsByExercise.get(name) ?? [];
+    return assumeSorted ? list : sortLiftSessions(list);
+  });
   if (sortedLists.some((list) => list.length === 0)) return [];
   const baselines = sortedLists.map((list) => {
     const first = first90DaysSorted(list);
@@ -219,11 +257,16 @@ export function strengthStartLine(options: StrengthStartLineOptions): StrengthLi
   const start = firstAllLiftsDaySorted(sortedLists, anchor);
   if (start === null || start > anchor) return [];
   const daily: StrengthLinePoint[] = [];
-  let cursor = start;
-  while (cursor <= anchor) {
+  const cursorDate = parseDateKey(start);
+  const windowDate = parseDateKey(start);
+  windowDate.setDate(windowDate.getDate() - BEST_WINDOW_DAYS);
+  while (true) {
+    const cursor = dateKey(cursorDate);
+    if (cursor > anchor) break;
+    const windowStart = dateKey(windowDate);
     let values: number[] | null = [];
     for (let i = 0; i < sortedLists.length; i++) {
-      const current = bestOf90AtSorted(sortedLists[i], cursor);
+      const current = bestOf90AtSortedFromDate(sortedLists[i], cursor, windowStart);
       const score = current?.score;
       if (score === null || score === undefined || !Number.isFinite(score) || score <= 0) {
         values = null;
@@ -233,7 +276,8 @@ export function strengthStartLine(options: StrengthStartLineOptions): StrengthLi
     }
     const value = values === null ? null : median(values);
     daily.push({ date: cursor, value });
-    cursor = addDaysKey(cursor, 1);
+    cursorDate.setDate(cursorDate.getDate() + 1);
+    windowDate.setDate(windowDate.getDate() + 1);
   }
   return compressStrengthLine(daily);
 }

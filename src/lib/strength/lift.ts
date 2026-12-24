@@ -7,10 +7,10 @@ import {
   parseDateKey,
 } from '../dates';
 import { formatCount } from './import';
-import { liftStrengthLine, rangeStartDate } from './line';
+import { liftStrengthLineSorted, rangeStartDate } from './line';
 import {
-  bestEver,
-  bestOf90At,
+  bestEverSorted,
+  bestOf90AtSorted,
   classifyStrengthChange,
   comparisonModeFor,
   earliestWorkoutDate,
@@ -552,7 +552,7 @@ export function buildLiftChart(input: LiftChartInput): LiftChartModel | null {
     input.range === 'All' ? sorted[0].date : rangeStartDate(end, input.range);
   if (rawStart === null || rawStart > end) return null;
   const start = rawStart;
-  const line = liftStrengthLine(input.sessions, start, end);
+  const line = liftStrengthLineSorted(sorted, start, end);
   const dotsSessions = sorted.filter((session) => {
     if (session.date < start || session.date > end) return false;
     return session.score !== null && Number.isFinite(session.score) && session.score > 0;
@@ -600,8 +600,13 @@ export function buildLiftChart(input: LiftChartInput): LiftChartModel | null {
     y: yFor(session.score as number),
     session,
   }));
+  // One filled circle per workout: same 6 px dot, far cheaper to draw than
+  // hundreds of zero-length round-capped strokes on first paint.
   const dotsPath = dots
-    .map((dot) => `M${dot.x.toFixed(1)} ${dot.y.toFixed(1)}h0`)
+    .map(
+      (dot) =>
+        `M${(dot.x - 3).toFixed(1)} ${dot.y.toFixed(1)}a3 3 0 1 0 6 0a3 3 0 1 0-6 0`,
+    )
     .join('');
 
   const gridValues: number[] = [];
@@ -619,8 +624,8 @@ export function buildLiftChart(input: LiftChartInput): LiftChartModel | null {
     };
   });
 
-  const ever = bestEver(input.sessions);
-  const now = bestOf90At(input.sessions, end);
+  const ever = bestEverSorted(sorted);
+  const now = bestOf90AtSorted(sorted, end);
   let bestEverDot: LiftChartModel['bestEver'] = null;
   if (
     ever &&

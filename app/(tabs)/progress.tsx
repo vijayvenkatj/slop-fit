@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Segmented } from '@/components/Segmented';
 import { StrengthPanel } from '@/components/StrengthPanel';
+import { hasSavedStrengthWorkoutsSync } from '@/db/strength';
 import { tabStyles } from '@/components/tabStyles';
 import { TickBar } from '@/components/TickBar';
 import { Sparkline } from '@/components/Sparkline';
@@ -16,6 +17,7 @@ import { useSettings } from '@/state/Settings';
 import { onDataChanged } from '@/state/dataEvents';
 import { loadTabCoachSnapshot } from '@/state/tabSnapshotCache';
 import * as haptics from '@/lib/haptics';
+import { beginPerf } from '@/lib/perf';
 import {
   dailyKcalTrend,
   daysOnTarget,
@@ -47,6 +49,14 @@ function initialProgressSide(): ProgressSide {
     return getSettingSync(PROGRESS_SIDE_KEY, 'body') === 'strength' ? 'strength' : 'body';
   } catch {
     return 'body';
+  }
+}
+
+function peekStrengthWorkouts(): boolean {
+  try {
+    return hasSavedStrengthWorkoutsSync();
+  } catch {
+    return false;
   }
 }
 
@@ -512,7 +522,9 @@ export default function ProgressScreen() {
   const [snapshot, setSnapshot] = useState<CoachSnapshot | null>(null);
   const [showAllGaps, setShowAllGaps] = useState(false);
   const [side, setSide] = useState<ProgressSide>(initialProgressSide);
-  const [strengthHasWorkouts, setStrengthHasWorkouts] = useState<boolean | null>(null);
+  const [strengthHasWorkouts, setStrengthHasWorkouts] = useState<boolean | null>(() =>
+    side === 'strength' ? peekStrengthWorkouts() : null,
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -725,6 +737,10 @@ export default function ProgressScreen() {
           fontSize={15}
           accessibilityLabel="Progress section"
           onChange={(next) => {
+            if (next === 'strength') {
+              beginPerf('strength_open');
+              setStrengthHasWorkouts(peekStrengthWorkouts());
+            }
             setSide(next);
             setSetting(PROGRESS_SIDE_KEY, next).catch(() => {});
           }}

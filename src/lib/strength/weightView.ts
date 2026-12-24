@@ -15,7 +15,6 @@ import {
   comparisonModeFor,
   earliestWorkoutDate,
   firstComparisonDate,
-  groupLiftSessions,
   type LiftMetrics,
 } from './metrics';
 import {
@@ -418,19 +417,20 @@ export function buildStrengthWeightView(
     prefs: input.prefs,
     firstWorkout,
   });
-  const sessionsByExercise = groupLiftSessions(summary.sessions);
+  const sessionsByExercise = analysis.sessionsByExercise;
   const headlineLifts = analysis.headlineLifts;
   const firstCompare = firstWorkout ? firstComparisonDate(firstWorkout) : null;
   const line =
     headlineLifts.length === 0 || comparison === 'waiting'
       ? []
       : comparison === 'start' && range === '1Y'
-        ? strengthStartLine({ sessionsByExercise, headlineLifts, anchor })
+        ? strengthStartLine({ sessionsByExercise, headlineLifts, anchor, assumeSorted: true })
         : strengthIndexLine({
             sessionsByExercise,
             headlineLifts,
             range,
             anchor,
+            assumeSorted: true,
           });
 
   const rangeLowerBound = rangeStartDate(anchor, range);

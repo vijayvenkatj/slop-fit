@@ -29,6 +29,7 @@ import {
   strengthHeaderIndex,
 } from '@/lib/strength/parse';
 import { ImportCancelledError } from '@/lib/strength/store';
+import { beginPerf, cancelPerf } from '@/lib/perf';
 import type { SkippedStrengthRow, WorkoutSet } from '@/lib/strength/types';
 import { listSavedWorkoutKeys, replaceWorkoutData } from '@/db/strength';
 import { notifyStrengthDataChanged } from '@/state/strengthEvents';
@@ -272,6 +273,7 @@ export default function ImportWorkoutsScreen() {
 
   const startImport = async () => {
     if (!parsed || parsed.sets.length === 0 || !file || !analysis || busy) return;
+    beginPerf('import');
     const base: 'preview' | 'fewer' = phase === 'fewer' ? 'fewer' : 'preview';
     const runId = ++runIdRef.current;
     cancelRef.current = false;
@@ -303,10 +305,12 @@ export default function ImportWorkoutsScreen() {
     } catch (err) {
       if (runIdRef.current !== runId || !aliveRef.current) return;
       if (err instanceof ImportCancelledError) {
+        cancelPerf('import');
         if (leaveOnCancelRef.current) leaveAfterCancel();
         else setPhase(base);
         return;
       }
+      cancelPerf('import');
       haptics.reject();
       showToast({ message: 'Could not save workouts. Nothing changed.' });
       setPhase(base);

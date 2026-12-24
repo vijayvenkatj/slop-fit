@@ -9,8 +9,18 @@ import { PinButton } from '@/components/PinButton';
 import { Segmented } from '@/components/Segmented';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
-import { loadLiftDetailData, setLiftMuscle, type LiftDetailData } from '@/db/strength';
+import {
+  loadLiftDetailData,
+  loadLiftDetailDataSync,
+  setLiftMuscle,
+  type LiftDetailData,
+} from '@/db/strength';
 import * as haptics from '@/lib/haptics';
+import {
+  afterRenderedFrame,
+  finishPerf,
+  hasPendingPerf,
+} from '@/lib/perf';
 import {
   buildLiftChart,
   buildLiftDetail,
@@ -41,10 +51,17 @@ function WorkoutRow({ row, first }: { row: LiftWorkoutRow; first?: boolean }) {
       style={[styles.workoutRow, first && { borderTopWidth: 0 }]}
     >
       <Text style={styles.workoutDate}>{row.dateLabel}</Text>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={styles.workoutSets}>{row.setsText}</Text>
-        {row.notesText ? <Text style={styles.workoutNotes}>{row.notesText}</Text> : null}
-      </View>
+      <Text style={[styles.workoutSets, { flex: 1, minWidth: 0 }]}>
+        {row.setsText}
+        {row.notesText ? (
+          <Text
+            style={[
+              styles.workoutNotes,
+              row.notesText.includes('\n') && { lineHeight: 19 },
+            ]}
+          >{`\n${row.notesText}`}</Text>
+        ) : null}
+      </Text>
       {row.labelsText ? <Text style={styles.workoutRight}>{row.labelsText}</Text> : null}
     </View>
   );
@@ -139,10 +156,7 @@ function LiftChart({
         ))}
         <Path
           d={model.dotsPath}
-          fill="none"
-          stroke={C.dockIdle}
-          strokeWidth={6}
-          strokeLinecap="round"
+          fill={C.dockIdle}
         />
         <Path
           d={model.path}
@@ -201,18 +215,12 @@ function LiftChart({
 function LegendRow() {
   return (
     <View style={styles.legend}>
-      <View style={styles.legendItem}>
-        <View style={styles.legendDot} />
-        <Text style={styles.legendText}>One workout</Text>
-      </View>
-      <View style={styles.legendItem}>
-        <View style={styles.legendLine} />
-        <Text style={styles.legendText}>Best of 90 days</Text>
-      </View>
-      <View style={styles.legendItem}>
-        <View style={styles.legendEmber} />
-        <Text style={styles.legendText}>Best ever</Text>
-      </View>
+      <View style={styles.legendDot} />
+      <Text style={[styles.legendText, { marginRight: 8 }]}>One workout</Text>
+      <View style={styles.legendLine} />
+      <Text style={[styles.legendText, { marginRight: 8 }]}>Best of 90 days</Text>
+      <View style={styles.legendEmber} />
+      <Text style={styles.legendText}>Best ever</Text>
     </View>
   );
 }
@@ -225,28 +233,71 @@ export default function LiftDetailScreen() {
   const exercise = rawExercise ? String(rawExercise) : '';
   const showAll = params.all === '1';
 
-  const [data, setData] = useState<LiftDetailData | null>(null);
+  const [data, setData] = useState<LiftDetailData | null>(() => {
+    if (!exercise) return null;
+    try {
+      return loadLiftDetailDataSync(exercise);
+    } catch {
+      return null;
+    }
+  });
   const [range, setRange] = useState<StrengthRange>('1Y');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const focusedRef = useRef(false);
+  const initialLoadedRef = useRef(data !== null);
+  const firstFocusRef = useRef(true);
+  const loadedExerciseRef = useRef(exercise);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const detailRef = useRef<ReturnType<typeof buildLiftDetail> | null>(null);
+  const cancelFinishRef = useRef<(() => void) | null>(null);
+
+  const scheduleFinish = useCallback(() => {
+    if (!focusedRef.current || !dataRef.current || !detailRef.current) return;
+    if (!hasPendingPerf('lift_open')) return;
+    cancelFinishRef.current?.();
+    cancelFinishRef.current = afterRenderedFrame(() => {
+      cancelFinishRef.current = null;
+      if (focusedRef.current) finishPerf('lift_open');
+    });
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      focusedRef.current = true;
       if (!exercise) {
         setData(null);
         return () => {
           alive = false;
+          focusedRef.current = false;
         };
       }
-      loadLiftDetailData(exercise)
-        .then((next) => {
-          if (alive) setData(next);
-        })
-        .catch(() => {});
+      const load = () => {
+        try {
+          const next = loadLiftDetailDataSync(exercise);
+          setData(next);
+        } catch {
+          loadLiftDetailData(exercise)
+            .then((next) => {
+              if (alive) setData(next);
+            })
+            .catch(() => {});
+        }
+      };
+      const sameExercise = loadedExerciseRef.current === exercise;
+      const skippedLoad = firstFocusRef.current && initialLoadedRef.current && sameExercise;
+      if (!skippedLoad) load();
+      else scheduleFinish();
+      loadedExerciseRef.current = exercise;
+      firstFocusRef.current = false;
       return () => {
         alive = false;
+        focusedRef.current = false;
+        cancelFinishRef.current?.();
+        cancelFinishRef.current = null;
       };
-    }, [exercise]),
+    }, [exercise, scheduleFinish]),
   );
 
   const detail = useMemo(() => {
@@ -261,6 +312,7 @@ export default function LiftDetailScreen() {
       unit: weightUnit,
     });
   }, [data, weightUnit]);
+  detailRef.current = detail;
 
   const chart = useMemo(() => {
     if (!data || !detail || !detail.anchor) return null;
@@ -274,6 +326,10 @@ export default function LiftDetailScreen() {
       unit: weightUnit,
     });
   }, [data, detail, range, weightUnit]);
+
+  useEffect(() => {
+    scheduleFinish();
+  }, [data, detail, scheduleFinish]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -455,12 +511,12 @@ export default function LiftDetailScreen() {
                   accessibilityLabel={tile.aria}
                   style={styles.tile}
                 >
-                  <Text style={styles.tileLabel}>{tile.label}</Text>
-                  <Text style={styles.tileValue}>
-                    {tile.weightText}
-                    <Text style={styles.tileUnit}>{` ${weightUnit}`}</Text>
+                  <Text style={styles.tileText}>
+                    <Text style={styles.tileLabel}>{`${tile.label}\n`}</Text>
+                    <Text style={styles.tileValue}>{tile.weightText}</Text>
+                    <Text style={styles.tileUnit}>{` ${weightUnit}\n`}</Text>
+                    <Text style={styles.tileDate}>{tile.dateText}</Text>
                   </Text>
-                  <Text style={styles.tileDate}>{tile.dateText}</Text>
                 </View>
               ))}
             </View>
@@ -641,13 +697,9 @@ const styles = StyleSheet.create({
   },
   legend: {
     flexDirection: 'row',
-    gap: 14,
-    flexWrap: 'wrap',
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   legendDot: {
     width: 6,
@@ -690,12 +742,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     gap: 2,
   },
+  tileText: {
+    fontSize: 13,
+    color: C.ink2,
+  },
   tileLabel: {
     fontSize: 13,
+    lineHeight: 17,
     color: C.ink2,
   },
   tileValue: {
     fontSize: 19,
+    lineHeight: 24,
   },
   tileUnit: {
     fontSize: 12,
@@ -703,6 +761,7 @@ const styles = StyleSheet.create({
   },
   tileDate: {
     fontSize: 12,
+    lineHeight: 16,
     color: C.ink2,
   },
   workoutsCard: {
@@ -731,7 +790,7 @@ const styles = StyleSheet.create({
   },
   workoutNotes: {
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 21,
     color: C.ink2,
   },
   workoutRight: {

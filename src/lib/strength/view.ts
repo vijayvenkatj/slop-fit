@@ -9,7 +9,7 @@ import {
 import { kgToDisplay, type WeightDisplayUnit } from '../weight';
 import { formatCount } from './import';
 import {
-  liftStrengthLine,
+  liftStrengthLineSorted,
   rangeStartDate,
   strengthIndexLine,
   strengthStartLine,
@@ -20,7 +20,6 @@ import {
   bestOf90AtSorted,
   earliestWorkoutDate,
   firstComparisonDate,
-  groupLiftSessions,
   type LiftMetrics,
   type NewBest,
 } from './metrics';
@@ -52,7 +51,7 @@ export function summarizeStoredSessions(
       configurable: true,
     });
   }
-  return { kinds, sessions: sessions.slice() };
+  return { kinds, sessions: sessions as LiftSession[] };
 }
 
 export function splitExerciseName(exercise: string): {
@@ -499,7 +498,7 @@ export function buildStrengthOverview(
   const comparison = analysis.comparison;
   const unit = options.unit ?? input.unit ?? 'kg';
   const firstCompare = analysis.firstComparisonDate;
-  const sessionsByExercise = groupLiftSessions(summary.sessions);
+  const sessionsByExercise = analysis.sessionsByExercise;
 
   const liftByName = new Map(analysis.lifts.map((lift) => [lift.exercise, lift]));
   const mainRows: StrengthMainRow[] = [];
@@ -511,7 +510,7 @@ export function buildStrengthOverview(
       comparison === 'year'
         ? (rangeStartDate(anchor, '1Y') as string)
         : (sessions[0]?.date ?? anchor);
-    const line = liftStrengthLine(sessions, lineStart, anchor);
+    const line = liftStrengthLineSorted(sessions, lineStart, anchor);
     const spark = buildSparklineModel(line, lineStart, anchor);
     const { name } = splitExerciseName(lift.exercise);
     const stopped = lift.status === 'stopped';
@@ -575,6 +574,7 @@ export function buildStrengthOverview(
           headlineLifts: analysis.headlineLifts,
           range: '1Y',
           anchor,
+          assumeSorted: true,
         })
       : [];
   const startLine =
@@ -583,6 +583,7 @@ export function buildStrengthOverview(
           sessionsByExercise,
           headlineLifts: analysis.headlineLifts,
           anchor,
+          assumeSorted: true,
         })
       : [];
   const chartLine = comparison === 'start' ? startLine : yearLine;
