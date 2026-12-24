@@ -243,10 +243,18 @@ function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
 
 function TrainingLoadCard({ overview }: { overview: StrengthOverview }) {
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel={overview.trainingLoadAria}
-      style={styles.loadCard}
+      android_ripple={{ color: C.rippleDark }}
+      onPress={() => {
+        haptics.tap();
+        router.push('/training-load' as never);
+      }}
+      style={({ pressed }) => [
+        styles.loadCard,
+        pressed && { opacity: 0.86 },
+      ]}
     >
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 17 }}>Training load</Text>
@@ -257,7 +265,7 @@ function TrainingLoadCard({ overview }: { overview: StrengthOverview }) {
         <Text style={{ fontSize: 13, color: C.ink2 }}>a week</Text>
       </Text>
       <Icon name="chevronRight" size={18} color={C.ink1} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -458,6 +466,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    overflow: 'hidden',
   },
   freshText: {
     fontSize: 13,
