@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 4 (X6, X7). Review DeepSeek's Progress switch and Strength dashboard changes after 7746735. Independently verify Body behavior, lazy loading, persisted side, import return and real numbers on fitness_pixel10 against v4-strength, then run types and Jest before X8. Release only your own bound agent-device session after review.
+Package 5 X8. Review DeepSeek's Lift detail changes after d8732db. Verify dashboard entry, ranges, dragging, pin and muscle edits, workouts and both boards on fitness_pixel10. Run types and Jest before X9. Connect X7 cards as X8, X9, X11, X10 land and verify all four routes before ticking X7. Close only your own bound agent-device session after checks.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -166,8 +166,8 @@ Package 4 (X6, X7). Review DeepSeek's Progress switch and Strength dashboard cha
 - [x] X1 File picker and import preview (evidence: 8512c6e, 223 tests and types passed, .verify/v4/correction1-preview-smaller.png, correction1-wrong-file.png, correction1-real-preview.png and live skipped rows on fitness_pixel10.)
 - [x] X2 Atomic replacement and fewer-workout confirmation (evidence: 7746735, 224 tests and types passed, strength-store.test.ts empty guard and rollback. Independent fitness_pixel10 captures .verify/v4/correction2/{invalid,header,valid,fewer,returned}.png show empty imports blocked and Back restored valid preview without writing.)
 - [x] X3 Storage and lift sessions (evidence: d29eb56 migration 5, strength-store.test.ts, .verify/v4/db-after-real1 and db-after-real2 each contained 717 workouts, 8,548 sets, 3,973 sessions and 4 prefs at 82.6 kg. Read/save cancel snapshots preserved 5 sets, 3 sessions and 4 prefs.)
-- [ ] X6 Body and Strength switch
-- [ ] X7 Strength overview
+- [x] X6 Body and Strength switch (evidence: d8732db, 234 tests and typecheck passed, .verify/v4/review-body.png and review-strength.png on fitness_pixel10, persisted Strength on reopen, H2 constant=26 in package4-evidence.txt.)
+- [ ] X7 Strength overview (layout verified in .verify/v4/review-strength.png and review-lower.png, 20% headline, 22 new bests, 17 of 25 up, 30 per week and 717 workouts. Pending links to X8, X9, X11 and X10.)
 - [ ] X8 Lift detail
 - [ ] X9 All lifts
 - [ ] X11 Training load
