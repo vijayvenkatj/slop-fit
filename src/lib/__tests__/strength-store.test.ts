@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATION_1, MIGRATION_3, MIGRATION_4, MIGRATION_5 } from '../../db/migrations';
 import {
+  EmptyStrengthImportError,
   ImportCancelledError,
   replaceStrengthData,
   type StrengthDatabase,
@@ -241,6 +242,32 @@ describe('v4 migration and storage (X3)', () => {
 
     const prefsAfter = env.raw.prepare('SELECT * FROM lift_prefs ORDER BY exercise').all();
     expect(prefsAfter).toEqual(prefsBefore);
+  });
+
+  it('rejects empty input before touching the database', async () => {
+    const env = migrated();
+    await replaceStrengthData(env.db, [makeSet()]);
+    expect(count(env.raw, 'workout_sets')).toBe(1);
+    expect(count(env.raw, 'lift_sessions')).toBe(1);
+
+    let reads = 0;
+    let transactions = 0;
+    const guarded: StrengthDatabase = {
+      async getFirstAsync<T>(source: string, ...params: StrengthSqlValue[]) {
+        reads += 1;
+        return env.db.getFirstAsync<T>(source, ...params);
+      },
+      async withExclusiveTransactionAsync(task) {
+        transactions += 1;
+        return env.db.withExclusiveTransactionAsync(task);
+      },
+    };
+
+    await expect(replaceStrengthData(guarded, [])).rejects.toBeInstanceOf(EmptyStrengthImportError);
+    expect(reads).toBe(0);
+    expect(transactions).toBe(0);
+    expect(count(env.raw, 'workout_sets')).toBe(1);
+    expect(count(env.raw, 'lift_sessions')).toBe(1);
   });
 
   it('rolls back partial writes when cancelled or when a later batch fails', async () => {

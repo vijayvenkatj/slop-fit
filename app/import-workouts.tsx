@@ -270,7 +270,7 @@ export default function ImportWorkoutsScreen() {
   };
 
   const startImport = async () => {
-    if (!parsed || !file || !analysis || busy) return;
+    if (!parsed || parsed.sets.length === 0 || !file || !analysis || busy) return;
     const base: 'preview' | 'fewer' = phase === 'fewer' ? 'fewer' : 'preview';
     const runId = ++runIdRef.current;
     cancelRef.current = false;
@@ -354,6 +354,13 @@ export default function ImportWorkoutsScreen() {
       );
     }
     if (phase === 'error') {
+      return (
+        <View style={styles.footer}>
+          <PrimaryButton label="Choose another file" onPress={() => chooseFile()} />
+        </View>
+      );
+    }
+    if (analysis && analysis.preview.workoutCount === 0) {
       return (
         <View style={styles.footer}>
           <PrimaryButton label="Choose another file" onPress={() => chooseFile()} />
@@ -533,6 +540,13 @@ export default function ImportWorkoutsScreen() {
                 <Text style={styles.rowValue}>{formatCount(preview.skippedCount)}</Text>
               </View>
             </View>
+
+            {preview.workoutCount === 0 ? (
+              <View style={styles.fewerCard}>
+                <Text style={styles.fewerTitle}>No usable workouts</Text>
+                <Text style={styles.fewerBody}>Nothing in SlopFit has changed.</Text>
+              </View>
+            ) : null}
 
             {newWorkouts.length > 0 ? (
               <View style={styles.newCard}>

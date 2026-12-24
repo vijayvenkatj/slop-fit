@@ -20,6 +20,13 @@ export class ImportCancelledError extends Error {
   }
 }
 
+export class EmptyStrengthImportError extends Error {
+  constructor() {
+    super('No usable workouts to import');
+    this.name = 'EmptyStrengthImportError';
+  }
+}
+
 export interface ReplaceStrengthProgress {
   setsWritten: number;
   totalSets: number;
@@ -97,6 +104,7 @@ export async function replaceStrengthData(
   sets: readonly WorkoutSet[],
   options: ReplaceStrengthOptions = {},
 ): Promise<ReplaceStrengthResult> {
+  if (sets.length === 0) throw new EmptyStrengthImportError();
   const weight = await db.getFirstAsync<{ kg: number }>('SELECT kg FROM weights ORDER BY date DESC LIMIT 1');
   const storedKg = weight && typeof weight.kg === 'number' && Number.isFinite(weight.kg) ? weight.kg : null;
   const bodyKg = storedKg ?? DEFAULT_BODY_KG;
