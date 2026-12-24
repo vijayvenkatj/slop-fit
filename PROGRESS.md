@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 11 X13. Review release performance changes after 408cf86. Check five runs per action on fitness_pixel10 against the real file, median and slowest, startup and Body isolation. Repeat types and tests before the final v4 bug sweep.
+Package 11 X13 correction 1 after fa67fdb. Review and remeasure release outliers before the final sweep. Independent types and 307 tests passed. Live dashboard 20% and Bench 91 kg verified. In .verify/v4/x13-final-*.log median/slowest ms are import 1616/1817, switch 136/253, lift 115/158 and search 24/73. Two switches, one lift and two letters missed thresholds. Confirm startup comparison, use consistent first-frame timing and retain raw samples. Release only your own bound session.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
