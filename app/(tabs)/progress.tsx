@@ -4,6 +4,8 @@ import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useScrollToTop, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { Segmented } from '@/components/Segmented';
+import { StrengthPanel } from '@/components/StrengthPanel';
 import { tabStyles } from '@/components/tabStyles';
 import { TickBar } from '@/components/TickBar';
 import { Sparkline } from '@/components/Sparkline';
@@ -31,6 +33,22 @@ import type { CoachSnapshot, GoalSnapshot } from '@/db/coach';
 import type { AdherenceWeek, BodyRow, StepChartData } from '@/lib/coach/metrics';
 import { goalSummary } from '@/lib/coach/goalSummary';
 import { formatNumberGroup } from '@/lib/coach/words';
+import { getSettingSync, setSetting } from '@/db/repo';
+
+type ProgressSide = 'body' | 'strength';
+const PROGRESS_SIDE_KEY = 'progressSide';
+const PROGRESS_SIDE_OPTIONS: { label: string; value: ProgressSide }[] = [
+  { label: 'Body', value: 'body' },
+  { label: 'Strength', value: 'strength' },
+];
+
+function initialProgressSide(): ProgressSide {
+  try {
+    return getSettingSync(PROGRESS_SIDE_KEY, 'body') === 'strength' ? 'strength' : 'body';
+  } catch {
+    return 'body';
+  }
+}
 
 function kgText(kg: number, unit: 'kg' | 'lb', decimals = 1): string {
   return kgToDisplay(kg, unit).toFixed(decimals);
@@ -493,9 +511,12 @@ export default function ProgressScreen() {
   const [range, setRange] = useState<WeightRange>('30');
   const [snapshot, setSnapshot] = useState<CoachSnapshot | null>(null);
   const [showAllGaps, setShowAllGaps] = useState(false);
+  const [side, setSide] = useState<ProgressSide>(initialProgressSide);
+  const [strengthHasWorkouts, setStrengthHasWorkouts] = useState<boolean | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      if (side !== 'body') return;
       let revision = 0;
       const refresh = () => {
         const request = ++revision;
@@ -513,7 +534,7 @@ export default function ProgressScreen() {
         unsubscribe();
         foreground.remove();
       };
-    }, []),
+    }, [side]),
   );
 
   const logs = snapshot?.logs ?? [];
@@ -664,21 +685,53 @@ export default function ProgressScreen() {
       >
         <View style={styles.headerRow}>
           <Text style={tabStyles.title}>Progress</Text>
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel="Log weight"
-            scaleTo={0.94}
-            onPress={() => {
-              haptics.tap();
-              router.push('/weight');
-            }}
-            style={styles.logWeightBtn}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '500', color: C.inkInverse }}>Log weight</Text>
-          </ScalePressable>
+          {side === 'body' ? (
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Log weight"
+              scaleTo={0.94}
+              onPress={() => {
+                haptics.tap();
+                router.push('/weight');
+              }}
+              style={styles.logWeightBtn}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '500', color: C.inkInverse }}>
+                Log weight
+              </Text>
+            </ScalePressable>
+          ) : strengthHasWorkouts === true ? (
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Import CSV"
+              scaleTo={0.94}
+              onPress={() => {
+                haptics.tap();
+                router.push('/import-workouts');
+              }}
+              style={styles.logWeightBtn}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '500', color: C.inkInverse }}>
+                Import CSV
+              </Text>
+            </ScalePressable>
+          ) : null}
         </View>
 
-        {!snapshot ? null : (
+        <Segmented
+          options={PROGRESS_SIDE_OPTIONS}
+          value={side}
+          height={48}
+          fontSize={15}
+          accessibilityLabel="Progress section"
+          onChange={(next) => {
+            setSide(next);
+            setSetting(PROGRESS_SIDE_KEY, next).catch(() => {});
+          }}
+        />
+
+        {side === 'body' ? (
+          !snapshot ? null : (
           <>
             <GoalCard
               snapshot={snapshot}
@@ -1082,6 +1135,9 @@ export default function ProgressScreen() {
               )}
             </View>
           </>
+          )
+        ) : (
+          <StrengthPanel onLoaded={setStrengthHasWorkouts} />
         )}
       </ScrollView>
     </View>

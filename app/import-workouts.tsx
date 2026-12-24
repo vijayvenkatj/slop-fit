@@ -31,6 +31,7 @@ import {
 import { ImportCancelledError } from '@/lib/strength/store';
 import type { SkippedStrengthRow, WorkoutSet } from '@/lib/strength/types';
 import { listSavedWorkoutKeys, replaceWorkoutData } from '@/db/strength';
+import { notifyStrengthDataChanged } from '@/state/strengthEvents';
 
 type Phase = 'idle' | 'reading' | 'error' | 'preview' | 'fewer' | 'saving';
 
@@ -296,6 +297,7 @@ export default function ImportWorkoutsScreen() {
         },
       });
       if (runIdRef.current !== runId || !aliveRef.current) return;
+      notifyStrengthDataChanged();
       haptics.confirm();
       leaveToCaller();
     } catch (err) {

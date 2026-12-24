@@ -1,0 +1,457 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import { C } from '@/theme';
+import { todayKey } from '@/lib/dates';
+import * as haptics from '@/lib/haptics';
+import { PrimaryButton } from './Buttons';
+import { TickBar } from './TickBar';
+import { Icon, Text } from './ui';
+import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
+import { onStrengthDataChanged } from '@/state/strengthEvents';
+import {
+  buildStrengthOverview,
+  type StrengthOverview,
+} from '@/lib/strength/view';
+
+const EMPTY_PREVIEW_ROWS = [
+  { title: 'Main lifts', subtitle: 'How strong you are now, and a year ago' },
+  { title: 'Strength and weight', subtitle: 'What happens to your lifts as your weight changes' },
+  { title: 'Training load', subtitle: 'Working sets a week, by muscle' },
+];
+
+function EmptyStrength() {
+  return (
+    <>
+      <View style={[styles.card, styles.emptyCard]}>
+        <Text style={styles.emptyTitle}>See how your strength changes</Text>
+        <Text style={styles.emptyBody}>
+          Export your workouts as a CSV file from your workout app, then open it here. It stays on
+          this phone.
+        </Text>
+        <PrimaryButton
+          label="Choose CSV file"
+          style={{ marginTop: 8 }}
+          onPress={() => router.push('/import-workouts')}
+        />
+      </View>
+      <View style={[styles.card, styles.previewCard]}>
+        {EMPTY_PREVIEW_ROWS.map((row, index) => (
+          <View
+            key={row.title}
+            style={[styles.previewRow, index > 0 && styles.previewDivider]}
+          >
+            <Text style={{ fontSize: 16 }}>{row.title}</Text>
+            <Text style={{ fontSize: 13, color: C.ink2 }}>{row.subtitle}</Text>
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
+function HeadlineCard({ overview }: { overview: StrengthOverview }) {
+  const chart = overview.headlineChart;
+  if (overview.headline === null || !chart) return null;
+  return (
+    <View style={[styles.card, styles.headlineCard]}>
+      <View style={styles.headlineHeader}>
+        <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>Main lifts, together</Text>
+        <Icon name="chevronRight" size={18} color={C.ink1} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <Text style={styles.headlineValue}>{overview.headlineText}</Text>
+        <Text style={{ fontSize: 17 }}>{overview.headlineWord}</Text>
+      </View>
+      <Svg
+        width="100%"
+        height={112}
+        viewBox="0 0 318 112"
+        preserveAspectRatio="xMidYMid meet"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={chart.aria}
+        style={{ marginTop: 6 }}
+      >
+        <Path d={chart.baseline} stroke={C.quiet} strokeWidth={1} strokeDasharray="3 4" />
+        <SvgText x={318} y={chart.zeroLabelY} textAnchor="end" fontSize={11} fill={C.ink2}>
+          0%
+        </SvgText>
+        <SvgText x={318} y={chart.topLabelY} textAnchor="end" fontSize={11} fill={C.ink2}>
+          {chart.topLabel}
+        </SvgText>
+        {chart.path ? (
+          <Path
+            d={chart.path}
+            fill="none"
+            stroke={C.ink1}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+        <SvgText x={0} y={110} fontSize={11} fill={C.ink2}>
+          {chart.leftLabel}
+        </SvgText>
+        <SvgText x={286} y={110} textAnchor="end" fontSize={11} fill={C.ink2}>
+          {chart.rightLabel}
+        </SvgText>
+      </Svg>
+      <Text style={{ fontSize: 13, color: C.ink2, lineHeight: 19 }}>
+        {overview.headlineCaption}
+      </Text>
+    </View>
+  );
+}
+
+function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
+  return (
+    <View style={[styles.card, styles.mainCard]}>
+      <Text style={{ fontSize: 20 }}>Main lifts</Text>
+      <Text style={styles.mainSubtitle}>Estimated 1-rep max, and the change in a year</Text>
+      {overview.mainRows.map((row) => (
+        <View
+          key={row.exercise}
+          accessible
+          accessibilityLabel={row.aria}
+          style={styles.mainRow}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Text style={{ fontSize: 17 }} numberOfLines={1}>
+              {row.name}
+            </Text>
+            <Text style={{ fontSize: 13, color: C.ink2 }} numberOfLines={1}>
+              {row.bestSet}
+            </Text>
+          </View>
+          <Svg width={84} height={36} viewBox="0 0 84 36" style={{ flexShrink: 0 }}>
+            {row.spark.path ? (
+              <Path
+                d={row.spark.path}
+                fill="none"
+                stroke={C.ink1}
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ) : null}
+            {row.atBestEver && row.spark.end ? (
+              <Circle cx={row.spark.end.x} cy={row.spark.end.y} r={4} fill={C.ember} />
+            ) : null}
+          </Svg>
+          <View style={{ minWidth: 78, alignItems: 'flex-end', gap: 3 }}>
+            <Text style={{ fontSize: 17 }} numberOfLines={1}>
+              {row.scoreText}
+            </Text>
+            <Text style={{ fontSize: 13, color: C.ink2 }} numberOfLines={1}>
+              {row.changeText}
+            </Text>
+          </View>
+        </View>
+      ))}
+      {overview.atBestEver ? (
+        <View style={styles.bestEverLegend}>
+          <View style={styles.bestEverDot} />
+          <Text style={{ fontSize: 13, color: C.ink2 }}>At your best ever right now</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function NewBestsCard({ overview }: { overview: StrengthOverview }) {
+  return (
+    <View style={[styles.card, styles.bestsCard]}>
+      <View style={styles.bestsHeader}>
+        <Text style={{ fontSize: 20 }}>New bests</Text>
+        <Text style={{ fontSize: 14, color: C.ink2 }}>{overview.newBestsCountLabel}</Text>
+      </View>
+      {overview.newBestRows.map((row) => (
+        <View
+          key={`${row.exercise}-${row.date}`}
+          accessible
+          accessibilityLabel={row.aria}
+          style={styles.bestRow}
+        >
+          <View style={styles.bestDot} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 16 }}>{row.name}</Text>
+            <Text style={{ fontSize: 13, color: C.ink2 }}>{row.detail}</Text>
+          </View>
+          <Text style={{ fontSize: 16 }}>{row.value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function AllLiftsCard({ overview }: { overview: StrengthOverview }) {
+  const all = overview.allLifts;
+  return (
+    <View
+      accessible
+      accessibilityLabel={all.aria}
+      style={[styles.card, styles.allLiftsCard]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 20 }}>All lifts</Text>
+        <Icon name="chevronRight" size={18} color={C.ink1} />
+      </View>
+      <Text style={{ fontSize: 15 }}>{all.headline}</Text>
+      <TickBar
+        n={Math.max(2, all.compared)}
+        fraction={all.fraction}
+        width={318}
+        height={28}
+        strokeWidth={4}
+        y1={4}
+        y2={24}
+        accessibilityLabel={all.aria}
+      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <Text style={{ fontSize: 14 }}>{`Up ${all.up}`}</Text>
+        <Text style={{ fontSize: 14 }}>{`Level ${all.level}`}</Text>
+        <Text style={{ fontSize: 14 }}>{`Down ${all.down}`}</Text>
+        <Text style={{ fontSize: 14, color: C.ink2, marginLeft: 'auto' }}>
+          {`New ${all.newCount}`}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function TrainingLoadCard({ overview }: { overview: StrengthOverview }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={overview.trainingLoadAria}
+      style={styles.loadCard}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 17 }}>Training load</Text>
+        <Text style={{ fontSize: 13, color: C.ink2 }}>Working sets, average of 12 weeks</Text>
+      </View>
+      <Text style={{ fontSize: 17 }}>
+        {overview.trainingLoadAverage}{' '}
+        <Text style={{ fontSize: 13, color: C.ink2 }}>a week</Text>
+      </Text>
+      <Icon name="chevronRight" size={18} color={C.ink1} />
+    </View>
+  );
+}
+
+function FreshnessLine({ overview }: { overview: StrengthOverview }) {
+  const { text, isOld } = overview.freshness;
+  if (!isOld) {
+    return <Text style={styles.freshText}>{text}</Text>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={text}
+      onPress={() => {
+        haptics.tap();
+        router.push('/import-workouts');
+      }}
+      style={({ pressed }) => [styles.freshLink, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={styles.freshLinkText}>{text}</Text>
+    </Pressable>
+  );
+}
+
+export function StrengthPanel({
+  onLoaded,
+}: {
+  onLoaded: (hasWorkouts: boolean) => void;
+}) {
+  const [data, setData] = useState<StrengthScreenData | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      const load = () => {
+        loadStrengthScreenData()
+          .then((next) => {
+            if (!alive) return;
+            setData(next);
+            onLoaded(next.workoutCount > 0);
+          })
+          .catch(() => {});
+      };
+      load();
+      const unsubscribe = onStrengthDataChanged(load);
+      return () => {
+        alive = false;
+        unsubscribe();
+      };
+    }, [onLoaded]),
+  );
+
+  const today = todayKey();
+  const overview = useMemo(() => {
+    if (!data || data.workoutCount === 0 || !data.anchor) return null;
+    return buildStrengthOverview(data, { today });
+  }, [data, today]);
+
+  if (!data) return null;
+  if (data.workoutCount === 0 || !overview) return <EmptyStrength />;
+
+  return (
+    <>
+      <HeadlineCard overview={overview} />
+      <MainLiftsCard overview={overview} />
+      <NewBestsCard overview={overview} />
+      <AllLiftsCard overview={overview} />
+      <TrainingLoadCard overview={overview} />
+      <FreshnessLine overview={overview} />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: C.bgCard,
+    borderRadius: 30,
+  },
+  emptyCard: {
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  emptyTitle: {
+    fontSize: 34,
+    fontWeight: '300',
+    letterSpacing: -1,
+    lineHeight: 37,
+  },
+  emptyBody: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: C.ink2,
+  },
+  previewCard: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+  },
+  previewRow: {
+    minHeight: 64,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  previewDivider: {
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  headlineCard: {
+    paddingTop: 18,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    gap: 10,
+  },
+  headlineHeader: {
+    height: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headlineValue: {
+    fontSize: 64,
+    fontWeight: '300',
+    letterSpacing: -2.5,
+    lineHeight: 64,
+  },
+  mainCard: {
+    paddingTop: 18,
+    paddingBottom: 8,
+    paddingHorizontal: 20,
+  },
+  mainSubtitle: {
+    fontSize: 13,
+    color: C.ink2,
+    paddingTop: 3,
+    paddingBottom: 8,
+  },
+  mainRow: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  bestEverLegend: {
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bestEverDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: C.ember,
+  },
+  bestsCard: {
+    paddingTop: 18,
+    paddingBottom: 8,
+    paddingHorizontal: 20,
+  },
+  bestsHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+  },
+  bestRow: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  bestDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: C.ember,
+    flexShrink: 0,
+  },
+  allLiftsCard: {
+    paddingTop: 18,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  loadCard: {
+    minHeight: 72,
+    backgroundColor: C.bgCard,
+    borderRadius: 26,
+    paddingVertical: 12,
+    paddingLeft: 20,
+    paddingRight: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  freshText: {
+    fontSize: 13,
+    color: C.ink2,
+    paddingHorizontal: 8,
+  },
+  freshLink: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+  },
+  freshLinkText: {
+    fontSize: 13,
+    color: C.ink2,
+    textDecorationLine: 'underline',
+  },
+});
