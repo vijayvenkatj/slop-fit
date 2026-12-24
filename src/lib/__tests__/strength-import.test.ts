@@ -6,6 +6,8 @@ import {
   analyzeStrengthImport,
   formatCount,
   formatFileSize,
+  readingProgressFraction,
+  savingProgress,
 } from '../strength/import';
 import { parseStrengthCSV, StrengthCSVStreamParser } from '../strength/parse';
 import type { WorkoutSet } from '../strength/types';
@@ -167,6 +169,103 @@ describe('import preview and fewer-workout comparison (X1/X2)', () => {
     expect(analyzeStrengthImport([], [], ['2026-01-01T08:00']).isFewer).toBe(true);
   });
 
+  it('shows zero usable workouts with skipped details for header-only and all-skipped files', () => {
+    const saved = ['2026-12-23T16:17', '2026-12-22T07:00'];
+    const headerOnly = parseStrengthCSV('start_time,exercise_title,set_type,weight_kg,reps\n');
+    expect(headerOnly.error).toBeUndefined();
+    const headerAnalysis = analyzeStrengthImport(headerOnly.sets, headerOnly.skipped, saved);
+    expect(headerAnalysis.preview).toMatchObject({
+      workoutCount: 0,
+      newWorkoutCount: 0,
+      newWorkouts: [],
+      setCount: 0,
+      exerciseCount: 0,
+      firstDate: null,
+      lastDate: null,
+      skippedCount: 0,
+      skipped: [],
+    });
+    expect(headerAnalysis.incoming.workoutCount).toBe(0);
+    expect(headerAnalysis.removedCount).toBe(2);
+    expect(headerAnalysis.isFewer).toBe(true);
+
+    const allSkippedCSV =
+      'start_time,exercise_title,set_type,weight_kg,reps\n' +
+      '"31 Feb 2025, 09:00",Bench Press (Barbell),normal,60,5\n' +
+      '"24 Dec 2026, 09:00",,normal,60,5\n' +
+      '"24 Dec 2026, 10:00",Demo Push Up,normal,,ten\n';
+    const allSkipped = parseStrengthCSV(allSkippedCSV);
+    expect(allSkipped.error).toBeUndefined();
+    expect(allSkipped.sets).toEqual([]);
+    expect(allSkipped.skipped).toHaveLength(3);
+    const skippedAnalysis = analyzeStrengthImport(allSkipped.sets, allSkipped.skipped, saved);
+    expect(skippedAnalysis.preview).toMatchObject({
+      workoutCount: 0,
+      newWorkoutCount: 0,
+      newWorkouts: [],
+      setCount: 0,
+      exerciseCount: 0,
+      firstDate: null,
+      lastDate: null,
+      skippedCount: 3,
+    });
+    expect(skippedAnalysis.preview.skipped).toEqual([
+      {
+        row: 2,
+        exercise: 'Bench Press (Barbell)',
+        why: 'start_time “31 Feb 2025, 09:00” is not a date',
+      },
+      { row: 3, exercise: '', why: 'exercise_title missing' },
+      { row: 4, exercise: 'Demo Push Up', why: 'reps “ten” is not a number' },
+    ]);
+    expect(skippedAnalysis.removedCount).toBe(2);
+    expect(skippedAnalysis.isFewer).toBe(true);
+
+    const emptySaved = analyzeStrengthImport(headerOnly.sets, headerOnly.skipped, []);
+    expect(emptySaved.isFewer).toBe(false);
+    expect(emptySaved.removedCount).toBe(0);
+  });
+
+  it('keeps full preview details for a smaller file with skipped rows', () => {
+    const csv =
+      'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n' +
+      'Lower,"20 Dec 2026, 08:00","20 Dec 2026, 08:40",Squat (Barbell),0,normal,80,8\n' +
+      'Lower,"20 Dec 2026, 08:00","20 Dec 2026, 08:40",Squat (Barbell),1,normal,80,8\n' +
+      'Bench,"22 Dec 2026, 07:00","22 Dec 2026, 08:00",Bench Press (Barbell),0,normal,60,8\n' +
+      'Bad,"31 Feb 2026, 09:00","31 Feb 2026, 10:00",Bench Press (Barbell),0,normal,60,8\n';
+    const parsed = parseStrengthCSV(csv);
+    expect(parsed.error).toBeUndefined();
+    const saved = ['2026-12-23T16:17', '2026-12-20T08:00', '2026-12-18T08:00'];
+    const analysis = analyzeStrengthImport(parsed.sets, parsed.skipped, saved);
+    expect(analysis.preview).toMatchObject({
+      workoutCount: 2,
+      newWorkoutCount: 1,
+      setCount: 3,
+      exerciseCount: 2,
+      firstDate: '2026-12-20',
+      lastDate: '2026-12-22',
+      skippedCount: 1,
+    });
+    expect(analysis.preview.newWorkouts).toEqual([
+      { workout: '2026-12-22T07:00', date: '2026-12-22', title: 'Bench', sets: 1 },
+    ]);
+    expect(analysis.preview.skipped).toEqual([
+      {
+        row: 5,
+        exercise: 'Bench Press (Barbell)',
+        why: 'start_time “31 Feb 2026, 09:00” is not a date',
+      },
+    ]);
+    expect(analysis.removedCount).toBe(2);
+    expect(analysis.saved).toEqual({ workoutCount: 3, latestDate: '2026-12-23' });
+    expect(analysis.incoming).toEqual({
+      workoutCount: 2,
+      latestDate: '2026-12-22',
+      firstDate: '2026-12-20',
+    });
+    expect(analysis.isFewer).toBe(true);
+  });
+
   it('formats counts, decimal file sizes and dates with years for the boards', () => {
     expect(formatCount(8548)).toBe('8,548');
     expect(formatCount(717)).toBe('717');
@@ -175,6 +274,64 @@ describe('import preview and fewer-workout comparison (X1/X2)', () => {
     expect(formatFileSize(1_250_000)).toBe('1.3 MB');
     expect(formatDateWithYear('2023-05-14')).toBe('14 May 2023');
     expect(formatDateWithYear('2026-12-23')).toBe('23 Dec 2026');
+  });
+});
+
+describe('import progress stays monotonic across stages (X1/X2)', () => {
+  it('hands off from counting bytes to parsing rows without restarting at zero', () => {
+    const fractions = [
+      readingProgressFraction('counting', 0),
+      readingProgressFraction('counting', 0.25),
+      readingProgressFraction('counting', 1),
+      readingProgressFraction('parsing', 0),
+      readingProgressFraction('parsing', 0.5),
+      readingProgressFraction('parsing', 1),
+    ];
+    expect(fractions).toEqual([0, 0.025, 0.1, 0.1, 0.55, 1]);
+    for (let i = 1; i < fractions.length; i++) {
+      expect(fractions[i]).toBeGreaterThanOrEqual(fractions[i - 1]);
+    }
+    expect(readingProgressFraction('parsing', Number.NaN)).toBe(0.1);
+  });
+
+  it('hands off from set inserts to session inserts without dropping', () => {
+    const reports = [
+      { setsWritten: 0, totalSets: 150, sessionsWritten: 0, totalSessions: 2 },
+      { setsWritten: 70, totalSets: 150, sessionsWritten: 0, totalSessions: 2 },
+      { setsWritten: 140, totalSets: 150, sessionsWritten: 0, totalSessions: 2 },
+      { setsWritten: 150, totalSets: 150, sessionsWritten: 0, totalSessions: 2 },
+      { setsWritten: 150, totalSets: 150, sessionsWritten: 1, totalSessions: 2 },
+      { setsWritten: 150, totalSets: 150, sessionsWritten: 2, totalSessions: 2 },
+    ];
+    const results = reports.map((report) => savingProgress(report));
+    const expectedFractions = [0, 0.42, 0.84, 0.9, 0.95, 1];
+    results.forEach((result, index) => {
+      expect(result.fraction).toBeCloseTo(expectedFractions[index], 10);
+    });
+    expect(results[0].label).toBe('Saving 0 of 150 sets');
+    expect(results[5].label).toBe('Saving 150 of 150 sets');
+    for (let i = 1; i < results.length; i++) {
+      expect(results[i].fraction).toBeGreaterThanOrEqual(results[i - 1].fraction);
+    }
+
+    const sessionsOnly = [
+      { setsWritten: 0, totalSets: 0, sessionsWritten: 0, totalSessions: 2 },
+      { setsWritten: 0, totalSets: 0, sessionsWritten: 1, totalSessions: 2 },
+      { setsWritten: 0, totalSets: 0, sessionsWritten: 2, totalSessions: 2 },
+    ].map((report) => savingProgress(report));
+    expect(sessionsOnly.map((r) => r.fraction)).toEqual([0, 0.5, 1]);
+    expect(sessionsOnly[0].label).toBe('Saving…');
+
+    const setsOnly = [
+      { setsWritten: 0, totalSets: 4, sessionsWritten: 0, totalSessions: 0 },
+      { setsWritten: 2, totalSets: 4, sessionsWritten: 0, totalSessions: 0 },
+      { setsWritten: 4, totalSets: 4, sessionsWritten: 0, totalSessions: 0 },
+    ].map((report) => savingProgress(report));
+    expect(setsOnly.map((r) => r.fraction)).toEqual([0, 0.5, 1]);
+    expect(savingProgress({ setsWritten: 0, totalSets: 0, sessionsWritten: 0, totalSessions: 0 })).toEqual({
+      label: 'Saving…',
+      fraction: 1,
+    });
   });
 });
 

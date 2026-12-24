@@ -161,6 +161,57 @@ export function formatCount(value: number): string {
   return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+const READING_COUNT_SHARE = 0.1;
+const SAVING_SETS_SHARE = 0.9;
+
+function clampFraction(value: number): number {
+  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+}
+
+/** Monotonic progress across counting bytes (0-10%) and parsing rows (10-100%). */
+export function readingProgressFraction(stage: 'counting' | 'parsing', fraction: number): number {
+  const clamped = clampFraction(fraction);
+  return stage === 'counting'
+    ? clamped * READING_COUNT_SHARE
+    : READING_COUNT_SHARE + clamped * (1 - READING_COUNT_SHARE);
+}
+
+export interface SavingProgressInput {
+  setsWritten: number;
+  totalSets: number;
+  sessionsWritten: number;
+  totalSessions: number;
+}
+
+/** Monotonic progress across set inserts (0-90%) and session inserts (90-100%). */
+export function savingProgress(input: SavingProgressInput): { label: string; fraction: number } {
+  const totalSets = Math.max(0, input.totalSets);
+  const totalSessions = Math.max(0, input.totalSessions);
+  const setsWritten = Math.max(0, Math.min(totalSets, input.setsWritten));
+  const sessionsWritten = Math.max(0, Math.min(totalSessions, input.sessionsWritten));
+
+  if (totalSets > 0 && totalSessions > 0) {
+    const fraction =
+      setsWritten < totalSets
+        ? SAVING_SETS_SHARE * (setsWritten / totalSets)
+        : SAVING_SETS_SHARE + (1 - SAVING_SETS_SHARE) * (sessionsWritten / totalSessions);
+    return {
+      label: `Saving ${formatCount(setsWritten)} of ${formatCount(totalSets)} sets`,
+      fraction,
+    };
+  }
+  if (totalSets > 0) {
+    return {
+      label: `Saving ${formatCount(setsWritten)} of ${formatCount(totalSets)} sets`,
+      fraction: setsWritten / totalSets,
+    };
+  }
+  if (totalSessions > 0) {
+    return { label: 'Saving…', fraction: sessionsWritten / totalSessions };
+  }
+  return { label: 'Saving…', fraction: 1 };
+}
+
 /** Board file sizes are decimal KB (944 KB for 943,782 bytes). */
 export function formatFileSize(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '';

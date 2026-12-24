@@ -19,6 +19,8 @@ import {
   analyzeStrengthImport,
   formatCount,
   formatFileSize,
+  readingProgressFraction,
+  savingProgress,
   type StrengthImportAnalysis,
 } from '@/lib/strength/import';
 import {
@@ -127,7 +129,10 @@ export default function ImportWorkoutsScreen() {
           for (const row of countParser.push(text)) handleCountRow(row.cells);
           setProgress({
             label: 'Reading…',
-            fraction: picked.size > 0 ? Math.min(1, bytesRead / picked.size) : 0,
+            fraction: readingProgressFraction(
+              'counting',
+              picked.size > 0 ? bytesRead / picked.size : 0,
+            ),
           });
         },
         { isCancelled },
@@ -146,7 +151,7 @@ export default function ImportWorkoutsScreen() {
           const done = Math.min(totalRows, parser.rowsParsed);
           setProgress({
             label: `Reading ${formatCount(done)} of ${formatCount(totalRows)} sets`,
-            fraction: totalRows > 0 ? done / totalRows : 1,
+            fraction: readingProgressFraction('parsing', totalRows > 0 ? done / totalRows : 1),
           });
         },
         { isCancelled },
@@ -161,7 +166,7 @@ export default function ImportWorkoutsScreen() {
       const nextAnalysis = analyzeStrengthImport(result.sets, result.skipped, savedKeys);
       setParsed({ sets: result.sets, skipped: result.skipped });
       setAnalysis(nextAnalysis);
-      setPhase(nextAnalysis.isFewer ? 'fewer' : 'preview');
+      setPhase('preview');
     },
     [],
   );
@@ -236,19 +241,29 @@ export default function ImportWorkoutsScreen() {
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (!busy) return false;
-        leaveOnCancelRef.current = true;
-        cancelRef.current = true;
-        return true;
+        if (busy) {
+          leaveOnCancelRef.current = true;
+          cancelRef.current = true;
+          return true;
+        }
+        if (phase === 'fewer') {
+          setPhase('preview');
+          return true;
+        }
+        return false;
       });
       return () => sub.remove();
-    }, [busy]),
+    }, [busy, phase]),
   );
 
   const handleBack = () => {
     if (busy) {
       leaveOnCancelRef.current = true;
       cancelRef.current = true;
+      return;
+    }
+    if (phase === 'fewer') {
+      setPhase('preview');
       return;
     }
     leaveToCaller();
@@ -261,10 +276,14 @@ export default function ImportWorkoutsScreen() {
     cancelRef.current = false;
     leaveOnCancelRef.current = false;
     setSavingBase(base);
-    setProgress({
-      label: `Saving 0 of ${formatCount(parsed.sets.length)} sets`,
-      fraction: 0,
-    });
+    setProgress(
+      savingProgress({
+        setsWritten: 0,
+        totalSets: parsed.sets.length,
+        sessionsWritten: 0,
+        totalSessions: 0,
+      }),
+    );
     setPhase('saving');
 
     try {
@@ -273,22 +292,7 @@ export default function ImportWorkoutsScreen() {
           cancelRef.current || runIdRef.current !== runId || !aliveRef.current,
         onProgress: (p) => {
           if (runIdRef.current !== runId || !aliveRef.current) return;
-          let fraction = 1;
-          let label = `Saving ${formatCount(p.setsWritten)} of ${formatCount(p.totalSets)} sets`;
-          if (p.totalSets > 0) {
-            if (p.setsWritten < p.totalSets) {
-              fraction = p.setsWritten / p.totalSets;
-            } else {
-              const sessionShare = p.totalSessions > 0 ? p.sessionsWritten / p.totalSessions : 1;
-              fraction = 0.98 + 0.02 * sessionShare;
-            }
-          } else if (p.totalSessions > 0) {
-            fraction = p.sessionsWritten / p.totalSessions;
-            label = 'Saving…';
-          } else {
-            fraction = 1;
-          }
-          setProgress({ label, fraction: Math.max(0, Math.min(1, fraction)) });
+          setProgress(savingProgress(p));
         },
       });
       if (runIdRef.current !== runId || !aliveRef.current) return;
@@ -328,28 +332,7 @@ export default function ImportWorkoutsScreen() {
   const newWorkouts = useMemo(() => preview?.newWorkouts ?? [], [preview]);
 
   const footer = (() => {
-    if (phase === 'saving') {
-      return (
-        <View
-          style={styles.progressBox}
-          accessible
-          accessibilityLabel={progress.label}
-        >
-          <Text style={styles.progressLabel} numberOfLines={2}>
-            {progress.label}
-          </Text>
-          <TickBar
-            n={44}
-            fraction={progress.fraction}
-            width={318}
-            height={12}
-            strokeWidth={4}
-            accessibilityLabel={progress.label}
-          />
-        </View>
-      );
-    }
-    if (phase === 'reading') {
+    if (phase === 'saving' || phase === 'reading') {
       return (
         <View
           style={styles.progressBox}
@@ -384,10 +367,7 @@ export default function ImportWorkoutsScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Import anyway"
-            onPress={() => {
-              haptics.tap();
-              startImport();
-            }}
+            onPress={() => startImport()}
             style={({ pressed }) => [styles.ghostButton, pressed && { opacity: 0.6 }]}
           >
             <Text style={styles.ghostLabel}>Import anyway</Text>
@@ -400,7 +380,14 @@ export default function ImportWorkoutsScreen() {
         <Text style={styles.footnote}>
           Replaces the workouts saved in SlopFit. Your main lifts and muscle changes stay.
         </Text>
-        <PrimaryButton label="Import" onPress={() => startImport()} />
+        <PrimaryButton
+          label="Import"
+          silent={!analysis?.isFewer}
+          onPress={() => {
+            if (analysis?.isFewer) setPhase('fewer');
+            else startImport();
+          }}
+        />
       </View>
     );
   })();
@@ -428,6 +415,7 @@ export default function ImportWorkoutsScreen() {
             accessibilityRole="button"
             accessibilityLabel={file ? 'Change file' : 'Choose file'}
             accessibilityState={{ disabled: busy }}
+            hitSlop={4}
             disabled={busy}
             onPress={() => {
               haptics.tap();
