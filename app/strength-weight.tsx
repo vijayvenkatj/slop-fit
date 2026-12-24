@@ -58,10 +58,12 @@ function OverTimeSvg({
   chart,
   range,
   onRange,
+  hasSentence,
 }: {
   chart: StrengthWeightChartModel;
   range: StrengthRange;
   onRange: (next: StrengthRange) => void;
+  hasSentence: boolean;
 }) {
   return (
     <>
@@ -187,9 +189,11 @@ function OverTimeSvg({
         ))}
       </Svg>
       {chart.weight ? (
-        <Text style={styles.chartCaption}>
-          The sentence on top covers the shaded part, where there is both strength and weight.
-        </Text>
+        hasSentence ? (
+          <Text style={styles.chartCaption}>
+            The sentence on top covers the shaded part, where there is both strength and weight.
+          </Text>
+        ) : null
       ) : (
         <Pressable
           accessibilityRole="button"
@@ -312,7 +316,12 @@ export default function StrengthWeightScreen() {
         {view?.sentence ? <SentenceCard sentence={view.sentence} /> : null}
         {view?.chart ? (
           <View style={styles.overtimeCard}>
-            <OverTimeSvg chart={view.chart} range={range} onRange={setRange} />
+            <OverTimeSvg
+              chart={view.chart}
+              range={range}
+              onRange={setRange}
+              hasSentence={view.sentence !== null}
+            />
           </View>
         ) : null}
         {view && view.thenNow.length > 0 ? <ThenAndNowCard rows={view.thenNow} /> : null}

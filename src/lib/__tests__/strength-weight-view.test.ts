@@ -245,6 +245,80 @@ describe('Strength and weight view (X10)', () => {
     expect(clipped.chart!.aria).toBe(
       'Strength up 8% over the last 3 months. Body weight from 80.0 kg on 1 October to 77.0 kg on 23 December.',
     );
+    expect(clipped.sentence).not.toBeNull();
+    expect(clipped.sentence!.title).toBe('Lighter and stronger');
+    expect(clipped.sentence!.body).toBe(
+      'Since 1 Oct you lost 3.0 kg and your main lifts got stronger.',
+    );
+    expect(clipped.sentence!.breakdown).toBe('Bench up 3%, row up 8%, squat level.');
+    expect(clipped.chart!.weight!.firstWeighLabel).toEqual({
+      x: 27.9,
+      y: 262,
+      anchor: 'start',
+      text: 'First weigh-in 1 Oct',
+    });
+    const clippedSpan = daysBetween('2026-09-24', ANCHOR);
+    const xOct1 = 2 + (daysBetween('2026-09-24', '2026-10-01') / clippedSpan) * 282;
+    expect(clipped.chart!.weight!.path.startsWith(`M${xOct1.toFixed(1)} `)).toBe(true);
+    expect(clipped.chart!.shadeRects).toHaveLength(1);
+    expect(clipped.chart!.shadeRects[0].x).toBeCloseTo(xOct1 - 4, 1);
+    expect(clipped.chart!.shadeRects[0].x + clipped.chart!.shadeRects[0].width).toBeCloseTo(288, 1);
+  });
+
+  it('smooths with earlier weigh-ins and carries the trend after the first in-range weigh-in', () => {
+    const view = buildStrengthWeightView(
+      {
+        sessions: sharedCaseSessions(),
+        prefs: PREFS,
+        anchor: ANCHOR,
+        weights: [
+          { date: '2026-09-20', kg: 90 },
+          { date: '2026-10-01', kg: 80 },
+        ],
+      },
+      { range: '3M' },
+    );
+    expect(view.hasWeights).toBe(true);
+    expect(view.chart!.weight!.firstWeighLabel!.text).toBe('First weigh-in 1 Oct');
+    expect(view.chart!.weight!.subtitle).toBe('80 kg now');
+    expect(view.chart!.weight!.grid.map((grid) => grid.label)).toEqual(['84 kg', '83 kg']);
+    expect(view.chart!.shadeRects).toHaveLength(1);
+    expect(
+      view.chart!.shadeRects[0].x + view.chart!.shadeRects[0].width,
+    ).toBeCloseTo(288, 1);
+    expect(view.sentence).toEqual({
+      title: 'Same weight, stronger',
+      body: 'Since 1 Oct your weight stayed about the same and your main lifts got stronger.',
+      breakdown: 'Bench up 3%, row up 8%, squat level.',
+      aria:
+        'Same weight, stronger. Since 1 Oct your weight stayed about the same and your main lifts got stronger. Bench up 3%, row up 8%, squat level.',
+    });
+  });
+
+  it('shows Strength only when weights exist only before the range or after the anchor', () => {
+    const preOnly = buildStrengthWeightView(
+      {
+        sessions: sharedCaseSessions(),
+        prefs: PREFS,
+        anchor: ANCHOR,
+        weights: [
+          { date: '2025-06-01', kg: 84 },
+          { date: '2025-12-01', kg: 83 },
+          { date: '2026-12-24', kg: 82.6 },
+        ],
+      },
+      { range: '1Y' },
+    );
+    expect(preOnly.hasWeights).toBe(false);
+    expect(preOnly.sentence).toBeNull();
+    expect(preOnly.weightNowText).toBeNull();
+    expect(preOnly.chart!.weight).toBeNull();
+    expect(preOnly.chart!.shadeRects).toEqual([]);
+    expect(preOnly.chart!.height).toBe(TRANSFORM_NO_WEIGHT_HEIGHT);
+    expect(preOnly.chart!.axisY).toBe(TRANSFORM_NO_WEIGHT_AXIS_Y);
+    expect(preOnly.chart!.strength.path).not.toBe('');
+    expect(preOnly.chart!.aria).toBe('Strength up 20% over the last year. No weigh-ins logged.');
+    expect(preOnly.logWeightAria).toBe('Log weight');
   });
 
   it('shows Strength only with a Log weight row and no sentence when there are no weigh-ins', () => {

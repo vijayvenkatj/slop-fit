@@ -394,12 +394,19 @@ export function buildStrengthWeightView(
         })
       : [];
 
-  const inRangeWeights = input.weights
+  const rangeLowerBound = rangeStartDate(anchor, range);
+  const preAnchorWeights = input.weights
     .filter((weight) => Number.isFinite(weight.kg) && weight.date <= anchor)
     .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const inRangeWeights =
+    rangeLowerBound === null
+      ? preAnchorWeights
+      : preAnchorWeights.filter((weight) => weight.date >= rangeLowerBound);
   const hasWeights = inRangeWeights.length > 0;
-  const trend = hasWeights ? buildTrendSeries(inRangeWeights, anchor) : [];
+  const weightStart = hasWeights ? inRangeWeights[0].date : null;
+  // Earlier weigh-ins still smooth the v2 trend, but coverage starts at the first actual in-range weigh-in.
+  const trend = hasWeights ? buildTrendSeries(preAnchorWeights, anchor) : [];
 
   const liftByName = new Map(analysis.lifts.map((lift) => [lift.exercise, lift]));
   const thenNow: StrengthWeightThenNowRow[] = [];
@@ -415,9 +422,10 @@ export function buildStrengthWeightView(
       ? buildStrengthWeightSentence({
           line,
           anchor,
-          weights: inRangeWeights,
+          weights: preAnchorWeights,
           headlineLifts,
           sessionsByExercise,
+          weightCoverageStart: weightStart ?? undefined,
         })
       : null;
   const sentence = buildSentenceView(sentenceRaw, anchor);
@@ -427,7 +435,6 @@ export function buildStrengthWeightView(
   const weightNowText = lastWeight ? `${formatLoggedKg(lastWeight.kg)} kg` : null;
 
   const lineStart = line[0]?.date ?? null;
-  const weightStart = trend[0]?.date ?? null;
   const fixedStart = rangeStartDate(anchor, range);
   let domainStart: string;
   if (fixedStart !== null) {
@@ -553,14 +560,14 @@ export function buildStrengthWeightView(
           weightPath += `${weightPath ? 'L' : 'M'}${f1(xFor(point.date))} ${f1(yWeight(point.value))}`;
         }
         const firstWeighX = xFor(weightStart);
-        const showFirstLabel = trend[0].date >= domainStart;
+        const showFirstLabel = weightStart >= domainStart;
         const firstAnchor: 'start' | 'end' = firstWeighX - 12 > 110 ? 'end' : 'start';
         const firstWeighLabel: StrengthWeightFirstWeighLabel | null = showFirstLabel
           ? {
               x: Number(f1(firstAnchor === 'end' ? firstWeighX - 12 : firstWeighX + 4)),
               y: 262,
               anchor: firstAnchor,
-              text: `First weigh-in ${formatShortDate(trend[0].date)}`,
+              text: `First weigh-in ${formatShortDate(weightStart)}`,
             }
           : null;
         weightModel = {
@@ -584,9 +591,11 @@ export function buildStrengthWeightView(
       }
     }
 
+    const overlapStart =
+      weightStart !== null && weightStart > domainStart ? weightStart : domainStart;
     const shadeRects: StrengthWeightShadeRect[] =
       weightModel !== null
-        ? overlapRuns(line, trend, domainStart, domainEnd).map((run) => {
+        ? overlapRuns(line, trend, overlapStart, domainEnd).map((run) => {
             const left = clamp(xFor(run.start) - 4, 0, TRANSFORM_WIDTH);
             const right = clamp(
               run.end === domainEnd ? 288 : xFor(run.end) + 4,

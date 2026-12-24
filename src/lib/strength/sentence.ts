@@ -106,6 +106,8 @@ export interface StrengthWeightSentenceParams {
   headlineLifts: readonly string[];
   sessionsByExercise?: ReadonlyMap<string, readonly LiftSession[]>;
   sessions?: readonly LiftSession[];
+  /** First actual weigh-in inside the selected range; earlier history still smooths the trend. */
+  weightCoverageStart?: string;
 }
 
 function roundedWholePercent(change: number): number {
@@ -130,6 +132,9 @@ export function buildStrengthWeightSentence(
   if (trendSeries.length === 0) return null;
 
   let cursor = line[0].date > trendSeries[0].date ? line[0].date : trendSeries[0].date;
+  if (params.weightCoverageStart && params.weightCoverageStart > cursor) {
+    cursor = params.weightCoverageStart;
+  }
   let firstSharedDate: string | null = null;
   let lastSharedDate: string | null = null;
   let lineStart: number | null = null;
