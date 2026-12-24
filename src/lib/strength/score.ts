@@ -103,7 +103,7 @@ export function scoreSet(
     const added = set.weightKg ?? 0;
     const r = Math.min(reps, MAX_SCORED_REPS);
     const score = r === 1 ? added : (bodyKg + added) * (1 + r / 30) - bodyKg;
-    return score > 0 ? score : null;
+    return score;
   }
   if (kind === 'reps') {
     if (reps === null || reps <= 0) return null;
@@ -158,7 +158,7 @@ export function summarizeStrength(
     acc.sets += 1;
     if (isHardSet(set)) acc.hardSets += 1;
     const score = scoreSet(set, kind, bodyKg);
-    if (score !== null && (acc.best === null || score > acc.best.score)) {
+    if (score !== null && score > 0 && (acc.best === null || score > acc.best.score)) {
       acc.best = { score, set };
     }
   }

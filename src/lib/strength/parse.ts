@@ -46,7 +46,8 @@ export function parseStrengthDate(raw: string): string | null {
   const match = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4}),\s*(\d{1,2}):(\d{2})$/.exec(raw.trim());
   if (!match) return null;
   const day = Number(match[1]);
-  const month = MONTHS[match[2].toLowerCase()];
+  const monthKey = match[2].toLowerCase();
+  const month = Object.prototype.hasOwnProperty.call(MONTHS, monthKey) ? MONTHS[monthKey] : 0;
   const year = Number(match[3]);
   const hour = Number(match[4]);
   const minute = Number(match[5]);

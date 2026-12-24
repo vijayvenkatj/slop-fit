@@ -64,6 +64,7 @@ describe('strength CSV parsing (X4)', () => {
     expect(parseStrengthDate('29 Feb 2025, 00:00')).toBeNull();
     expect(parseStrengthDate('31 Apr 2025, 10:00')).toBeNull();
     expect(parseStrengthDate('23 Foo 2026, 16:17')).toBeNull();
+    expect(parseStrengthDate('1 constructor 2026, 12:00')).toBeNull();
     expect(parseStrengthDate('2026-12-23 16:17')).toBeNull();
     expect(parseStrengthDate('23 Dec 2026 16:17')).toBeNull();
     expect(parseStrengthDate('23 Dec 2026, 24:00')).toBeNull();
@@ -301,7 +302,8 @@ describe('set scoring (X4)', () => {
     expect(scoreSet(makeSet({ weightKg: 20, reps: 1 }), 'added', 82.6)).toBe(20);
     expect(scoreSet(makeSet({ weightKg: null, reps: 6 }), 'added', 82.6)).toBeCloseTo(16.52);
     expect(scoreSet(makeSet({ weightKg: 0, reps: 6 }), 'added', 82.6)).toBeCloseTo(16.52);
-    expect(scoreSet(makeSet({ weightKg: null, reps: 1 }), 'added', 82.6)).toBeNull();
+    expect(scoreSet(makeSet({ weightKg: null, reps: 1 }), 'added', 82.6)).toBe(0);
+    expect(scoreSet(makeSet({ weightKg: 0, reps: 1 }), 'added', 82.6)).toBe(0);
     expect(scoreSet(makeSet({ weightKg: 20, reps: 20 }), 'added', 82.6)).toBeCloseTo(
       (82.6 + 20) * (1 + 12 / 30) - 82.6,
     );
@@ -338,6 +340,27 @@ describe('per-workout summaries (X4)', () => {
     expect(unscored.reps).toBeNull();
     expect(unscored.sets).toBe(1);
     expect(unscored.kind).toBe('weight');
+
+    const addedSets = parseInline([
+      '"01 Jan 2025, 08:00",Pull Up (Weighted),normal,,1',
+      '"01 Jan 2025, 08:00",Pull Up (Weighted),normal,0,1',
+      '"02 Jan 2025, 08:00",Pull Up (Weighted),normal,20,1',
+      '"02 Jan 2025, 08:00",Pull Up (Weighted),normal,,1',
+    ]);
+    const addedSummary = summarizeStrength(addedSets, 82.6);
+    expect(addedSummary.sessions).toHaveLength(2);
+    const zeroOnly = addedSummary.sessions.find((s) => s.date === '2025-01-01')!;
+    expect(zeroOnly.score).toBeNull();
+    expect(zeroOnly.weightKg).toBeNull();
+    expect(zeroOnly.reps).toBeNull();
+    expect(zeroOnly.sets).toBe(2);
+    expect(zeroOnly.hardSets).toBe(0);
+    expect(zeroOnly.bodyKg).toBe(82.6);
+    const positiveBest = addedSummary.sessions.find((s) => s.date === '2025-01-02')!;
+    expect(positiveBest.score).toBe(20);
+    expect(positiveBest.weightKg).toBe(20);
+    expect(positiveBest.reps).toBe(1);
+    expect(positiveBest.sets).toBe(2);
 
     const tie = sessions.find((s) => s.exercise === 'Tie Press')!;
     expect(tie.score).toBeCloseTo(51.8);
