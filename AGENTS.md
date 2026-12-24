@@ -9,9 +9,9 @@ You are building **Fitness × Health**, a personal app for one person (the owner
 - Decision trail: `decisions.tsv` (show-me-your-work). State for humans: `PROGRESS.md`.
 
 ## Read first, every session
-1. `design/requirements.md` (v1) `design/v2-coach.md` (v2 weight coach) and `design/v3-training.md` (v3 training and rest days) are the source of truth for behaviour. Requirement IDs (U1, F4, G3, N5, B7, ...) are the units of work.
+1. `design/requirements.md` (v1) `design/v2-coach.md` (v2 weight coach), `design/v3-training.md` (v3 training and rest days) and `design/v4-strength.md` (v4 strength) are the source of truth for behaviour. Requirement IDs (U1, F4, G3, N5, B7, ...) are the units of work.
 2. `design/README.md` is the design system: tokens, radii, gauge geometry, dock, safe areas.
-3. `design/canvas/s-*.dc.html`, `design/canvas/v2-*.dc.html`, `design/canvas/v3-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs. `v2-spec.dc.html` holds the coach's rules, Words table (maths term → on-screen words), colour meanings and edge states; read it before any v2 screen. `v3-spec.dc.html` does the same for training and rest days. They are HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
+3. `design/canvas/s-*.dc.html`, `design/canvas/v2-*.dc.html`, `design/canvas/v3-*.dc.html` and `design/canvas/Dock.dc.html` are the screen specs. `v2-spec.dc.html` holds the coach's rules, Words table (maths term → on-screen words), colour meanings and edge states; read it before any v2 screen. `v3-spec.dc.html` does the same for training and rest days, and `v4-spec.dc.html` for strength. They are HTML with inline styles, rendered by a canvas runtime that isn't in this repo (`<sc-for>` and the like are its loop tags). Read them as source and take exact sizes, spacing, copy and colours from them. Ignore `Main`, `a-*`, `b-*`, `c-*`, `l1-*`, `l2-*` and `l3-*` (exploration rounds), except `l1-log.dc.html`: its number-pad log screen is the one to build, restyled in Gauge as `s-log` shows.
 4. `PROGRESS.md` and `decisions.tsv` say what's done, what's next and what's blocked.
 
 Do not edit `design/`, `AGENTS.md` or `scripts/done.sh`. If the spec is wrong or contradicts itself, write it under "Spec questions" in PROGRESS.md, pick the reading closest to `requirements.md`, and carry on.
@@ -35,7 +35,7 @@ Sections: `## Next` (the exact next step), the checklist, `## Blocked`, `## Spec
 ## Personal, not generic
 - One user. No sign-up, no onboarding carousel, no marketing copy, no "premium". The first run asks only for what `s-firstrun` shows.
 - Defaults: kg, cm, kcal, 24-hour time, week starts Monday, meals Breakfast / Lunch / Snacks / Dinner. Food examples are Indian home food (roti, dal, rice, curd, paneer, chai). Don't seed a food database. The library starts empty apart from an optional "Load sample foods" button in Settings.
-- Light theme only, exactly as specified. Ember `#F25C05` means progress: every lit tick (calories, macros, micronutrients, days logged, steps, goal and phase progress) and steps bars that reached the goal. Never buttons, text or trend lines. Black ink is for actions and selections, never for lit ticks.
+- Light theme only, exactly as specified. Ember `#F25C05` means progress: every lit tick (calories, macros, micronutrients, days logged, steps, goal and phase progress, strength gained), steps bars that reached the goal, and the best-ever dot on strength charts. Never buttons, text or trend lines. Black ink is for actions and selections, never for lit ticks.
 - Fast and calm: Today opens in under a second, with no spinners for local reads. No confirmation dialogs for undoable actions; show an undo toast instead.
 
 ## Haptics (Pixel 10a): deliberate, and verified from the vibrator log
@@ -84,6 +84,14 @@ All calls go through `src/lib/haptics.ts` with one named function per row. Scree
 - No limits on the shift (same no-guardrails rule as v2 G7). A swap applies at once with Undo, no confirm dialog.
 - Screens use the Words table on `v3-spec.dc.html`. "cycling", "shift", "base" and "balance" never appear in UI text.
 
+## v4 strength
+- Add a `## v4 strength` section to PROGRESS.md with one `- [ ] <ID>` line per ID in `design/v4-strength.md` (X1–X14), in the v4 build order. No new haptics rows: v4 uses H2, H3, H4, H5 and H7.
+- All rules are pure logic in `src/lib/strength/` with no React imports: file parsing, kinds, scores, best of 90 days, groups, headline, strength line, new bests, training load, the sentence. Jest tests use the "Test numbers" in `design/v4-strength.md`.
+- `.verify/v4/` holds the owner's real `workout_data.csv`, a reference implementation `ref.py` and its output `data.json`. Compare your results with `data.json`, and if they differ, find out which side breaks the written rules. **This repository has a GitHub remote: never commit the CSV, rows from it, or workout notes.** Tests on it skip when it is absent. Commit a small made-up fixture that covers every rule: all four set types and kinds, blank fields, quotes, commas, line breaks, emoji, bad dates, more than 12 reps, ties, a long break.
+- To import on the emulator, push the CSV with `adb push` to `/sdcard/Download/` and pick it through the app's own file picker.
+- Strength is separate: the Body side of Progress keeps its code, queries and speed. Strength loads only when it is opened.
+- Total kg lifted never appears as progress, and training volume is never judged.
+
 ## Engineering rules
 - Pure logic lives in `src/lib/` with no React imports: unit conversion (U1–U9), nutrient maths, CSV parse and export, recipe totals, weight trend, analytics aggregates, backup serialisation. **Each has Jest tests** (`jest-expo`). Unit conversion and CSV import are where bugs cost real data, so test them hard: every row in the requirements' CSV example, kJ↔kcal, IU→µg, density, blocked units, case-insensitive upsert, and the skipped-rows report.
 - DB: plain SQL migrations in `src/db/migrations`, versioned with `PRAGMA user_version`. Nutrients are stored per 100 g. Each log row stores a nutrient snapshot (L2). Weights are keyed by date (W1). Never lose data on migration.
@@ -106,10 +114,12 @@ v2 weight coach: K1 (ember ticks on existing v1 screens) → migration + G1 Coac
 
 v3 training and rest days: migration (profile columns, `day_types`, phase `cycling`) → `weekTargets` in `src/lib/coach/` with tests (B2–B5, B7 maths) → B1 Training days screen → B8 Today pill, line and strip → B7 day options swap + Undo + H15 → B9 This week → B6 Edit phase switch → B10 check-in split → backup round-trip of `day_types` → bug sweep with a swapped day.
 
+v4 strength: migration (three tables) → parser, scores and comparisons in `src/lib/strength/` with tests (X4, X5) → X1–X3 import screens → X6 switch and X7 Strength → X8 Lift detail → X9 All lifts → X11 Training load → X10 Strength and weight → X12 edge states → X14 lb, large text, backup → X13 speed on the release build → bug sweep: import, pin another lift, change a muscle, import again, back up, `pm clear`, restore, import, and check every number against `data.json`. `data.json` assumes a body weight of 82.6 kg, so log 82.6 on the emulator before the import you compare; otherwise the `added` lifts (weighted pull-ups) won't match.
+
 Every 3 milestones, run a **bug sweep**: a complete real day on the emulator. First run → import a 20-row CSV → build a recipe → log 4 meals in mixed units → log weight → check Progress → back up → `pm clear` → restore → confirm everything matches. Fix whatever breaks before moving on.
 
 ## Git
 Commit to `main` after each verified unit, with the IDs in the message: `feat(L1,D1): log food and today gauge`. Never push (a hook blocks it), never rewrite history, never commit secrets.
 
 ## Definition of Done
-`scripts/done.sh` exits 0. That means every requirement ID (v1, v2 and v3) and H1–H15 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.
+`scripts/done.sh` exits 0. That means every requirement ID (v1, v2, v3 and v4) and H1–H15 is ticked with evidence, and `tsc`, `jest` and the release build are clean. Then write a short summary at the top of PROGRESS.md: what was built, known gaps, spec questions. Then stop.

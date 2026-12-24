@@ -7,7 +7,7 @@
   "title": "Fitness app design directions",
   "launch": {
     "view": "canvas",
-    "page": "v3"
+    "page": "v4"
   },
   "pages": [
     {
@@ -29,6 +29,10 @@
     {
       "id": "v3",
       "name": "v3 training days · Gauge"
+    },
+    {
+      "id": "v4",
+      "name": "v4 strength · Gauge"
     }
   ],
   "boards": {
@@ -439,6 +443,94 @@
       "h": 940,
       "title": "Weekly check-in · split",
       "page": "v3"
+    },
+    "v4-spec.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1200,
+      "h": 2171,
+      "title": "Spec",
+      "page": "v4"
+    },
+    "v4-strength.dc.html": {
+      "x": 0,
+      "y": 2571,
+      "w": 390,
+      "h": 1520,
+      "title": "Progress · Strength",
+      "page": "v4"
+    },
+    "v4-lift.dc.html": {
+      "x": 470,
+      "y": 2571,
+      "w": 390,
+      "h": 1278,
+      "title": "Lift detail",
+      "page": "v4"
+    },
+    "v4-pullup.dc.html": {
+      "x": 940,
+      "y": 2571,
+      "w": 390,
+      "h": 1326,
+      "title": "Lift detail · weighted pull-up",
+      "page": "v4"
+    },
+    "v4-transform.dc.html": {
+      "x": 1410,
+      "y": 2571,
+      "w": 390,
+      "h": 1156,
+      "title": "Strength and weight",
+      "page": "v4"
+    },
+    "v4-load.dc.html": {
+      "x": 1880,
+      "y": 2571,
+      "w": 390,
+      "h": 1310,
+      "title": "Training load",
+      "page": "v4"
+    },
+    "v4-lifts.dc.html": {
+      "x": 2350,
+      "y": 2571,
+      "w": 390,
+      "h": 1086,
+      "title": "All lifts",
+      "page": "v4"
+    },
+    "v4-empty.dc.html": {
+      "x": 0,
+      "y": 4491,
+      "w": 390,
+      "h": 844,
+      "title": "Strength · no workouts yet",
+      "page": "v4"
+    },
+    "v4-import.dc.html": {
+      "x": 470,
+      "y": 4491,
+      "w": 390,
+      "h": 900,
+      "title": "Import workouts",
+      "page": "v4"
+    },
+    "v4-importfewer.dc.html": {
+      "x": 940,
+      "y": 4491,
+      "w": 390,
+      "h": 844,
+      "title": "Import · fewer workouts",
+      "page": "v4"
+    },
+    "v4-importerror.dc.html": {
+      "x": 1410,
+      "y": 4491,
+      "w": 390,
+      "h": 844,
+      "title": "Import · wrong file",
+      "page": "v4"
     }
   },
   "order": [
@@ -492,7 +584,18 @@
     "v3-swap.dc.html",
     "v3-week.dc.html",
     "v3-training.dc.html",
-    "v3-checkin.dc.html"
+    "v3-checkin.dc.html",
+    "v4-spec.dc.html",
+    "v4-strength.dc.html",
+    "v4-lift.dc.html",
+    "v4-pullup.dc.html",
+    "v4-transform.dc.html",
+    "v4-load.dc.html",
+    "v4-lifts.dc.html",
+    "v4-empty.dc.html",
+    "v4-import.dc.html",
+    "v4-importfewer.dc.html",
+    "v4-importerror.dc.html"
   ],
   "notes": {
     "tA": {
@@ -718,6 +821,46 @@
       "fill": "gray",
       "page": "v3",
       "text": "Navigation\n\nSet up: Me › Coach settings › Training days (also from Your plan)\nToday ⋯ → Day options → Make today a rest / training day → Undo toast\nToday This week card → This week → Change training days\nCheck-in day → Weekly check-in shows the split\nPer phase: Edit phase › More options › Training and rest days\nNo new dock tab."
+    },
+    "v4T": {
+      "x": 0,
+      "y": -280,
+      "text": "v4 — Strength: spec",
+      "kind": "title1",
+      "maxW": 1200,
+      "page": "v4"
+    },
+    "v4R1": {
+      "x": 0,
+      "y": 2311,
+      "text": "Looking at your strength",
+      "kind": "title1",
+      "maxW": 2740,
+      "page": "v4"
+    },
+    "v4R2": {
+      "x": 0,
+      "y": 4231,
+      "text": "Getting your workouts in",
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "v4"
+    },
+    "v4Data": {
+      "x": 1280,
+      "y": 0,
+      "w": 440,
+      "fill": "orange",
+      "page": "v4",
+      "text": "Where the numbers come from\n\nEvery strength number is worked out from your workout_data.csv: 717 workouts, 8,548 sets, 14 May 2023 to 23 Dec 2026.\n\nBody weight (86.0 to 82.6 kg) is the same sample as the v2 boards. The pull-up estimate uses 82.6 kg."
+    },
+    "v4Flow": {
+      "x": 1800,
+      "y": 0,
+      "w": 440,
+      "fill": "gray",
+      "page": "v4",
+      "text": "Navigation\n\nProgress › Body | Strength (remembers the last one)\nStrength headline → Strength and weight\nMain lift or New best → Lift detail\nAll lifts → search, filter, pin → Lift detail\nTraining load → muscle → its lifts\nImport CSV → file picker → Import → Strength\nNo new dock tab."
     }
   },
   "designSystems": []

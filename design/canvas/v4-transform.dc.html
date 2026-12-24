@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strength and weight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1156px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+      <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><h1 style="margin: 0; font-size: 18px; font-weight: 400">Strength and weight</h1></div>
+    </div>
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 34px; font-weight: 300; letter-spacing: -1px; line-height: 1.1">Lighter, just as strong</h2>
+      <span style="font-size: 16px; line-height: 1.45">Since 26 Oct you lost 3.4 kg and your main lifts stayed level.</span>
+      <span style="font-size: 14px; color: #6E6E69; line-height: 1.45">Bench up 3%, row up 8%, squat level.</span>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 20px; font-weight: 400">Over time</h2><div role="group" aria-label="Time range" style="height: 36px; padding: 3px; box-sizing: border-box; border-radius: 18px; background: #F2F2F0; display: flex; gap: 2px"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="3"><button aria-pressed="{{r.on}}" style="width: 44px; border: 0; border-radius: 15px; background: {{r.bg}}; color: #111111; font-size: 13px">{{r.n}}</button></sc-for></div></div>
+      <svg width="318" height="332" viewBox="0 0 318 332" role="img" aria-label="Strength up 20% over the last year. Body weight from 86.0 kg on 26 October to 82.6 kg on 21 December">
+        <rect x="{{wx}}" y="0" width="{{ww}}" height="312" rx="12" fill="#F2F2F0"></rect>
+        <text x="0" y="14" font-size="14" fill="#111111">Strength</text><text x="0" y="31" font-size="12" fill="#6E6E69">up 20% in a year</text>
+        <sc-for list="{{ga}}" as="g" hint-placeholder-count="2"><path d="M0 {{g.y}}H286" stroke="#ECECE8" stroke-width="1"></path><text x="318" y="{{g.ty}}" text-anchor="end" font-size="11" fill="#6E6E69">{{g.l}}</text></sc-for>
+        <path d="{{idx}}" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <text x="0" y="184" font-size="14" fill="#111111">Body weight</text><text x="0" y="201" font-size="12" fill="#6E6E69">82.6 kg now</text>
+        <sc-for list="{{gb}}" as="g" hint-placeholder-count="2"><path d="M0 {{g.y}}H286" stroke="#ECECE8" stroke-width="1"></path><text x="318" y="{{g.ty}}" text-anchor="end" font-size="11" fill="#6E6E69">{{g.l}}</text></sc-for>
+        <path d="{{wt}}" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <text x="{{nx}}" y="262" text-anchor="end" font-size="12" fill="#6E6E69">First weigh-in 26 Oct</text>
+        <sc-for list="{{xl}}" as="x" hint-placeholder-count="4"><text x="{{x.x}}" y="328" text-anchor="{{x.a}}" font-size="11" fill="#6E6E69">{{x.l}}</text></sc-for>
+      </svg>
+      <span style="font-size: 13px; color: #6E6E69; line-height: 1.45">The sentence on top covers the shaded part, where there is both strength and weight.</span>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 10px; display: flex; flex-direction: column">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 400">Then and now</h2>
+      <span style="font-size: 13px; color: #6E6E69; padding: 3px 0 10px">Your first 90 days of each lift against the last 90</span>
+      <sc-for list="{{then}}" as="t" hint-placeholder-count="4">
+        <div style="padding: 12px 0; border-top: 1px solid #ECECE8; display: flex; flex-direction: column; gap: 8px">
+          <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 16px">{{t.n}}</span><span style="flex: 1; font-size: 13px; color: #6E6E69">{{t.s}}</span><span style="font-size: 16px"><span style="color: #6E6E69">{{t.a}} →</span> {{t.b}}</span></span>
+          <svg width="318" height="16" viewBox="0 0 318 16" role="img" aria-label="{{t.aria}}"><path d="{{t.mid}}" stroke="#D9D9D4" stroke-width="4" stroke-linecap="round"></path><path d="{{t.on}}" stroke="#F25C05" stroke-width="4" stroke-linecap="round"></path></svg>
+        </div>
+      </sc-for>
+      <span style="border-top: 1px solid #ECECE8; padding: 12px 0; font-size: 13px; color: #6E6E69">Orange is what you gained. Estimated 1-rep max.</span>
+    </section>
+  </div>
+  
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1156}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const IDX = [["2025-12-23",0.0],["2026-01-18",0.0],["2026-01-19",0.0286],["2026-02-02",0.0286],["2026-02-03",0.0326],["2026-02-08",0.0326],["2026-02-09",0.0484],["2026-02-12",0.0484],["2026-02-13",0.0507],["2026-02-16",0.0507],["2026-02-17",0.0601],["2026-02-25",0.0601],["2026-02-26",0.0783],["2026-03-18",0.0783],["2026-03-19",0.1083],["2026-03-26",0.1083],["2026-03-27",0.1156],["2026-05-11",0.1156],["2026-05-12",0.1379],["2026-08-09",0.1379],["2026-08-10",0.0806],["2026-09-17",0.0806],["2026-09-18",0.087],["2026-09-30",0.087],["2026-10-01",0.2014],["2026-12-23",0.2014]];
+    const WT = [86.0,86.0,85.78,85.35,84.94,84.55,84.19,83.86,83.59,83.56,83.67,83.48,83.19,82.89,82.6]; // every 4 days from 26 Oct
+    const THEN = [{"n":"Bench Press","s":"since May 2023","a":"21","b":"91 kg","f":0.231},{"n":"Squat","s":"since Nov 2023","a":"63.5","b":"140 kg","f":0.452},{"n":"Bent Over Row","s":"since May 2023","a":"50.5","b":"95.5 kg","f":0.527},{"n":"Pull Up","s":"since Mar 2025","a":"+28.5","b":"+40.5 kg","f":0.701}];
+    const day = (s) => Date.parse(s + 'T00:00:00Z') / 864e5;
+    const path = (pts) => { let p = '', on = false; for (const q of pts) { if (!q) { on = false; continue; } p += (on ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); on = true; } return p; };
+    const ticks = (n, a, b, w, y1, y2) => { let on = '', mid = '', off = ''; for (let i = 0; i < n; i++) { const s = 'M' + (2 + i * (w - 4) / (n - 1)).toFixed(1) + ' ' + y1 + 'V' + y2; if (i < a) mid += s; else if (i < b) on += s; else off += s; } return { on, mid, off }; };
+    const ranges = (act) => ['3M', '1Y', 'All'].map((n) => ({ n, on: n === act ? 'true' : 'false', bg: n === act ? '#FFFFFF' : 'transparent' }));
+    const X0 = day('2025-12-23'), X1 = day('2026-12-23'), W0 = day('2026-10-26');
+    const x = (d) => 2 + (d - X0) / (X1 - X0) * 282;
+    const a = (v) => 140 - v / 0.2014 * 88, b = (v) => 224 + (86 - v) / 4 * 70;
+    const grid = (vs, f, l) => vs.map((v) => ({ y: f(v).toFixed(1), ty: (f(v) + 4).toFixed(1), l: l(v) }));
+    return {
+      ranges: ranges('1Y'),
+      wx: (x(W0) - 4).toFixed(1), ww: (286 - x(W0) + 6).toFixed(1), nx: (x(W0) - 12).toFixed(1),
+      ga: grid([0.2, 0], a, (v) => v ? '+20%' : '0%'), gb: grid([86, 82], b, (v) => v + ' kg'),
+      idx: path(IDX.map(([d, v]) => v == null ? null : [x(day(d)), a(v)])),
+      wt: path(WT.map((v, i) => [x(W0 + i * 4), b(v)])),
+      xl: [['2025-12-23', 'Dec', 'start'], ['2026-04-01', 'Apr', 'middle'], ['2026-08-01', 'Aug', 'middle'], ['2026-12-23', 'Dec', 'end']].map(([d, l, a]) => ({ x: x(day(d)).toFixed(1), l, a })),
+      then: THEN.map((t) => ({ ...t, aria: t.n + ' from ' + t.a + ' to ' + t.b, ...ticks(44, Math.round(44 * t.f), 44, 318, 2, 14) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

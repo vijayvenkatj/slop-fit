@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All lifts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1086px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 52px; display: flex; align-items: center; gap: 10px">
+      <button aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #FFFFFF; color: #111111; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><h1 style="margin: 0; font-size: 18px; font-weight: 400">All lifts</h1></div>
+    </div>
+    <label style="height: 52px; border-radius: 26px; background: #FFFFFF; padding: 0 18px; display: flex; align-items: center; gap: 10px; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E69" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input aria-label="Search lifts" placeholder="Search 139 lifts" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: #111111"></label>
+    <div style="display: flex; gap: 8px; margin-right: -16px; overflow: hidden"><sc-for list="{{chips}}" as="c" hint-placeholder-count="6"><button aria-pressed="{{c.on}}" style="height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: {{c.bg}}; color: {{c.fg}}; font-size: 14px; white-space: nowrap; flex: none">{{c.n}}</button></sc-for></div>
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 16px 20px 4px; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 400">Main lifts</h2><span style="font-size: 13px; color: #6E6E69">4 of 6</span></div>
+      <sc-for list="{{pinned}}" as="r" hint-placeholder-count="4"><div style="min-height: 68px; display: flex; align-items: center; gap: 4px; border-top: 1px solid #ECECE8">
+          <a href="#" style="flex: 1; min-width: 0; min-height: 68px; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.n}}</span><span style="font-size: 13px; color: #6E6E69; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.s}}</span></span><span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none"><span style="font-size: 16px">{{r.a}}</span><span style="font-size: 13px; color: #6E6E69">{{r.b}}</span></span></a>
+          <button aria-label="{{r.aria}}" aria-pressed="{{r.on}}" style="width: 48px; height: 48px; margin-right: -8px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: {{r.bg}}; color: {{r.fg}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="{{r.fill}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"></path></svg></span></button>
+        </div></sc-for>
+    </section>
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 16px 20px 4px; display: flex; flex-direction: column">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 400; padding-bottom: 10px">Everything else</h2>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="7"><div style="min-height: 68px; display: flex; align-items: center; gap: 4px; border-top: 1px solid #ECECE8">
+          <a href="#" style="flex: 1; min-width: 0; min-height: 68px; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.n}}</span><span style="font-size: 13px; color: #6E6E69; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.s}}</span></span><span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none"><span style="font-size: 16px">{{r.a}}</span><span style="font-size: 13px; color: #6E6E69">{{r.b}}</span></span></a>
+          <button aria-label="{{r.aria}}" aria-pressed="{{r.on}}" style="width: 48px; height: 48px; margin-right: -8px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: {{r.bg}}; color: {{r.fg}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="{{r.fill}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-.7 6 3.2 3.2H6.5L9.7 10z M12 13.2V20"></path></svg></span></button>
+        </div></sc-for>
+    </section>
+  </div>
+  
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1086}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      chips: ["All 139","Up 17","Level 2","Down 6","New 25","Stopped 89"].map((n, i) => ({ n, on: i ? 'false' : 'true', bg: i ? '#FFFFFF' : '#111111', fg: i ? '#111111' : '#FFFFFF' })),
+      pinned: [{"n":"Bench Press","s":"Barbell · 211 workouts","a":"91 kg","b":"+16%","bg":"#111111","fg":"#FFFFFF","fill":"#FFFFFF","on":"true","aria":"Remove Bench Press from main lifts"},{"n":"Squat","s":"Barbell · 121 workouts","a":"140 kg","b":"+20%","bg":"#111111","fg":"#FFFFFF","fill":"#FFFFFF","on":"true","aria":"Remove Squat from main lifts"},{"n":"Bent Over Row","s":"Barbell · 171 workouts","a":"95.5 kg","b":"+32%","bg":"#111111","fg":"#FFFFFF","fill":"#FFFFFF","on":"true","aria":"Remove Bent Over Row from main lifts"},{"n":"Pull Up","s":"Weighted · 122 workouts","a":"+40.5 kg","b":"+9 kg","bg":"#111111","fg":"#FFFFFF","fill":"#FFFFFF","on":"true","aria":"Remove Pull Up from main lifts"}],
+      rows: [{"n":"Lateral Raise","s":"Dumbbell · 221 workouts","a":"42 kg","b":"+50%","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Lateral Raise to main lifts"},{"n":"Incline Bench Press","s":"Dumbbell · 204 workouts","a":"69.5 kg","b":"+19%","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Incline Bench Press to main lifts"},{"n":"Rear Delt Reverse Fly","s":"Machine · 173 workouts","a":"98 kg","b":"+38%","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Rear Delt Reverse Fly to main lifts"},{"n":"Overhead Press","s":"Barbell · 162 workouts","a":"","b":"Stopped","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Overhead Press to main lifts"},{"n":"Hammer Curl","s":"Dumbbell · 149 workouts","a":"42 kg","b":"+29%","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Hammer Curl to main lifts"},{"n":"Lat Pulldown","s":"Cable · 137 workouts","a":"88 kg","b":"+21%","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Lat Pulldown to main lifts"},{"n":"Pull Up","s":"118 workouts","a":"12 reps","b":"+2 reps","bg":"transparent","fg":"#6E6E69","fill":"none","on":"false","aria":"Add Pull Up to main lifts"}]
+    };
+  }
+}
+</script>
+</body>
+</html>

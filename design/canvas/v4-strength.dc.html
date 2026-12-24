@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strength</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#444444}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1520px; box-sizing: border-box; background: #F2F2F0; font-family: 'Inter Tight', system-ui, sans-serif; color: #111111; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px">
+      <h1 style="margin: 0; flex: 1; font-size: 26px; font-weight: 400; letter-spacing: -0.5px">Progress</h1>
+      <button style="height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: #111111; color: #FFFFFF; font-size: 14px; font-weight: 500">Import CSV</button>
+    </div>
+    <div role="group" aria-label="Progress section" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #E6E6E2; border-radius: 24px; padding: 4px; height: 48px; box-sizing: border-box"><button aria-pressed="false" style="border: 0; border-radius: 20px; background: transparent; color: #111111; font-size: 15px">Body</button><button aria-pressed="true" style="border: 0; border-radius: 20px; background: #111111; color: #FFFFFF; font-size: 15px">Strength</button></div>
+    <a href="v4-transform.dc.html" aria-label="20% stronger than a year ago. Open strength and weight" style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; color: #111111; text-decoration: none">
+      <span style="height: 28px; display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-size: 15px; color: #6E6E69">Main lifts, together</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="m9 18 6-6-6-6"></path></svg></span>
+      <span style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 64px; font-weight: 300; letter-spacing: -2.5px; line-height: 1">20%</span><span style="font-size: 17px">stronger than a year ago</span></span>
+      <svg width="318" height="112" viewBox="0 0 318 112" role="img" aria-label="Strength over the last year, from 0 to 20% up" style="margin-top: 6px">
+        <path d="M0 {{y0}}H286" stroke="#D9D9D4" stroke-width="1" stroke-dasharray="3 4"></path>
+        <text x="318" y="{{t0}}" text-anchor="end" font-size="11" fill="#6E6E69">0%</text>
+        <text x="318" y="{{t20}}" text-anchor="end" font-size="11" fill="#6E6E69">+20%</text>
+        <path d="{{idx}}" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <text x="0" y="110" font-size="11" fill="#6E6E69">Dec 2025</text>
+        <text x="286" y="110" text-anchor="end" font-size="11" fill="#6E6E69">Dec 2026</text>
+      </svg>
+      <span style="font-size: 13px; color: #6E6E69; line-height: 1.45">The middle result of bench, squat and row. Your best of the last 90 days against the same 90 days a year ago.</span>
+    </a>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 8px; display: flex; flex-direction: column">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 400">Main lifts</h2>
+      <span style="font-size: 13px; color: #6E6E69; padding: 3px 0 8px">Estimated 1-rep max, and the change in a year</span>
+      <sc-for list="{{main}}" as="m" hint-placeholder-count="4">
+        <a href="{{m.href}}" aria-label="{{m.aria}}" style="min-height: 72px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #ECECE8; color: #111111; text-decoration: none">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 17px; white-space: nowrap">{{m.n}}</span><span style="font-size: 13px; color: #6E6E69">{{m.s}}</span></span>
+          <svg width="84" height="36" viewBox="0 0 84 36" aria-hidden="true" style="flex: none"><path d="{{m.p}}" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="{{m.ex}}" cy="{{m.ey}}" r="4" fill="#F25C05"></circle></svg>
+          <span style="width: 78px; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px"><span style="font-size: 17px; white-space: nowrap">{{m.v}}</span><span style="font-size: 13px; color: #6E6E69">{{m.c}}</span></span>
+        </a>
+      </sc-for>
+      <span style="border-top: 1px solid #ECECE8; padding: 12px 0; font-size: 13px; color: #6E6E69; display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #F25C05"></span>At your best ever right now</span>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 8px; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px"><h2 style="margin: 0; font-size: 20px; font-weight: 400">New bests</h2><span style="font-size: 14px; color: #6E6E69">22 lifts in 90 days</span></div>
+      <sc-for list="{{bests}}" as="b" hint-placeholder-count="3">
+        <a href="#" style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #ECECE8; color: #111111; text-decoration: none">
+          <span style="width: 8px; height: 8px; border-radius: 4px; background: #F25C05; flex: none"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px">{{b.n}}</span><span style="font-size: 13px; color: #6E6E69">{{b.d}}</span></span>
+          <span style="font-size: 16px">{{b.v}}</span>
+        </a>
+      </sc-for>
+    </section>
+
+    <a href="v4-lifts.dc.html" aria-label="All lifts. 17 of 25 are up on a year ago" style="background: #FFFFFF; border-radius: 30px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 12px; color: #111111; text-decoration: none">
+      <span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-size: 20px">All lifts</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="m9 18 6-6-6-6"></path></svg></span>
+      <span style="font-size: 15px">17 of 25 are up on a year ago</span>
+      <svg width="318" height="28" viewBox="0 0 318 28" aria-hidden="true"><path d="{{tOff}}" stroke="#ECECE8" stroke-width="4" stroke-linecap="round"></path><path d="{{tOn}}" stroke="#F25C05" stroke-width="4" stroke-linecap="round"></path></svg>
+      <span style="display: flex; gap: 16px; font-size: 14px"><span>Up 17</span><span>Level 2</span><span>Down 6</span><span style="margin-left: auto; color: #6E6E69">New 25</span></span>
+    </a>
+
+    <a href="v4-load.dc.html" style="min-height: 72px; background: #FFFFFF; border-radius: 26px; padding: 12px 16px 12px 20px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; color: #111111; text-decoration: none">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px">Training load</span><span style="font-size: 13px; color: #6E6E69">Working sets, average of 12 weeks</span></span>
+      <span style="font-size: 17px; white-space: nowrap">30 <span style="font-size: 13px; color: #6E6E69">a week</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+    <span style="font-size: 13px; color: #6E6E69; padding: 0 8px">Workouts up to 23 Dec 2026. 717 in total.</span>
+  </div>
+  <div style="position: absolute; left: 16px; bottom: 16px"><dc-import name="Dock" active="progress" hint-size="358px,64px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const M = [{"n":"Bench Press","s":"70 kg × 9","v":"91 kg","c":"+16%","line":[["2025-12-23",78.5],["2026-01-18",78.5],["2026-01-19",82.0],["2026-01-28",82.0],["2026-01-29",82.3],["2026-02-12",82.3],["2026-02-13",83.2],["2026-03-26",83.2],["2026-03-27",84.0],["2026-07-09",84.0],["2026-07-10",84.9],["2026-10-04",84.9],["2026-10-05",88.7],["2026-11-29",88.7],["2026-11-30",91.0],["2026-12-23",91.0]]},{"n":"Squat","s":"100 kg × 12","v":"140 kg","c":"+20%","line":[["2025-12-23",116.5],["2026-01-26",116.5],["2026-01-27",117.2],["2026-02-02",117.2],["2026-02-03",120.3],["2026-02-16",120.3],["2026-02-17",126.7],["2026-02-24",126.7],["2026-02-25",130.0],["2026-05-11",130.0],["2026-05-12",132.6],["2026-08-09",132.6],["2026-08-10",125.8],["2026-09-17",125.8],["2026-09-18",126.7],["2026-09-30",126.7],["2026-10-01",140.0],["2026-12-23",140.0]]},{"n":"Bent Over Row","s":"70 kg × 11","v":"95.5 kg","c":"+32%","line":[["2025-12-23",72.3],["2025-12-24",72.3],["2025-12-25",74.4],["2026-02-08",74.4],["2026-02-09",76.0],["2026-02-25",76.0],["2026-02-26",78.0],["2026-03-18",78.0],["2026-03-19",80.2],["2026-03-26",80.2],["2026-03-27",82.3],["2026-03-29",82.3],["2026-03-30",84.5],["2026-06-27",84.5],["2026-06-28",84.0],["2026-07-02",84.0],["2026-07-03",84.9],["2026-07-17",84.9],["2026-07-18",89.3],["2026-10-15",89.3],["2026-10-16",88.7],["2026-11-20",88.7],["2026-11-21",91.0],["2026-11-23",91.0],["2026-11-24",93.3],["2026-12-15",93.3],["2026-12-16",95.7],["2026-12-23",95.7]]},{"n":"Pull Up","s":"+20 kg × 6","v":"+40.5 kg","c":"+9 kg","line":[["2025-12-23",31.5],["2026-01-02",31.5],["2026-01-03",31.6],["2026-02-12",31.6],["2026-02-13",34.7],["2026-05-26",34.7],["2026-05-27",34.5],["2026-06-11",34.5],["2026-06-12",34.7],["2026-06-14",34.7],["2026-06-15",37.5],["2026-08-20",37.5],["2026-08-21",38.6],["2026-10-04",38.6],["2026-10-05",40.5],["2026-12-23",40.5]]}];
+    const IDX = [["2025-12-23",0.0],["2026-01-18",0.0],["2026-01-19",0.0286],["2026-02-02",0.0286],["2026-02-03",0.0326],["2026-02-08",0.0326],["2026-02-09",0.0484],["2026-02-12",0.0484],["2026-02-13",0.0507],["2026-02-16",0.0507],["2026-02-17",0.0601],["2026-02-25",0.0601],["2026-02-26",0.0783],["2026-03-18",0.0783],["2026-03-19",0.1083],["2026-03-26",0.1083],["2026-03-27",0.1156],["2026-05-11",0.1156],["2026-05-12",0.1379],["2026-08-09",0.1379],["2026-08-10",0.0806],["2026-09-17",0.0806],["2026-09-18",0.087],["2026-09-30",0.087],["2026-10-01",0.2014],["2026-12-23",0.2014]];
+    const day = (s) => Date.parse(s + 'T00:00:00Z') / 864e5;
+    const path = (pts) => { let p = '', on = false; for (const q of pts) { if (!q) { on = false; continue; } p += (on ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); on = true; } return p; };
+    const ticks = (n, a, b, w, y1, y2) => { let on = '', mid = '', off = ''; for (let i = 0; i < n; i++) { const s = 'M' + (2 + i * (w - 4) / (n - 1)).toFixed(1) + ' ' + y1 + 'V' + y2; if (i < a) mid += s; else if (i < b) on += s; else off += s; } return { on, mid, off }; };
+    const ranges = (act) => ['3M', '1Y', 'All'].map((n) => ({ n, on: n === act ? 'true' : 'false', bg: n === act ? '#FFFFFF' : 'transparent' }));
+    const X0 = day('2025-12-23'), X1 = day('2026-12-23');
+    const y = (v) => 84 - v / 0.2014 * 72;
+    const spark = (l) => { const v = l.map((q) => q[1]).filter((q) => q != null), a = Math.min(...v), b = Math.max(...v); return l.map(([d, q]) => q == null ? null : [2 + (day(d) - X0) / (X1 - X0) * 76, 31 - (q - a) / (b - a || 1) * 26]); };
+    const t = ticks(25, 0, 17, 318, 4, 24);
+    return {
+      idx: path(IDX.map(([d, v]) => v == null ? null : [2 + (day(d) - X0) / (X1 - X0) * 282, y(v)])),
+      y0: y(0), t0: y(0) + 4, t20: y(0.2014) + 4,
+      main: M.map((m, i) => { const s = spark(m.line), e = s[s.length - 1]; return { n: m.n, s: m.s, v: m.v, c: m.c, p: path(s), ex: e[0].toFixed(1), ey: e[1].toFixed(1), href: i === 0 ? 'v4-lift.dc.html' : i === 3 ? 'v4-pullup.dc.html' : '#', aria: m.n + ', ' + m.v + ', ' + m.c + ' in a year, best ever' }; }),
+      bests: [
+        { n: 'Lateral Raise', d: 'Cable · 17 Dec', v: '25 kg × 10' },
+        { n: 'Bent Over Row', d: 'Barbell · 16 Dec', v: '70 kg × 11' },
+        { n: 'Chin Up', d: '16 Dec', v: '10 reps' }
+      ],
+      tOn: t.on, tOff: t.off
+    };
+  }
+}
+</script>
+</body>
+</html>
