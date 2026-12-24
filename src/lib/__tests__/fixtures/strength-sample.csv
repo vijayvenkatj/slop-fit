@@ -1,0 +1,35 @@
+title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe
+"Evening, ""heavy"" 💪","05 Jun 2025, 18:10","05 Jun 2025, 18:40",,Demo Bench (Barbell),,Bench notes,0,warmup,20,10,,,
+"Evening, ""heavy"" 💪","05 Jun 2025, 18:10","05 Jun 2025, 18:40",,Demo Bench (Barbell),,,1,normal,60,8,,,
+"Evening, ""heavy"" 💪","05 Jun 2025, 18:10","05 Jun 2025, 18:40",,Demo Bench (Barbell),,Tie set,2,normal,60,8,,,
+"Evening, ""heavy"" 💪","05 Jun 2025, 18:10","05 Jun 2025, 18:40",,Demo Bench (Barbell),,,3,dropset,70,6,,,
+"Evening, ""heavy"" 💪","05 Jun 2025, 18:10","05 Jun 2025, 18:40",,Demo Bench (Barbell),,,4,failure,80,15,,,
+"New Year ""reset"" 🎯","10 Jan 2025, 07:30","10 Jan 2025, 08:00",,Demo Bench (Barbell),,,0,normal,,10,,,
+"New Year ""reset"" 🎯","10 Jan 2025, 07:30","10 Jan 2025, 08:00",,Demo Bench (Barbell),,,1,normal,0,5,,,
+"New Year ""reset"" 🎯","10 Jan 2025, 07:30","10 Jan 2025, 08:00",,Demo Bench (Barbell),,,2,normal,50,5,,,9
+"New Year ""reset"" 🎯","10 Jan 2025, 07:30","10 Jan 2025, 08:00",,Demo Bench (Barbell),,,3,normal,50,1,,,8.5
+Pull day 🧲,"12 Jun 2025, 07:00","12 Jun 2025, 07:30",,Demo Pull Up (Weighted),,"Felt strong
+Next line\nLiteral slash n",0,normal,10,5,,,9.5
+Pull day 🧲,"12 Jun 2025, 07:00","12 Jun 2025, 07:30",,Demo Pull Up (Weighted),,,1,normal,,6,,,
+Pull day 🧲,"12 Jun 2025, 07:00","12 Jun 2025, 07:30",,Demo Pull Up (Weighted),,,2,failure,0,1,,,
+Pull day 🧲,"12 Jun 2025, 07:00","12 Jun 2025, 07:30",,Demo Pull Up (Weighted),,,3,normal,15,1,,,
+Pull day 2,"20 Jun 2025, 07:00","20 Jun 2025, 07:25",,Demo Pull Up (Weighted),,,0,normal,20,6,,,9
+"Push, ""core"" 🦾","15 Jun 2025, 06:30","15 Jun 2025, 06:45",,Demo Push Up,,,0,warmup,,5,,,
+"Push, ""core"" 🦾","15 Jun 2025, 06:30","15 Jun 2025, 06:45",,Demo Push Up,,,1,normal,,12,,,
+"Push, ""core"" 🦾","15 Jun 2025, 06:30","15 Jun 2025, 06:45",,Demo Push Up,,,2,failure,,20,,,
+"Push, ""core"" 🦾","15 Jun 2025, 06:30","15 Jun 2025, 06:45",,Demo Push Up,,Blank reps,3,normal,,,,,
+"Push, ""core"" 🦾","15 Jun 2025, 06:30","15 Jun 2025, 06:45",,Demo Push Up,,Unknown type,4,myo,,8,,,
+"Core, ""hold"" 🧘","16 Jun 2025, 06:30","16 Jun 2025, 06:40",,Demo Plank,,,0,normal,,,,60,
+"Core, ""hold"" 🧘","16 Jun 2025, 06:30","16 Jun 2025, 06:40",,Demo Plank,,,1,failure,,,,45,
+"Core, ""hold"" 🧘","16 Jun 2025, 06:30","16 Jun 2025, 06:40",,Demo Plank,,Blank hold,2,normal,,,,,
+Recovery 🌿,"17 Jun 2025, 07:00","17 Jun 2025, 07:20",,Stretching,,,0,normal,,,,30,
+Recovery 🌿,"17 Jun 2025, 07:00","17 Jun 2025, 07:20",,Stretching,,,1,failure,,10,,15,
+Warm-up 🧘,"18 Jun 2025, 07:00","18 Jun 2025, 07:15",,Warm Up,,,0,normal,,10,,,
+Row day,"22 Jun 2025, 08:00","22 Jun 2025, 08:20",,"Demo Rower, ""Cable"" 🚣",,,0,normal,30,10,0.25,,
+Bad date,"31 Feb 2025, 09:00",,,Demo Bench (Barbell),,,0,normal,30,5,,,
+No exercise,"24 Jun 2025, 09:00",,,,,,0,normal,30,5,,,
+Bad reps,"24 Jun 2025, 09:00",,,Demo Push Up,,,0,normal,,ten,,,
+Bad weight,"24 Jun 2025, 09:00",,,Demo Bench (Barbell),,,0,normal,heavy,5,,,
+No date,,,,Demo Bench (Barbell),,,0,normal,30,5,,,
+Bad RPE,"24 Jun 2025, 09:00",,,Demo Bench (Barbell),,,0,normal,30,5,,,high
+Bad format,2025-06-24 09:00,,,Demo Bench (Barbell),,,0,normal,30,5,,,
