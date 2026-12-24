@@ -1,7 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Animated,
   FlatList,
+  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -11,7 +20,7 @@ import {
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/Buttons';
-import { ScalePressable, useReduceMotion } from '@/components/motion';
+import { useReduceMotion } from '@/components/motion';
 import { PinButton } from '@/components/PinButton';
 import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
@@ -57,6 +66,8 @@ const EMPTY_COUNTS: AllLiftsGroupCounts = {
   stopped: 0,
 };
 
+const GroupCountsContext = createContext<AllLiftsGroupCounts>(EMPTY_COUNTS);
+
 interface LiftSectionHeader {
   title: string;
   right: string | null;
@@ -71,37 +82,98 @@ interface LiftListItem {
   header: LiftSectionHeader | null;
 }
 
-/** Filter chip with a short tactile press and a small selected settle. */
-function FilterChip({
+function useChipLabel(label: string, value: AllLiftsGroup): string {
+  const counts = useContext(GroupCountsContext);
+  return `${label} ${counts[value]}`;
+}
+
+/** Plain chip; subscribes to counts so typing does not re-render its parent. */
+function PlainChip({
   label,
-  active,
+  value,
   onPress,
 }: {
   label: string;
-  active: boolean;
+  value: AllLiftsGroup;
   onPress: () => void;
 }) {
-  const reduce = useReduceMotion();
-  const selectScale = useRef(new Animated.Value(1)).current;
-  const wasActive = useRef(active);
+  const fullLabel = useChipLabel(label, value);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={fullLabel}
+      accessibilityState={{ selected: false }}
+      hitSlop={{ top: 4, bottom: 4 }}
+      android_ripple={{ color: C.rippleDark, borderless: false }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={styles.chipText} numberOfLines={1}>
+        {fullLabel}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ActiveChipBody({
+  label,
+  value,
+  onPress,
+  onPressIn,
+  onPressOut,
+}: {
+  label: string;
+  value: AllLiftsGroup;
+  onPress: () => void;
+  onPressIn: () => void;
+  onPressOut: () => void;
+}) {
+  const fullLabel = useChipLabel(label, value);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={fullLabel}
+      accessibilityState={{ selected: true }}
+      hitSlop={{ top: 4, bottom: 4 }}
+      android_ripple={{ color: C.rippleLight, borderless: false }}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      onPress={onPress}
+      style={[styles.chip, styles.chipOn]}
+    >
+      <Text style={[styles.chipText, styles.chipTextOn]} numberOfLines={1}>
+        {fullLabel}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The selected chip settles from 0.95 to 1, with a press scale on the same value. */
+function ActiveChip({
+  label,
+  value,
+  reduce,
+  onPress,
+}: {
+  label: string;
+  value: AllLiftsGroup;
+  reduce: boolean;
+  onPress: () => void;
+}) {
+  const scale = useRef(new Animated.Value(reduce ? 1 : 0.95)).current;
+  const animatedStyle = useMemo(
+    () => ({ transform: [{ scale }] }),
+    [scale],
+  );
 
   useEffect(() => {
-    const was = wasActive.current;
-    wasActive.current = active;
-    if (was === active) {
-      if (reduce) {
-        selectScale.stopAnimation();
-        selectScale.setValue(1);
-      }
+    scale.stopAnimation();
+    if (reduce) {
+      scale.setValue(1);
       return;
     }
-    selectScale.stopAnimation();
-    if (reduce || !active) {
-      selectScale.setValue(1);
-      return;
-    }
-    selectScale.setValue(0.95);
-    const animation = Animated.spring(selectScale, {
+    scale.setValue(0.95);
+    const animation = Animated.spring(scale, {
       toValue: 1,
       useNativeDriver: true,
       speed: 28,
@@ -109,27 +181,98 @@ function FilterChip({
     });
     animation.start();
     return () => animation.stop();
-  }, [active, reduce, selectScale]);
+  }, [reduce, scale]);
+
+  const pressTo = (to: number, release: boolean) => {
+    if (reduce) return;
+    scale.stopAnimation();
+    Animated.spring(scale, {
+      toValue: to,
+      useNativeDriver: true,
+      speed: release ? 26 : 42,
+      bounciness: release ? 5 : 0,
+    }).start();
+  };
 
   return (
-    <Animated.View style={{ transform: [{ scale: selectScale }] }}>
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ selected: active }}
-        hitSlop={{ top: 4, bottom: 4 }}
-        android_ripple={{ color: active ? C.rippleLight : C.rippleDark, borderless: false }}
-        scaleTo={0.95}
+    <Animated.View style={animatedStyle}>
+      <ActiveChipBody
+        label={label}
+        value={value}
         onPress={onPress}
-        style={[styles.chip, active && styles.chipOn]}
-      >
-        <Text style={[styles.chipText, active && styles.chipTextOn]} numberOfLines={1}>
-          {label}
-        </Text>
-      </ScalePressable>
+        onPressIn={() => pressTo(0.95, false)}
+        onPressOut={() => pressTo(1, true)}
+      />
     </Animated.View>
   );
 }
+
+/** Filter chip: only the selected chip is animated, and counts update below it. */
+const FilterChip = React.memo(function FilterChip({
+  label,
+  active,
+  reduce,
+  value,
+  onSelect,
+}: {
+  label: string;
+  active: boolean;
+  reduce: boolean;
+  value: AllLiftsGroup;
+  onSelect: (value: AllLiftsGroup) => void;
+}) {
+  const onPress = useCallback(() => onSelect(value), [onSelect, value]);
+  if (active) {
+    return (
+      <ActiveChip
+        label={label}
+        value={value}
+        reduce={reduce}
+        onPress={onPress}
+      />
+    );
+  }
+  return <PlainChip label={label} value={value} onPress={onPress} />;
+});
+
+const AllLiftsTopHeader = React.memo(function AllLiftsTopHeader({
+  onBack,
+}: {
+  onBack: () => void;
+}) {
+  return (
+    <View style={styles.topHeader}>
+      <BackButton onPress={onBack} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={styles.title}>All lifts</Text>
+      </View>
+    </View>
+  );
+});
+
+const AllLiftsSearchBox = React.memo(function AllLiftsSearchBox({
+  placeholder,
+  onChangeText,
+}: {
+  placeholder: string;
+  onChangeText: (text: string) => void;
+}) {
+  return (
+    <View style={styles.searchBox}>
+      <Icon name="search" size={18} color={C.ink2} strokeWidth={1.8} />
+      <TextInput
+        accessibilityLabel="Search lifts"
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={C.placeholder}
+        maxFontSizeMultiplier={1.3}
+        autoCorrect={false}
+        autoCapitalize="none"
+        style={styles.searchInput}
+      />
+    </View>
+  );
+});
 
 const LiftRow = React.memo(function LiftRow({
   row,
@@ -143,13 +286,12 @@ const LiftRow = React.memo(function LiftRow({
   return (
     <View style={[styles.rowCard, last && styles.rowCardLast]}>
       <View style={styles.rowInner}>
-        <ScalePressable
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel={row.aria}
           android_ripple={{ color: C.rippleDark }}
-          scaleTo={0.99}
           onPress={() => onOpen(row)}
-          style={styles.rowLink}
+          style={({ pressed }) => [styles.rowLink, pressed && { opacity: 0.6 }]}
         >
           <Text style={styles.rowName} numberOfLines={2}>
             {row.name}
@@ -165,7 +307,7 @@ const LiftRow = React.memo(function LiftRow({
             {row.scoreText ? `${row.scoreText}\n` : ''}
             <Text style={styles.rowChange}>{row.changeText}</Text>
           </Text>
-        </ScalePressable>
+        </Pressable>
         <PinButton
           exercise={row.exercise}
           pinned={row.pinned}
@@ -179,6 +321,7 @@ const LiftRow = React.memo(function LiftRow({
 
 export default function AllLiftsScreen() {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   const { weightUnit } = useSettings();
   const params = useLocalSearchParams<{ muscle?: string | string[] }>();
   const rawMuscle = Array.isArray(params.muscle) ? params.muscle[0] : params.muscle;
@@ -195,6 +338,8 @@ export default function AllLiftsScreen() {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<AllLiftsGroup>('all');
   const [muscleFilter, setMuscleFilter] = useState<string | null>(routeMuscle);
+  const groupRef = useRef(group);
+  groupRef.current = group;
   const pendingSearchRef = useRef<{ text: string; startedAt: number } | null>(null);
   const initialLoadedRef = useRef(data !== null);
   const firstFocusRef = useRef(true);
@@ -315,6 +460,12 @@ export default function AllLiftsScreen() {
     router.push(liftDetailRoute(row.exercise) as never);
   }, []);
 
+  const selectGroup = useCallback((next: AllLiftsGroup) => {
+    if (groupRef.current === next) return;
+    haptics.segmentTick();
+    setGroup(next);
+  }, []);
+
   const removeMuscle = useCallback(() => {
     haptics.segmentTick();
     setMuscleFilter(null);
@@ -386,67 +537,51 @@ export default function AllLiftsScreen() {
         ]}
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 12 }}>
-            <View style={styles.topHeader}>
-              <BackButton onPress={goBack} />
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={styles.title}>All lifts</Text>
-              </View>
-            </View>
+            <AllLiftsTopHeader onBack={goBack} />
 
-            <View style={styles.searchBox}>
-              <Icon name="search" size={18} color={C.ink2} strokeWidth={1.8} />
-              <TextInput
-                accessibilityLabel="Search lifts"
-                onChangeText={changeQuery}
-                placeholder={`Search ${formatCount(model.counts.all)} lifts`}
-                placeholderTextColor={C.placeholder}
-                maxFontSizeMultiplier={1.3}
-                autoCorrect={false}
-                autoCapitalize="none"
-                style={styles.searchInput}
-              />
-            </View>
+            <AllLiftsSearchBox
+              placeholder={`Search ${formatCount(model.counts.all)} lifts`}
+              onChangeText={changeQuery}
+            />
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              style={styles.chipsScroll}
-              contentContainerStyle={styles.chipsContent}
-            >
-              {GROUPS.map((entry) => {
-                const active = group === entry.value;
-                const label = `${entry.label} ${counts[entry.value]}`;
-                return (
+            <GroupCountsContext.Provider value={counts}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                style={styles.chipsScroll}
+                contentContainerStyle={styles.chipsContent}
+              >
+                {GROUPS.map((entry) => (
                   <FilterChip
                     key={entry.value}
-                    label={label}
-                    active={active}
-                    onPress={() => {
-                      if (active) return;
-                      haptics.segmentTick();
-                      setGroup(entry.value);
-                    }}
+                    label={entry.label}
+                    active={group === entry.value}
+                    reduce={reduceMotion}
+                    value={entry.value}
+                    onSelect={selectGroup}
                   />
-                );
-              })}
-            </ScrollView>
+                ))}
+              </ScrollView>
+            </GroupCountsContext.Provider>
 
             {muscleFilter ? (
               <View style={styles.muscleRow}>
                 <Text style={{ fontSize: 13, color: C.ink2 }}>Muscle</Text>
-                <ScalePressable
+                <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Remove muscle filter ${muscleFilter}`}
                   hitSlop={{ top: 4, bottom: 4 }}
                   android_ripple={{ color: C.rippleLight, borderless: false }}
-                  scaleTo={0.96}
                   onPress={removeMuscle}
-                  style={styles.musclePill}
+                  style={({ pressed }) => [
+                    styles.musclePill,
+                    pressed && { opacity: 0.86 },
+                  ]}
                 >
                   <Text style={styles.musclePillText}>{muscleFilter}</Text>
                   <Icon name="close" size={14} color={C.inkInverse} strokeWidth={2} />
-                </ScalePressable>
+                </Pressable>
               </View>
             ) : null}
           </View>
