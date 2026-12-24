@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-X4 correction 1. Review the DeepSeek fix after 883a149 for zero added kg on a single rep and invalid month input. Rerun npx tsc --noEmit and npx jest --ci including the local reference test. Tick X4 only after review, then delegate X5. Initial review of 883a149 passed types and 181 tests but found the score regression in the test expectation.
+Package 2 (X5). Independently review the DeepSeek comparisons commit, rerun TypeScript and Jest, and check all Test numbers and .verify/v4/data.json at 82.6 kg. Resolve discrepancies before package 3 (X1–X3 migration and import screens).
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -161,7 +161,7 @@ X4 correction 1. Review the DeepSeek fix after 883a149 for zero added kg on a si
 - [x] H15 Day swapped between training and rest (and its Undo) (evidence: haptics 12-28 10:02:46.759 | performHapticFeedback(constant=16): ViewRootImpl#performHapticFeedback | Prebaked=CLICK(MEDIUM, with fallback) finished 149 ms on Make today a rest day; 12-28 10:02:48.483 | same constant=16 Confirm finished 102 ms on Undo, no cancelled tap after Toast silentAction; scroll and reopen added 0 app haptic lines; haptics.test.ts routes H15 daySwapped)
 
 ## v4 strength
-- [ ] X4 CSV parsing, lift kinds and set scores
+- [x] X4 CSV parsing, lift kinds and set scores (evidence: 883a149 and 8742552, strength.test.ts including real-file counts, kinds and scores, zero added weight and malformed month. Independent typecheck and 181 tests passed in .verify/v4/x4-verified.log)
 - [ ] X5 Comparisons, groups, headline, line, new bests, load and sentence
 - [ ] X1 File picker and import preview
 - [ ] X2 Atomic replacement and fewer-workout confirmation
