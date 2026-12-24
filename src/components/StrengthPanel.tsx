@@ -10,6 +10,7 @@ import { TickBar } from './TickBar';
 import { Icon, Text } from './ui';
 import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
 import { onStrengthDataChanged } from '@/state/strengthEvents';
+import { useSettings } from '@/state/Settings';
 import {
   buildStrengthOverview,
   type StrengthOverview,
@@ -74,7 +75,7 @@ function HeadlineCard({ overview }: { overview: StrengthOverview }) {
         <Text style={{ flex: 1, fontSize: 15, color: C.ink2 }}>Main lifts, together</Text>
         <Icon name="chevronRight" size={18} color={C.ink1} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <Text style={styles.headlineValue}>{overview.headlineText}</Text>
         <Text style={{ fontSize: 17 }}>{overview.headlineWord}</Text>
       </View>
@@ -150,12 +151,8 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
           style={({ pressed }) => [styles.mainRow, pressed && { opacity: 0.6 }]}
         >
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={{ fontSize: 17 }} numberOfLines={1}>
-              {row.name}
-            </Text>
-            <Text style={{ fontSize: 13, color: C.ink2 }} numberOfLines={1}>
-              {row.bestSet}
-            </Text>
+            <Text style={{ fontSize: 17 }}>{row.name}</Text>
+            <Text style={{ fontSize: 13, color: C.ink2 }}>{row.bestSet}</Text>
           </View>
           <Svg width={84} height={36} viewBox="0 0 84 36" style={{ flexShrink: 0 }}>
             {row.spark.path ? (
@@ -173,10 +170,8 @@ function MainLiftsCard({ overview }: { overview: StrengthOverview }) {
             ) : null}
           </Svg>
           <View style={{ minWidth: 78, alignItems: 'flex-end', gap: 3 }}>
-            <Text style={{ fontSize: 17 }} numberOfLines={1}>
-              {row.scoreText}
-            </Text>
-            <Text style={{ fontSize: 13, color: C.ink2 }} numberOfLines={1}>
+            <Text style={{ fontSize: 17, textAlign: 'right' }}>{row.scoreText}</Text>
+            <Text style={{ fontSize: 13, color: C.ink2, textAlign: 'right' }}>
               {row.changeText}
             </Text>
           </View>
@@ -330,6 +325,7 @@ export function StrengthPanel({
   onLoaded: (hasWorkouts: boolean) => void;
 }) {
   const [data, setData] = useState<StrengthScreenData | null>(null);
+  const { weightUnit } = useSettings();
 
   useFocusEffect(
     useCallback(() => {
@@ -355,8 +351,8 @@ export function StrengthPanel({
   const today = todayKey();
   const overview = useMemo(() => {
     if (!data || data.workoutCount === 0 || !data.anchor) return null;
-    return buildStrengthOverview(data, { today });
-  }, [data, today]);
+    return buildStrengthOverview(data, { today, unit: weightUnit });
+  }, [data, today, weightUnit]);
 
   if (!data) return null;
   if (data.workoutCount === 0 || !overview) return <EmptyStrength />;

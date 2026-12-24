@@ -8,7 +8,7 @@ import {
   parseDateKey,
 } from '../dates';
 import { buildTrendSeries, trendOnDate, type TrendPoint } from '../coach/trend';
-import type { WeightEntry } from '../weight';
+import { kgToDisplay, type WeightDisplayUnit, type WeightEntry } from '../weight';
 import { lineValueOnDate, rangeStartDate, strengthIndexLine, strengthStartLine } from './line';
 import {
   analyzeStrength,
@@ -34,8 +34,9 @@ import type {
   WeightDirection,
 } from './types';
 import {
-  formatHalfKg,
-  formatLoggedKg,
+  formatAxisDisplay,
+  formatHalfDisplay,
+  formatLoggedDisplay,
   formatMonthYear,
   formatScoreValue,
   headlineShortName,
@@ -108,9 +109,8 @@ function rangeAriaSuffix(
   return `since ${formatMonthYear(firstLineDate)}`;
 }
 
-function formatAxisKg(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+function formatBodyWeight(kg: number, unit: WeightDisplayUnit): string {
+  return `${kgToDisplay(kg, unit).toFixed(1)} ${unit}`;
 }
 
 function formatDayMonthLong(date: string): string {
@@ -207,15 +207,21 @@ export interface StrengthWeightViewInput {
   anchor: string;
   weights: readonly WeightEntry[];
   firstWorkout?: string | null;
+  unit?: WeightDisplayUnit;
 }
 
 export interface StrengthWeightViewOptions {
   range: StrengthRange;
+  unit?: WeightDisplayUnit;
 }
 
-function thenNowFromText(kind: LiftKind, score: number): string {
-  if (kind === 'weight') return formatHalfKg(score);
-  if (kind === 'added') return `+${formatHalfKg(score)}`;
+function thenNowFromText(
+  kind: LiftKind,
+  score: number,
+  unit: WeightDisplayUnit,
+): string {
+  if (kind === 'weight') return formatHalfDisplay(score, unit);
+  if (kind === 'added') return `+${formatHalfDisplay(score, unit)}`;
   if (kind === 'reps') return String(Math.round(score));
   return String(Math.round(score));
 }
@@ -230,7 +236,10 @@ export function thenNowTickPath(from: number, to: number): string {
   return d;
 }
 
-function buildThenNowRow(lift: LiftMetrics): StrengthWeightThenNowRow | null {
+function buildThenNowRow(
+  lift: LiftMetrics,
+  unit: WeightDisplayUnit,
+): StrengthWeightThenNowRow | null {
   if (!lift.first90 || !lift.now) return null;
   const firstScore = lift.first90.score;
   const nowScore = lift.now.score;
@@ -251,8 +260,8 @@ function buildThenNowRow(lift: LiftMetrics): StrengthWeightThenNowRow | null {
   const greyPath = thenNowTickPath(0, greyTicks);
   const emberPath = gained ? thenNowTickPath(greyTicks, THEN_NOW_TICKS) : '';
   const { name } = splitExerciseName(lift.exercise);
-  const fromText = thenNowFromText(lift.kind, firstScore);
-  const toText = formatScoreValue(lift.kind, nowScore);
+  const fromText = thenNowFromText(lift.kind, firstScore, unit);
+  const toText = formatScoreValue(lift.kind, nowScore, unit);
   return {
     exercise: lift.exercise,
     name,
@@ -265,7 +274,11 @@ function buildThenNowRow(lift: LiftMetrics): StrengthWeightThenNowRow | null {
   };
 }
 
-function sentenceBody(sentence: StrengthWeightSentence, anchor: string): string {
+function sentenceBody(
+  sentence: StrengthWeightSentence,
+  anchor: string,
+  unit: WeightDisplayUnit,
+): string {
   const first = parseDateKey(sentence.firstSharedDate);
   const now = parseDateKey(anchor);
   const startText =
@@ -273,7 +286,7 @@ function sentenceBody(sentence: StrengthWeightSentence, anchor: string): string 
       ? formatShortDate(sentence.firstSharedDate)
       : formatDateWithYear(sentence.firstSharedDate);
   const date = startText;
-  const amount = `${Math.abs(sentence.weightChangeKg).toFixed(1)} kg`;
+  const amount = `${Math.abs(kgToDisplay(sentence.weightChangeKg, unit)).toFixed(1)} ${unit}`;
   let weightClause: string;
   switch (sentence.weightDirection as WeightDirection) {
     case 'lighter':
@@ -323,9 +336,10 @@ function sentenceBreakdown(sentence: StrengthWeightSentence): string {
 function buildSentenceView(
   sentence: StrengthWeightSentence | null,
   anchor: string,
+  unit: WeightDisplayUnit,
 ): StrengthWeightSentenceView | null {
   if (!sentence) return null;
-  const body = sentenceBody(sentence, anchor);
+  const body = sentenceBody(sentence, anchor, unit);
   const breakdown = sentenceBreakdown(sentence);
   return {
     title: sentence.title,
@@ -392,6 +406,7 @@ export function buildStrengthWeightView(
   options: StrengthWeightViewOptions,
 ): StrengthWeightView {
   const { anchor, range } = { anchor: input.anchor, range: options.range };
+  const unit = options.unit ?? input.unit ?? 'kg';
   const summary = summarizeStoredSessions(input.sessions);
   const firstWorkout =
     input.firstWorkout !== undefined
@@ -438,7 +453,7 @@ export function buildStrengthWeightView(
     for (const exercise of analysis.mainLifts) {
       const lift = liftByName.get(exercise);
       if (!lift) continue;
-      const row = buildThenNowRow(lift);
+      const row = buildThenNowRow(lift, unit);
       if (row) thenNow.push(row);
     }
   }
@@ -454,11 +469,13 @@ export function buildStrengthWeightView(
           weightCoverageStart: weightStart ?? undefined,
         })
       : null;
-  const sentence = buildSentenceView(sentenceRaw, anchor);
+  const sentence = buildSentenceView(sentenceRaw, anchor, unit);
 
   const lastWeight = hasWeights ? inRangeWeights[inRangeWeights.length - 1] : null;
   const firstWeight = hasWeights ? inRangeWeights[0] : null;
-  const weightNowText = lastWeight ? `${formatLoggedKg(lastWeight.kg)} kg` : null;
+  const weightNowText = lastWeight
+    ? `${formatLoggedDisplay(lastWeight.kg, unit)} ${unit}`
+    : null;
 
   const lineStart = line[0]?.date ?? null;
   const openDomain =
@@ -606,12 +623,12 @@ export function buildStrengthWeightView(
             {
               y: TRANSFORM_WEIGHT_TOP,
               labelY: TRANSFORM_WEIGHT_TOP + 4,
-              label: `${formatAxisKg(top)} kg`,
+              label: `${formatAxisDisplay(top, unit)} ${unit}`,
             },
             {
               y: TRANSFORM_WEIGHT_BOTTOM,
               labelY: TRANSFORM_WEIGHT_BOTTOM + 4,
-              label: `${formatAxisKg(bottom)} kg`,
+              label: `${formatAxisDisplay(bottom, unit)} ${unit}`,
             },
           ],
           path: weightPath,
@@ -653,14 +670,14 @@ export function buildStrengthWeightView(
       const firstInDomain = domainWeights[0] ?? null;
       const lastInDomain = domainWeights[domainWeights.length - 1] ?? null;
       if (firstInDomain && lastInDomain) {
-        const fromText = `${firstInDomain.kg.toFixed(1)} kg on ${formatDayMonthLong(firstInDomain.date)}`;
-        const toText = `${lastInDomain.kg.toFixed(1)} kg on ${formatDayMonthLong(lastInDomain.date)}`;
+        const fromText = `${formatBodyWeight(firstInDomain.kg, unit)} on ${formatDayMonthLong(firstInDomain.date)}`;
+        const toText = `${formatBodyWeight(lastInDomain.kg, unit)} on ${formatDayMonthLong(lastInDomain.date)}`;
         weightAria =
           firstInDomain.date === lastInDomain.date
             ? `Body weight ${fromText}.`
             : `Body weight from ${fromText} to ${toText}.`;
       } else {
-        weightAria = `Body weight ${lastWeight.kg.toFixed(1)} kg last logged on ${formatDayMonthLong(lastWeight.date)}.`;
+        weightAria = `Body weight ${formatBodyWeight(lastWeight.kg, unit)} last logged on ${formatDayMonthLong(lastWeight.date)}.`;
       }
     } else {
       weightAria = 'No weigh-ins logged.';

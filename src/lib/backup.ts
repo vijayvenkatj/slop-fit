@@ -3,6 +3,7 @@ import type { LogEntry, Targets } from './logs';
 import type { WeightEntry } from './weight';
 import type { Measurements } from './weight';
 import type { CheckinRecord, DayFlag, DayTypeEntry, Phase, Profile, StepEntry } from './coach/types';
+import type { LiftPreferences } from './strength/types';
 
 export type SettingRow = { key: string; value: string };
 
@@ -31,6 +32,7 @@ export interface BackupData {
   dayFlags?: DayFlag[];
   steps?: StepEntry[];
   dayTypes?: DayTypeEntry[];
+  liftPrefs?: LiftPreferences[];
 }
 
 export interface BackupInput {
@@ -49,9 +51,11 @@ export interface BackupInput {
   dayFlags?: DayFlag[];
   steps?: StepEntry[];
   dayTypes?: DayTypeEntry[];
+  liftPrefs?: LiftPreferences[];
 }
 
 export function buildBackup(input: BackupInput, now: Date = new Date()): BackupData {
+  const liftPrefs = normalizeLiftPrefs(input.liftPrefs);
   return {
     version: 1,
     exportedAt: now.toISOString(),
@@ -70,7 +74,36 @@ export function buildBackup(input: BackupInput, now: Date = new Date()): BackupD
     dayFlags: input.dayFlags ?? [],
     steps: input.steps ?? [],
     dayTypes: input.dayTypes ?? [],
+    ...(liftPrefs !== undefined ? { liftPrefs } : {}),
   };
+}
+
+/** Preferences only: exercise key, pin order (null = deliberately unpinned) and muscle override. */
+export function normalizeLiftPrefs(
+  value: unknown,
+): LiftPreferences[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) return [];
+  const prefs: LiftPreferences[] = [];
+  const seen = new Set<string>();
+  for (const row of value) {
+    if (!row || typeof row !== 'object') continue;
+    const raw = row as Record<string, unknown>;
+    if (typeof raw.exercise !== 'string' || raw.exercise.trim() === '') continue;
+    const exercise = raw.exercise;
+    if (seen.has(exercise)) continue;
+    const pinOrder =
+      typeof raw.pinOrder === 'number' && Number.isFinite(raw.pinOrder)
+        ? raw.pinOrder
+        : null;
+    const muscle =
+      typeof raw.muscle === 'string' && raw.muscle.trim() !== ''
+        ? raw.muscle
+        : null;
+    seen.add(exercise);
+    prefs.push({ exercise, pinOrder, muscle });
+  }
+  return prefs;
 }
 
 export function serializeBackup(input: BackupInput, now: Date = new Date()): string {
@@ -94,11 +127,12 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
   if (obj.targets !== null && typeof obj.targets !== 'object') {
     return { ok: false, error: 'Backup targets are invalid.' };
   }
-  for (const key of ['plans', 'phases', 'checkins', 'dayFlags', 'steps', 'dayTypes']) {
+  for (const key of ['plans', 'phases', 'checkins', 'dayFlags', 'steps', 'dayTypes', 'liftPrefs']) {
     if (obj[key] !== undefined && !Array.isArray(obj[key])) {
       return { ok: false, error: `Backup ${key} are invalid.` };
     }
   }
+  const liftPrefs = normalizeLiftPrefs(obj.liftPrefs);
   return {
     ok: true,
     data: {
@@ -110,6 +144,7 @@ export function parseBackup(json: string): { ok: true; data: BackupData } | { ok
       dayFlags: (obj.dayFlags as DayFlag[] | undefined) ?? [],
       steps: (obj.steps as StepEntry[] | undefined) ?? [],
       dayTypes: (obj.dayTypes as DayTypeEntry[] | undefined) ?? [],
+      ...(liftPrefs !== undefined ? { liftPrefs } : {}),
     },
   };
 }

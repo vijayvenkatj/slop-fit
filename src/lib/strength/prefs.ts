@@ -87,3 +87,43 @@ export function createSerialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
     return run;
   };
 }
+
+
+export interface PrefWriteTransaction {
+  runAsync(source: string, ...params: (string | number | null)[]): Promise<unknown>;
+}
+
+/**
+ * X14: replace lift_prefs inside the caller's backup-restore transaction.
+ * An older backup without liftPrefs leaves the existing preferences alone.
+ * Deliberate unpins (pinOrder null) and muscle-only rows are kept.
+ */
+export async function restoreLiftPrefsInTransaction(
+  txn: PrefWriteTransaction,
+  prefs: readonly LiftPreferences[] | undefined,
+): Promise<void> {
+  if (prefs === undefined) return;
+  await txn.runAsync('DELETE FROM lift_prefs');
+  const seen = new Set<string>();
+  for (const pref of prefs) {
+    if (!pref || typeof pref.exercise !== 'string' || pref.exercise.trim() === '') continue;
+    if (seen.has(pref.exercise)) continue;
+    seen.add(pref.exercise);
+    const pinOrder =
+      pref.pinOrder === null || pref.pinOrder === undefined
+        ? null
+        : Number.isFinite(pref.pinOrder)
+          ? pref.pinOrder
+          : null;
+    const muscle =
+      typeof pref.muscle === 'string' && pref.muscle.trim() !== ''
+        ? pref.muscle
+        : null;
+    await txn.runAsync(
+      'INSERT INTO lift_prefs (exercise, pin_order, muscle) VALUES (?, ?, ?)',
+      pref.exercise,
+      pinOrder,
+      muscle,
+    );
+  }
+}

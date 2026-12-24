@@ -16,6 +16,7 @@ import { Icon, Text } from '@/components/ui';
 import { C } from '@/theme';
 import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
 import { onStrengthDataChanged } from '@/state/strengthEvents';
+import { useSettings } from '@/state/Settings';
 import * as haptics from '@/lib/haptics';
 import {
   buildAllLifts,
@@ -80,22 +81,12 @@ const LiftRow = React.memo(function LiftRow({
           style={({ pressed }) => [styles.rowLink, pressed && { opacity: 0.6 }]}
         >
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={styles.rowName} numberOfLines={1}>
-              {row.name}
-            </Text>
-            <Text style={styles.rowSub} numberOfLines={1}>
-              {row.subtitle}
-            </Text>
+            <Text style={styles.rowName}>{row.name}</Text>
+            <Text style={styles.rowSub}>{row.subtitle}</Text>
           </View>
           <View style={styles.rowRight}>
-            {row.scoreText ? (
-              <Text style={styles.rowValue} numberOfLines={1}>
-                {row.scoreText}
-              </Text>
-            ) : null}
-            <Text style={styles.rowChange} numberOfLines={1}>
-              {row.changeText}
-            </Text>
+            {row.scoreText ? <Text style={styles.rowValue}>{row.scoreText}</Text> : null}
+            <Text style={styles.rowChange}>{row.changeText}</Text>
           </View>
         </Pressable>
         <View style={{ marginRight: -8 }}>
@@ -113,6 +104,7 @@ const LiftRow = React.memo(function LiftRow({
 
 export default function AllLiftsScreen() {
   const insets = useSafeAreaInsets();
+  const { weightUnit } = useSettings();
   const params = useLocalSearchParams<{ muscle?: string | string[] }>();
   const rawMuscle = Array.isArray(params.muscle) ? params.muscle[0] : params.muscle;
   const routeMuscle =
@@ -155,8 +147,9 @@ export default function AllLiftsScreen() {
       prefs: data.prefs,
       anchor: data.anchor,
       firstWorkout: data.firstWorkout,
+      unit: weightUnit,
     });
-  }, [data]);
+  }, [data, weightUnit]);
 
   const filtered = useMemo(() => {
     if (!model) return null;

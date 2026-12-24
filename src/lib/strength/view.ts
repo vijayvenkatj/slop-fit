@@ -6,6 +6,7 @@ import {
   MONTHS,
   parseDateKey,
 } from '../dates';
+import { kgToDisplay, type WeightDisplayUnit } from '../weight';
 import { formatCount } from './import';
 import {
   liftStrengthLine,
@@ -78,10 +79,29 @@ export function formatHalfKg(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+/** kg converted to the display unit, rounded to the nearest 0.5, trailing .0 dropped. */
+export function formatHalfDisplay(kg: number, unit: WeightDisplayUnit = 'kg'): string {
+  return formatHalfKg(kgToDisplay(kg, unit));
+}
+
 /** Logged weights are shown exactly as logged, with no trailing zeros. */
 export function formatLoggedKg(value: number): string {
   const trimmed = Math.round(value * 100) / 100;
   return Object.is(trimmed, -0) ? '0' : String(trimmed);
+}
+
+/** Logged weights convert to lb with one decimal; kg stays exactly as logged. */
+export function formatLoggedDisplay(kg: number, unit: WeightDisplayUnit = 'kg'): string {
+  if (unit === 'kg') return formatLoggedKg(kg);
+  const trimmed = Math.round(kgToDisplay(kg, unit) * 10) / 10;
+  return Object.is(trimmed, -0) ? '0' : String(trimmed);
+}
+
+/** Whole/one-decimal display value for body weight bounds and axes. */
+export function formatAxisDisplay(kg: number, unit: WeightDisplayUnit = 'kg'): string {
+  const display = kgToDisplay(kg, unit);
+  const rounded = Math.round(display * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 /** Whole percent from the unrounded value, with symmetric halves. */
@@ -103,11 +123,18 @@ export function formatHeadlinePercent(change: number): string {
   return `${points > 0 ? '' : '−'}${Math.abs(points)}%`;
 }
 
-export function formatSignedKg(diff: number): string {
-  const rounded = roundToHalf(diff);
-  if (rounded === 0) return '0 kg';
+export function formatSignedDisplayKg(
+  diffKg: number,
+  unit: WeightDisplayUnit = 'kg',
+): string {
+  const rounded = roundToHalf(kgToDisplay(diffKg, unit));
+  if (rounded === 0) return `0 ${unit}`;
   const value = Math.abs(rounded);
-  return `${rounded > 0 ? '+' : '−'}${Number.isInteger(value) ? String(value) : value.toFixed(1)} kg`;
+  return `${rounded > 0 ? '+' : '−'}${Number.isInteger(value) ? String(value) : value.toFixed(1)} ${unit}`;
+}
+
+export function formatSignedKg(diff: number): string {
+  return formatSignedDisplayKg(diff, 'kg');
 }
 
 function repsText(reps: number): string {
@@ -115,10 +142,14 @@ function repsText(reps: number): string {
   return `${rounded} ${rounded === 1 ? 'rep' : 'reps'}`;
 }
 
-export function formatScoreValue(kind: LiftKind, score: number | null): string {
+export function formatScoreValue(
+  kind: LiftKind,
+  score: number | null,
+  unit: WeightDisplayUnit = 'kg',
+): string {
   if (score === null || !Number.isFinite(score)) return '—';
-  if (kind === 'weight') return `${formatHalfKg(score)} kg`;
-  if (kind === 'added') return `+${formatHalfKg(score)} kg`;
+  if (kind === 'weight') return `${formatHalfDisplay(score, unit)} ${unit}`;
+  if (kind === 'added') return `+${formatHalfDisplay(score, unit)} ${unit}`;
   if (kind === 'reps') return repsText(score);
   return `${Math.round(score)} s`;
 }
@@ -128,15 +159,16 @@ export function formatBestSet(
   weightKg: number | null,
   reps: number | null,
   seconds: number | null,
+  unit: WeightDisplayUnit = 'kg',
 ): string {
   if (kind === 'weight') {
     if (weightKg === null || reps === null) return '—';
-    return `${formatLoggedKg(weightKg)} kg × ${Math.round(reps)}`;
+    return `${formatLoggedDisplay(weightKg, unit)} ${unit} × ${Math.round(reps)}`;
   }
   if (kind === 'added') {
     if (reps === null) return '—';
     const added = weightKg ?? 0;
-    return `+${formatLoggedKg(added)} kg × ${Math.round(reps)}`;
+    return `+${formatLoggedDisplay(added, unit)} ${unit} × ${Math.round(reps)}`;
   }
   if (kind === 'reps') {
     return reps === null ? '—' : repsText(reps);
@@ -150,7 +182,10 @@ function formatSignedCount(diff: number, unit: string): string {
   return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded)} ${unit}`;
 }
 
-export function formatLiftChange(lift: LiftMetrics): string {
+export function formatLiftChange(
+  lift: LiftMetrics,
+  unit: WeightDisplayUnit = 'kg',
+): string {
   if (lift.change === null) {
     if (lift.status === 'new') return 'New';
     if (lift.status === 'stopped') return 'Stopped';
@@ -158,7 +193,10 @@ export function formatLiftChange(lift: LiftMetrics): string {
   }
   const baseline = lift.baseline !== undefined ? lift.baseline : lift.yearAgo;
   if (lift.kind === 'added' && lift.now && baseline) {
-    return formatSignedKg((lift.now.score as number) - (baseline.score as number));
+    return formatSignedDisplayKg(
+      (lift.now.score as number) - (baseline.score as number),
+      unit,
+    );
   }
   if (lift.kind === 'reps' && lift.now && baseline) {
     const diff = Math.round(
@@ -410,17 +448,19 @@ export interface StrengthOverviewInput {
   firstWorkout?: string | null;
   sessions: readonly LiftSession[];
   prefs: readonly LiftPreferences[];
+  unit?: WeightDisplayUnit;
 }
 
 export interface StrengthOverviewOptions {
   today?: string;
+  unit?: WeightDisplayUnit;
 }
 
-function formatNewBestRow(row: NewBest): StrengthNewBestRow {
+function formatNewBestRow(row: NewBest, unit: WeightDisplayUnit): StrengthNewBestRow {
   const { name, bracket } = splitExerciseName(row.exercise);
   const date = formatShortDate(row.date);
   const detail = bracket ? `${bracket} · ${date}` : date;
-  const value = formatBestSet(row.kind, row.weightKg, row.reps, row.seconds);
+  const value = formatBestSet(row.kind, row.weightKg, row.reps, row.seconds, unit);
   return {
     exercise: row.exercise,
     name,
@@ -457,6 +497,7 @@ export function buildStrengthOverview(
     firstWorkout,
   });
   const comparison = analysis.comparison;
+  const unit = options.unit ?? input.unit ?? 'kg';
   const firstCompare = analysis.firstComparisonDate;
   const sessionsByExercise = groupLiftSessions(summary.sessions);
 
@@ -476,10 +517,10 @@ export function buildStrengthOverview(
     const stopped = lift.status === 'stopped';
     const display = stopped ? lastStoppedBest(sessions) : lift.now;
     const bestSet = display
-      ? formatBestSet(lift.kind, display.weightKg, display.reps, display.seconds)
+      ? formatBestSet(lift.kind, display.weightKg, display.reps, display.seconds, unit)
       : '—';
-    const scoreText = display ? formatScoreValue(lift.kind, display.score) : '—';
-    let changeText = formatLiftChange(lift);
+    const scoreText = display ? formatScoreValue(lift.kind, display.score, unit) : '—';
+    let changeText = formatLiftChange(lift, unit);
     if (comparison === 'waiting' && !stopped) changeText = '';
     const atBestEver = !stopped && lift.atBestEver && spark.end !== null;
     let aria: string;
@@ -560,7 +601,7 @@ export function buildStrengthOverview(
       ? `${Math.abs(roundedPercentPoints(headline))}% ${headlineWord}. Open strength and weight`
       : null;
 
-  const newBestRows = analysis.newBests.slice(0, 3).map(formatNewBestRow);
+  const newBestRows = analysis.newBests.slice(0, 3).map((row) => formatNewBestRow(row, unit));
   const newBestsCount = analysis.newBests.length;
   const newBestsCountLabel = `${newBestsCount} ${
     newBestsCount === 1 ? 'lift' : 'lifts'

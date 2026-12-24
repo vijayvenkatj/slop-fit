@@ -23,6 +23,7 @@ import {
 import { liftAllWorkoutsRoute } from '@/lib/strength/routes';
 import type { LiftKind, StrengthRange } from '@/lib/strength/types';
 import { notifyStrengthDataChanged } from '@/state/strengthEvents';
+import { useSettings } from '@/state/Settings';
 
 const RANGE_OPTIONS: { label: string; value: StrengthRange }[] = [
   { label: '3M', value: '3M' },
@@ -49,7 +50,15 @@ function WorkoutRow({ row, first }: { row: LiftWorkoutRow; first?: boolean }) {
   );
 }
 
-function LiftChart({ model, kind }: { model: LiftChartModel; kind: LiftKind }) {
+function LiftChart({
+  model,
+  kind,
+  unit,
+}: {
+  model: LiftChartModel;
+  kind: LiftKind;
+  unit: 'kg' | 'lb';
+}) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const selectedRef = useRef<number | null>(null);
   const dotsRef = useRef(model.dots);
@@ -95,7 +104,7 @@ function LiftChart({ model, kind }: { model: LiftChartModel; kind: LiftKind }) {
     selectedIndex !== null && selectedIndex < model.dots.length
       ? model.dots[selectedIndex]
       : null;
-  const pill = selectedDot ? liftChartPill(kind, selectedDot) : null;
+  const pill = selectedDot ? liftChartPill(kind, selectedDot, unit) : null;
 
   return (
     <View
@@ -210,6 +219,7 @@ function LegendRow() {
 
 export default function LiftDetailScreen() {
   const insets = useSafeAreaInsets();
+  const { weightUnit } = useSettings();
   const params = useLocalSearchParams<{ exercise?: string; all?: string }>();
   const rawExercise = Array.isArray(params.exercise) ? params.exercise[0] : params.exercise;
   const exercise = rawExercise ? String(rawExercise) : '';
@@ -248,8 +258,9 @@ export default function LiftDetailScreen() {
       prefs: data.pref ? [data.pref] : [],
       anchor: data.anchor,
       firstWorkout: data.firstWorkout,
+      unit: weightUnit,
     });
-  }, [data]);
+  }, [data, weightUnit]);
 
   const chart = useMemo(() => {
     if (!data || !detail || !detail.anchor) return null;
@@ -260,8 +271,9 @@ export default function LiftDetailScreen() {
       range,
       name: detail.header.name,
       changeLine: detail.changeLine,
+      unit: weightUnit,
     });
-  }, [data, detail, range]);
+  }, [data, detail, range, weightUnit]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -351,7 +363,7 @@ export default function LiftDetailScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Main muscle: ${detail.header.muscleLabel}. Change`}
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+              hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
               onPress={() => {
                 haptics.tap();
                 setSheetOpen(true);
@@ -420,7 +432,7 @@ export default function LiftDetailScreen() {
             />
           </View>
           {chart ? (
-            <LiftChart model={chart} kind={detail.kind} />
+            <LiftChart model={chart} kind={detail.kind} unit={weightUnit} />
           ) : (
             <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 14, color: C.ink2 }}>No workouts in this range yet.</Text>
@@ -446,7 +458,7 @@ export default function LiftDetailScreen() {
                   <Text style={styles.tileLabel}>{tile.label}</Text>
                   <Text style={styles.tileValue}>
                     {tile.weightText}
-                    <Text style={styles.tileUnit}> kg</Text>
+                    <Text style={styles.tileUnit}>{` ${weightUnit}`}</Text>
                   </Text>
                   <Text style={styles.tileDate}>{tile.dateText}</Text>
                 </View>

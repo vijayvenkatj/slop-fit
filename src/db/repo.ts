@@ -1,4 +1,7 @@
 import { getDb, getDbSync, type Database } from './database';
+import { listLiftPrefs } from './strength';
+import { CLEAR_STRENGTH_TABLES_SQL } from '@/lib/strength/store';
+import { restoreLiftPrefsInTransaction } from '@/lib/strength/prefs';
 import { parseFoodsCSV, SAMPLE_FOODS_CSV, type ImportResult } from '@/lib/csv';
 import type { Food, FoodSource, LibraryItem, Recipe, RecipeItem } from '@/lib/foods';
 import { normalizeNameKey, foodToLibraryItem } from '@/lib/foods';
@@ -879,6 +882,7 @@ export async function exportBackupInput(): Promise<BackupInput> {
     flagRows,
     stepRows,
     dayTypeRows,
+    liftPrefs,
   ] = await Promise.all([
       listFoods(),
       listRecipes(),
@@ -933,6 +937,7 @@ export async function exportBackupInput(): Promise<BackupInput> {
       db.getAllAsync<{ date: string; incomplete: number }>('SELECT date, incomplete FROM day_flags ORDER BY date ASC'),
       db.getAllAsync<{ date: string; count: number; source: string }>('SELECT date, count, source FROM steps ORDER BY date ASC'),
       db.getAllAsync<{ date: string; type: string; created_at: string }>('SELECT date, type, created_at FROM day_types ORDER BY date ASC'),
+      listLiftPrefs(),
     ]);
   const recipeItems: RecipeItem[] = [];
   const recipesBase = recipes.map((r) => {
@@ -1026,6 +1031,7 @@ export async function exportBackupInput(): Promise<BackupInput> {
           createdAt: r.created_at,
         }),
       ),
+    liftPrefs,
   };
 }
 
@@ -1231,6 +1237,8 @@ export async function restoreBackupData(data: BackupData): Promise<void> {
         now,
       );
     }
+    // Preferences only: workout_sets and lift_sessions are never touched by restore.
+    await restoreLiftPrefsInTransaction(txn, data.liftPrefs);
   });
   invalidateLibraryCache();
 }
@@ -1241,7 +1249,7 @@ export async function clearAllData(): Promise<void> {
     `DELETE FROM recipe_items; DELETE FROM recipes; DELETE FROM foods; DELETE FROM food_log; DELETE FROM weights;
      DELETE FROM measurements; DELETE FROM targets; DELETE FROM settings;
      DELETE FROM day_types; DELETE FROM checkins; DELETE FROM day_flags; DELETE FROM steps; DELETE FROM phases; DELETE FROM plans; DELETE FROM profile;
-     DELETE FROM workout_sets; DELETE FROM lift_sessions; DELETE FROM lift_prefs;
+     ${CLEAR_STRENGTH_TABLES_SQL}
      INSERT OR IGNORE INTO profile (id) VALUES (1);`,
   );
   invalidateLibraryCache();

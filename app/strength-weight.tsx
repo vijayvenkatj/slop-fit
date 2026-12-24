@@ -12,6 +12,7 @@ import { loadStrengthScreenData, type StrengthScreenData } from '@/db/strength';
 import { listWeights } from '@/db/repo';
 import type { WeightEntry } from '@/lib/weight';
 import { onStrengthDataChanged } from '@/state/strengthEvents';
+import { useSettings } from '@/state/Settings';
 import type { StrengthRange } from '@/lib/strength/types';
 import {
   buildStrengthWeightView,
@@ -261,6 +262,7 @@ function ThenAndNowCard({ rows }: { rows: StrengthWeightThenNowRow[] }) {
 
 export default function StrengthWeightScreen() {
   const insets = useSafeAreaInsets();
+  const { weightUnit } = useSettings();
   const [data, setData] = useState<StrengthScreenData | null>(null);
   const [weights, setWeights] = useState<WeightEntry[] | null>(null);
   const [range, setRange] = useState<StrengthRange>('1Y');
@@ -298,9 +300,9 @@ export default function StrengthWeightScreen() {
         weights,
         firstWorkout: data.firstWorkout,
       },
-      { range },
+      { range, unit: weightUnit },
     );
-  }, [data, weights, range]);
+  }, [data, weights, range, weightUnit]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -423,7 +425,9 @@ const styles = StyleSheet.create({
   thenTop: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 8,
+    flexWrap: 'wrap',
+    rowGap: 2,
+    columnGap: 8,
   },
   thenFootnote: {
     borderTopWidth: 1,

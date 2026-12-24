@@ -3,6 +3,10 @@ import type { LiftSession, WorkoutSet } from './types';
 
 export type StrengthSqlValue = string | number | null;
 
+/** Deleting all data clears all three v4 tables, including preferences. */
+export const CLEAR_STRENGTH_TABLES_SQL =
+  'DELETE FROM workout_sets; DELETE FROM lift_sessions; DELETE FROM lift_prefs;';
+
 export interface StrengthTransaction {
   runAsync(source: string, ...params: StrengthSqlValue[]): Promise<unknown>;
   execAsync(source: string): Promise<void>;

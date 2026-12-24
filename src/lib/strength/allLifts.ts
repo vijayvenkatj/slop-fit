@@ -4,6 +4,7 @@ import {
   analyzeStrength,
   MAX_MAIN_LIFTS,
 } from './metrics';
+import type { WeightDisplayUnit } from '../weight';
 import type {
   LiftPreferences,
   LiftSession,
@@ -49,6 +50,7 @@ export interface AllLiftsInput {
   prefs?: readonly LiftPreferences[];
   anchor?: string | null;
   firstWorkout?: string | null;
+  unit?: WeightDisplayUnit;
 }
 
 export interface AllLiftsModel {
@@ -95,6 +97,7 @@ function rowAria(row: AllLiftsRow): string {
 
 /** X9: all counted lifts, main lifts first in pin order then most workouts first. */
 export function buildAllLifts(input: AllLiftsInput): AllLiftsModel {
+  const unit = input.unit ?? 'kg';
   const summary = summarizeStoredSessions(input.sessions);
   const analysis = analyzeStrength(summary, {
     anchor: input.anchor ?? undefined,
@@ -115,8 +118,8 @@ export function buildAllLifts(input: AllLiftsInput): AllLiftsModel {
     const scoreText =
       lift.status === 'stopped' || !lift.now
         ? ''
-        : formatScoreValue(lift.kind, lift.now.score);
-    const changeText = formatLiftChange(lift);
+        : formatScoreValue(lift.kind, lift.now.score, unit);
+    const changeText = formatLiftChange(lift, unit);
     const row: AllLiftsRow = {
       exercise: lift.exercise,
       name,

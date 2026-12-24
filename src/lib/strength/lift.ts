@@ -38,9 +38,11 @@ import type {
   StrengthRange,
   WorkoutSet,
 } from './types';
+import { type WeightDisplayUnit } from '../weight';
 import {
   formatBestSet,
-  formatHalfKg,
+  formatHalfDisplay,
+  formatLoggedDisplay,
   formatLoggedKg,
   formatSignedPercent,
   splitExerciseName,
@@ -95,10 +97,11 @@ export interface LiftScoreParts {
 export function formatLiftScoreParts(
   kind: LiftKind,
   score: number | null,
+  unit: WeightDisplayUnit = 'kg',
 ): LiftScoreParts {
   if (score === null || !Number.isFinite(score)) return { value: '—', unit: '' };
-  if (kind === 'weight') return { value: formatHalfKg(score), unit: 'kg' };
-  if (kind === 'added') return { value: `+${formatHalfKg(score)}`, unit: 'kg' };
+  if (kind === 'weight') return { value: formatHalfDisplay(score, unit), unit };
+  if (kind === 'added') return { value: `+${formatHalfDisplay(score, unit)}`, unit };
   if (kind === 'reps') {
     const reps = Math.round(score);
     return { value: String(reps), unit: reps === 1 ? 'rep' : 'reps' };
@@ -110,6 +113,7 @@ export function formatLiftScoreParts(
 export function liftChangeLine(
   lift: LiftMetrics,
   comparison: StrengthComparisonMode = lift.comparison ?? 'year',
+  unit: WeightDisplayUnit = 'kg',
 ): string {
   if (lift.change === null) {
     if (lift.status === 'new') {
@@ -134,10 +138,10 @@ export function liftChangeLine(
   }
   const word = direction === 'up' ? 'Up' : 'Down';
   if (lift.kind === 'weight') {
-    return `${word} ${formatHalfKg(diff)} kg ${suffix} (${percent})`;
+    return `${word} ${formatHalfDisplay(diff, unit)} ${unit} ${suffix} (${percent})`;
   }
   if (lift.kind === 'added') {
-    return `${word} ${formatHalfKg(diff)} kg ${suffix}`;
+    return `${word} ${formatHalfDisplay(diff, unit)} ${unit} ${suffix}`;
   }
   if (lift.kind === 'reps') {
     const reps = Math.round(diff);
@@ -151,7 +155,10 @@ export interface LiftBestSetLine {
   showBestEverDot: boolean;
 }
 
-export function liftBestSetLine(lift: LiftMetrics | null): LiftBestSetLine | null {
+export function liftBestSetLine(
+  lift: LiftMetrics | null,
+  unit: WeightDisplayUnit = 'kg',
+): LiftBestSetLine | null {
   if (!lift) return null;
   if (lift.now) {
     const best = formatBestSet(
@@ -159,6 +166,7 @@ export function liftBestSetLine(lift: LiftMetrics | null): LiftBestSetLine | nul
       lift.now.weightKg,
       lift.now.reps,
       lift.now.seconds,
+      unit,
     );
     return {
       text: `${best} on ${formatShortDate(lift.now.date)}${
@@ -174,6 +182,7 @@ export function liftBestSetLine(lift: LiftMetrics | null): LiftBestSetLine | nul
         lift.ever.weightKg,
         lift.ever.reps,
         lift.ever.seconds,
+        unit,
       )} on ${formatShortDate(lift.ever.date)}`,
       showBestEverDot: false,
     };
@@ -212,11 +221,12 @@ export function heaviestSingleAdded(
 export function addedExplanation(
   bodyKg: number | null,
   heaviestSingleKg: number | null,
+  unit: WeightDisplayUnit = 'kg',
 ): string | null {
   if (bodyKg === null || !Number.isFinite(bodyKg)) return null;
-  const body = `Counts your body weight (${formatLoggedKg(bodyKg)} kg) as part of the lift.`;
+  const body = `Counts your body weight (${formatLoggedDisplay(bodyKg, unit)} ${unit}) as part of the lift.`;
   if (heaviestSingleKg === null) return body;
-  return `${body} Your heaviest single so far is +${formatLoggedKg(heaviestSingleKg)} kg.`;
+  return `${body} Your heaviest single so far is +${formatLoggedDisplay(heaviestSingleKg, unit)} ${unit}.`;
 }
 
 export interface LiftHeaviestTile {
@@ -231,22 +241,21 @@ export function buildHeaviestTiles(
   sets: readonly WorkoutSet[],
   exercise: string,
   kind: LiftKind,
+  unit: WeightDisplayUnit = 'kg',
 ): LiftHeaviestTile[] {
   if (kind === 'reps' || kind === 'time') return [];
   const raw: HeaviestRepsTile[] = heaviestForReps(sets, exercise, kind);
   return raw.map((tile) => {
     const label = `${tile.targetReps} ${tile.targetReps === 1 ? 'rep' : 'reps'}`;
-    const weightText =
-      kind === 'added'
-        ? `+${formatLoggedKg(tile.weightKg)}`
-        : formatLoggedKg(tile.weightKg);
+    const display = formatLoggedDisplay(tile.weightKg, unit);
+    const weightText = kind === 'added' ? `+${display}` : display;
     const dateText = formatDateWithYear(tile.date);
     return {
       targetReps: tile.targetReps,
       label,
       weightText,
       dateText,
-      aria: `${label}: ${weightText} kg on ${dateText}`,
+      aria: `${label}: ${weightText} ${unit} on ${dateText}`,
     };
   });
 }
@@ -271,23 +280,27 @@ function repsWord(reps: number): string {
   return `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
 }
 
-function workoutSetText(set: WorkoutSet, kind: LiftKind): string {
+function workoutSetText(
+  set: WorkoutSet,
+  kind: LiftKind,
+  unit: WeightDisplayUnit,
+): string {
   const reps = set.reps === null ? null : Math.round(set.reps);
   if (kind === 'weight') {
     if (set.weightKg !== null && set.weightKg > 0 && reps !== null) {
-      return `${formatLoggedKg(set.weightKg)} kg × ${reps}`;
+      return `${formatLoggedDisplay(set.weightKg, unit)} ${unit} × ${reps}`;
     }
     if (reps !== null) return repsWord(reps);
     if (set.weightKg !== null && set.weightKg > 0) {
-      return `${formatLoggedKg(set.weightKg)} kg`;
+      return `${formatLoggedDisplay(set.weightKg, unit)} ${unit}`;
     }
     return '—';
   }
   if (kind === 'added') {
     const added = set.weightKg ?? 0;
     return reps !== null
-      ? `+${formatLoggedKg(added)} kg × ${reps}`
-      : `+${formatLoggedKg(added)} kg`;
+      ? `+${formatLoggedDisplay(added, unit)} ${unit} × ${reps}`
+      : `+${formatLoggedDisplay(added, unit)} ${unit}`;
   }
   if (kind === 'reps') return reps !== null ? repsWord(reps) : '—';
   return set.seconds !== null ? `${Math.round(set.seconds)} s` : '—';
@@ -307,6 +320,7 @@ export function buildLiftWorkouts(
   sets: readonly WorkoutSet[],
   exercise: string,
   kind: LiftKind,
+  unit: WeightDisplayUnit = 'kg',
 ): LiftWorkoutRow[] {
   const indexed: { set: WorkoutSet; index: number }[] = [];
   for (let i = 0; i < sets.length; i++) {
@@ -328,7 +342,9 @@ export function buildLiftWorkouts(
     else groups.push({ workout: set.workout, sets: [set] });
   }
   return groups.map((group) => {
-    const setsText = group.sets.map((set) => workoutSetText(set, kind)).join('\n');
+    const setsText = group.sets
+      .map((set) => workoutSetText(set, kind, unit))
+      .join('\n');
     const labelsText = group.sets.map(workoutSetLabel).join('\n');
     const notes: string[] = [];
     for (const set of group.sets) {
@@ -341,7 +357,7 @@ export function buildLiftWorkouts(
     const spokenSets = group.sets
       .map((set, i) => {
         const label = workoutSetLabel(set);
-        const text = workoutSetText(set, kind);
+        const text = workoutSetText(set, kind, unit);
         return label ? `${text}, ${label}` : text;
       })
       .join('; ');
@@ -367,6 +383,7 @@ export interface LiftDetailInput {
   anchor?: string | null;
   firstWorkout?: string | null;
   comparisonMode?: StrengthComparisonMode;
+  unit?: WeightDisplayUnit;
 }
 
 export interface LiftDetailView {
@@ -390,6 +407,7 @@ export interface LiftDetailView {
 }
 
 export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
+  const unit = input.unit ?? 'kg';
   const header = buildLiftHeader(input.exercise, input.prefs);
   const kind: LiftKind = input.sessions[0]?.kind ?? 'weight';
   const anchor =
@@ -407,17 +425,21 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
       ? evaluateLiftWithMode(input.sessions, kind, header.muscle, anchor, comparison)
       : null;
   const now = lift?.now ?? null;
-  const scoreParts = formatLiftScoreParts(kind, now?.score ?? null);
-  const bestLine = liftBestSetLine(lift);
+  const scoreParts = formatLiftScoreParts(kind, now?.score ?? null, unit);
+  const bestLine = liftBestSetLine(lift, unit);
   const bodyKg =
     kind === 'added'
       ? (storedBodyKg(input.sessions) ?? DEFAULT_BODY_KG)
       : null;
   const addedNote =
     kind === 'added'
-      ? addedExplanation(bodyKg, heaviestSingleAdded(input.sets, input.exercise))
+      ? addedExplanation(
+          bodyKg,
+          heaviestSingleAdded(input.sets, input.exercise),
+          unit,
+        )
       : null;
-  const workouts = buildLiftWorkouts(input.sets, input.exercise, kind);
+  const workouts = buildLiftWorkouts(input.sets, input.exercise, kind, unit);
   return {
     header,
     kind,
@@ -427,11 +449,11 @@ export function buildLiftDetail(input: LiftDetailInput): LiftDetailView {
     scoreTitle: scoreTitleForKind(kind),
     scoreValue: scoreParts.value,
     scoreUnit: scoreParts.unit,
-    changeLine: lift ? liftChangeLine(lift, comparison) : '',
+    changeLine: lift ? liftChangeLine(lift, comparison, unit) : '',
     bestSetLine: bestLine?.text ?? null,
     bestSetLineDot: bestLine?.showBestEverDot ?? false,
     addedNote,
-    heaviestTiles: buildHeaviestTiles(input.sets, input.exercise, kind),
+    heaviestTiles: buildHeaviestTiles(input.sets, input.exercise, kind, unit),
     heaviestSubtitle: heaviestTilesSubtitle(kind),
     workouts,
     recentWorkouts: workouts.slice(0, 4),
@@ -482,6 +504,7 @@ export interface LiftChartInput {
   range: StrengthRange;
   name: string;
   changeLine: string;
+  unit?: WeightDisplayUnit;
 }
 
 function niceStep(raw: number): number {
@@ -503,8 +526,8 @@ function rangePhrase(range: StrengthRange): string {
   return 'all time';
 }
 
-function axisLabel(value: number, kind: LiftKind): string {
-  const text = formatLoggedKg(value);
+function axisLabel(value: number, kind: LiftKind, unit: WeightDisplayUnit): string {
+  const text = formatLoggedDisplay(value, unit);
   return kind === 'added' ? `+${text}` : text;
 }
 
@@ -589,7 +612,7 @@ export function buildLiftChart(input: LiftChartInput): LiftChartModel | null {
   const grid: LiftChartGridLine[] = gridValues.map((value) => {
     const y = yFor(value);
     return {
-      label: axisLabel(value, input.kind),
+      label: axisLabel(value, input.kind, input.unit ?? 'kg'),
       y,
       labelY: y + 4,
     };
@@ -648,15 +671,25 @@ export interface LiftChartPill {
 }
 
 /** Ink pill shown while dragging the chart: "30 Nov · 70 kg × 9 · 91 kg". */
-export function liftChartPill(kind: LiftKind, point: LiftChartPoint): LiftChartPill {
+export function liftChartPill(
+  kind: LiftKind,
+  point: LiftChartPoint,
+  unit: WeightDisplayUnit = 'kg',
+): LiftChartPill {
   const session = point.session;
   const dateLabel = formatShortDate(point.date);
-  const setText = formatBestSet(kind, session.weightKg, session.reps, session.seconds);
+  const setText = formatBestSet(
+    kind,
+    session.weightKg,
+    session.reps,
+    session.seconds,
+    unit,
+  );
   const scoreText =
     kind === 'weight'
-      ? `${formatHalfKg(point.score)} kg`
+      ? `${formatHalfDisplay(point.score, unit)} ${unit}`
       : kind === 'added'
-        ? `+${formatHalfKg(point.score)} kg`
+        ? `+${formatHalfDisplay(point.score, unit)} ${unit}`
         : kind === 'reps'
           ? `${Math.round(point.score)} ${Math.round(point.score) === 1 ? 'rep' : 'reps'}`
           : `${Math.round(point.score)} s`;

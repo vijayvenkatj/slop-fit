@@ -73,6 +73,15 @@ export interface StrengthScreenData {
   prefs: LiftPreferences[];
 }
 
+/** X14: all preference rows for JSON backups (deliberate unpins and overrides included). */
+export async function listLiftPrefs(): Promise<LiftPreferences[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<LiftPrefRow>(
+    'SELECT exercise, pin_order, muscle FROM lift_prefs ORDER BY pin_order IS NULL, pin_order ASC, exercise ASC',
+  );
+  return rows.map(mapLiftPref);
+}
+
 /** X3/X7: Strength screen reads only lift_sessions, lift_prefs and workout metadata. */
 export async function loadStrengthScreenData(): Promise<StrengthScreenData> {
   const db = await getDb();
