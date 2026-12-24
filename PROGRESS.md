@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 7 X11. Review Training load after c551a64, compare fitness_pixel10 to v4-load and verify muscle links to All lifts, run types and Jest before X10. Finish X7 verification once X11 and X10 links work. Release only your own bound agent-device session after checks.
+Package 8 X10. Review the Strength and weight commit after e8acc2b, check the shared-day sentence and charts on fitness_pixel10 against v4-transform using the actual stored weights. Independently rerun types and Jest, verify the final X7 dashboard link before marking X7 and X10, then delegate X12. Release only your own bound session.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -167,10 +167,10 @@ Package 7 X11. Review Training load after c551a64, compare fitness_pixel10 to v4
 - [x] X2 Atomic replacement and fewer-workout confirmation (evidence: 7746735, 224 tests and types passed, strength-store.test.ts empty guard and rollback. Independent fitness_pixel10 captures .verify/v4/correction2/{invalid,header,valid,fewer,returned}.png show empty imports blocked and Back restored valid preview without writing.)
 - [x] X3 Storage and lift sessions (evidence: d29eb56 migration 5, strength-store.test.ts, .verify/v4/db-after-real1 and db-after-real2 each contained 717 workouts, 8,548 sets, 3,973 sessions and 4 prefs at 82.6 kg. Read/save cancel snapshots preserved 5 sets, 3 sessions and 4 prefs.)
 - [x] X6 Body and Strength switch (evidence: d8732db, 234 tests and typecheck passed, .verify/v4/review-body.png and review-strength.png on fitness_pixel10, persisted Strength on reopen, H2 constant=26 in package4-evidence.txt.)
-- [ ] X7 Strength overview (layout verified in .verify/v4/review-strength.png and review-lower.png, 20% headline, 22 new bests, 17 of 25 up, 30 per week and 717 workouts. Lift detail and All lifts linked. Pending X11 and X10.)
+- [ ] X7 Strength overview (layout verified in .verify/v4/review-strength.png and review-lower.png, 20% headline, 22 new bests, 17 of 25 up, 30 per week and 717 workouts. Lift detail, All lifts and Training load linked. Pending X10.)
 - [x] X8 Lift detail (142cd2f, independent typecheck and 245 tests passed. On fitness_pixel10 .verify/v4/x8-check-{bench,drag,pullup2}.png show 91 kg, scrub pill and +40.5 kg. x8-r-evidence.txt covers pins, muscle persistence, all workouts and recent vibrator log for H2/H5/H7. Debug tools overlay obscures pin until moved.)
 - [x] X9 All lifts (evidence: c551a64, 255 tests and typecheck passed, independent fitness_pixel10 .verify/v4/x9-check-{list,level,search}.png, 139 total, 2 Level, 7 bench matches. package6-evidence.txt covers muscle filters and six-pin cap.)
-- [ ] X11 Training load
+- [x] X11 Training load (evidence: e8acc2b, typecheck and 262 tests passed. Independent fitness_pixel10 .verify/v4/x11-review-{top,bottom,chest}.png match 13 bars, 88% hard, 51 of 52 weeks, 11 muscle averages and Chest filter with 18 lifts.)
 - [ ] X10 Strength and weight
 - [ ] X12 Empty and edge states
 - [ ] X14 Pounds, large text, accessibility and backup
