@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Review X14 correction 1 after 3e8a344. In src/lib/strength/lift.ts axisLabel currently converts reps and seconds to pounds. Verify unchanged non-weight axes in both settings and a live rep chart before ticking X14 and starting X13. Initial review passed TypeScript, 298 tests, .verify/v4/x14-lb-13x-* screenshots and before/after DB comparison (8,548 sets, 3,973 sessions and 4 restored preferences identical).
+Package 11 X13. Review release performance changes after 408cf86. Check five runs per action on fitness_pixel10 against the real file, median and slowest, startup and Body isolation. Repeat types and tests before the final v4 bug sweep.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -173,7 +173,7 @@ Review X14 correction 1 after 3e8a344. In src/lib/strength/lift.ts axisLabel cur
 - [x] X11 Training load (evidence: e8acc2b, typecheck and 262 tests passed. Independent fitness_pixel10 .verify/v4/x11-review-{top,bottom,chest}.png match 13 bars, 88% hard, 51 of 52 weeks, 11 muscle averages and Chest filter with 18 lifts.)
 - [x] X10 Strength and weight (evidence: b07028b and 4b06f3f, independent typecheck and 273 tests passed. On fitness_pixel10 .verify/v4/x10-final-{year,three,all}.png verify overlap starts 1 Oct in 1Y and 3M and 1 Jun 2025 in All. x10-review-bottom.png shows all four Then and now rows.)
 - [x] X12 Empty and edge states (evidence: c36ecc2 and ebb0a13, independent types and 287 tests, .verify/v4/x12-{empty-strength,wait-top,start-top,no-weighins,not-set-detail}.png and x12-correction1-stopped.png. Stopped row shows 100 kg last 90-day best. Original 717 workouts verified.)
-- [ ] X14 Pounds, large text, accessibility and backup
+- [x] X14 Pounds, large text, accessibility and backup (evidence: 3e8a344 and 408cf86, independent types and 299 tests, .verify/v4/x14-lb-13x-* and x14-correction1-reps-{kg,lb}.png show identical 15/10/5 axis, live Pull Up chart and spoken summary checked. Backup includes only lift preferences from Strength. Before/after DB comparison confirmed all 8,548 sets, 3,973 sessions and 4 original prefs identical.)
 - [ ] X13 Release speed and lazy loading
 
 After X13 run the v4 import, pin, muscle, reimport, backup, clear and restore sweep with 82.6 kg before comparison. Run scripts/done.sh.
