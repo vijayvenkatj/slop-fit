@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 5 X8. Review DeepSeek's Lift detail changes after d8732db. Verify dashboard entry, ranges, dragging, pin and muscle edits, workouts and both boards on fitness_pixel10. Run types and Jest before X9. Connect X7 cards as X8, X9, X11, X10 land and verify all four routes before ticking X7. Close only your own bound agent-device session after checks.
+Package 5 X8 recovery. The first worker failed mid-verification with [400101] The image or video data is invalid. Its uncommitted implementation passed independent types and 245 tests (.verify/v4/x8-partial.log). Review the recovery worker's commit against 7a96882, independently verify live lift entry, ranges, pin/muscle changes and workouts on fitness_pixel10, compare both X8 boards, and rerun types and Jest before X9. X7 still requires X8, X9, X11 and X10 links. Never reuse or close another device session.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
