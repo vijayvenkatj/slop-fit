@@ -76,7 +76,12 @@ export function classifyLifts(sets: WorkoutSet[]): Record<string, LiftKind> {
   }
   const kinds: Record<string, LiftKind> = {};
   for (const [exercise, c] of counts) {
-    kinds[exercise] = kindFromCounts(exercise, c.total, c.withWeightAndReps, c.withReps);
+    Object.defineProperty(kinds, exercise, {
+      value: kindFromCounts(exercise, c.total, c.withWeightAndReps, c.withReps),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return kinds;
 }

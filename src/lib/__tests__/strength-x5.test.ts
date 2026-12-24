@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { addDaysKey } from '../dates';
 import { parseStrengthCSV } from '../strength/parse';
-import { summarizeStrength } from '../strength/score';
+import { classifyLifts, summarizeStrength } from '../strength/score';
 import {
   analyzeStrength,
   bestEver,
@@ -129,6 +129,56 @@ describe('muscles and dynamic main lifts (X5)', () => {
         { exercise: 'Squat (Barbell)', pinOrder: 1, muscle: null },
       ]),
     ).toEqual({ 'Bench Press (Barbell)': 'Back' });
+  });
+
+  it('never leaks inherited names and keeps __proto__ through classification, analysis and overrides', () => {
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__']) {
+      expect(defaultMuscleForExercise(name)).toBe('Not set');
+      expect(muscleForExercise(name)).toBe('Not set');
+    }
+    expect(muscleForExercise('constructor', { constructor: 'Back' })).toBe('Back');
+    expect(muscleForExercise('__proto__', { ['__proto__']: 'Back' })).toBe('Back');
+
+    const sets: WorkoutSet[] = [
+      makeSet({ exercise: '__proto__', date: '2026-12-14', workout: '2026-12-14T08:00' }),
+      makeSet({ exercise: 'constructor', date: '2026-12-14', workout: '2026-12-14T08:00' }),
+      makeSet({ exercise: 'Mystery Lift', date: '2026-12-14', workout: '2026-12-14T08:00' }),
+    ];
+    const kinds = classifyLifts(sets);
+    expect(Object.keys(kinds).sort()).toEqual(['Mystery Lift', '__proto__', 'constructor']);
+    expect(Object.prototype.hasOwnProperty.call(kinds, '__proto__')).toBe(true);
+    expect(kinds['__proto__']).toBe('weight');
+    expect(kinds.constructor).toBe('weight');
+    expect(kinds['Mystery Lift']).toBe('weight');
+
+    const summary = summarizeStrength(sets, 82.6);
+    expect(Object.keys(summary.kinds).sort()).toEqual(Object.keys(kinds).sort());
+    expect(summary.sessions).toHaveLength(3);
+
+    const prefs = [
+      { exercise: '__proto__', pinOrder: 0, muscle: 'Back' },
+      { exercise: 'constructor', pinOrder: 1, muscle: 'Chest' },
+    ];
+    const overrides = muscleOverridesFromPrefs(prefs);
+    expect(Object.prototype.hasOwnProperty.call(overrides, '__proto__')).toBe(true);
+    expect(overrides['__proto__']).toBe('Back');
+    expect(overrides.constructor).toBe('Chest');
+
+    const analysis = analyzeStrength(summary, { anchor: '2026-12-14', prefs });
+    expect(analysis.lifts.map((lift) => lift.exercise).sort()).toEqual([
+      'Mystery Lift',
+      '__proto__',
+      'constructor',
+    ]);
+    expect(analysis.lifts.find((lift) => lift.exercise === '__proto__')?.muscle).toBe('Back');
+    expect(analysis.lifts.find((lift) => lift.exercise === 'constructor')?.muscle).toBe('Chest');
+    expect(analysis.lifts.find((lift) => lift.exercise === 'Mystery Lift')?.muscle).toBe('Not set');
+    expect(analysis.mainLifts).toEqual(['__proto__', 'constructor']);
+
+    const load = buildTrainingLoad(summary.sessions, { anchor: '2026-12-23', prefs })!;
+    expect(load.byMuscle.Back).toBeCloseTo(1 / 4, 12);
+    expect(load.byMuscle.Chest).toBeCloseTo(1 / 4, 12);
+    expect(load.byMuscle['Not set']).toBeCloseTo(1 / 4, 12);
   });
 
   it('resolves main lifts from prefs in pin order and does not hardcode the seeded four', () => {
@@ -723,6 +773,12 @@ describe('heaviest for reps (X5)', () => {
 });
 
 describe('training load (X5)', () => {
+  function loadSessions(sets: WorkoutSet[]): LiftSession[] {
+    return summarizeStrength(
+      sets.map((set) => ({ ...set, workout: `${set.date}T08:00` })),
+    ).sessions;
+  }
+
   it('averages the last 12 full weeks, this week, 52 trained weeks and last-4-week muscles', () => {
     const anchor = '2026-12-23';
     const sets: WorkoutSet[] = [
@@ -751,7 +807,8 @@ describe('training load (X5)', () => {
       makeSet({ date: '2026-12-23', exercise: 'Squat (Barbell)', setType: 'failure' }),
       makeSet({ date: '2026-12-23', exercise: 'Bench Press (Barbell)', setType: 'warmup' }),
     ];
-    const load = buildTrainingLoad(sets, {
+    const sessions = loadSessions(sets);
+    const load = buildTrainingLoad(sessions, {
       anchor,
       muscleOverrides: { 'Bench Press (Barbell)': 'Back' },
     })!;
@@ -795,19 +852,73 @@ describe('training load (X5)', () => {
       'Not set',
     ]);
 
-    const overridden = buildTrainingLoad(sets, {
+    const overridden = buildTrainingLoad(sessions, {
       anchor,
       muscleOverrides: { 'Bench Press (Barbell)': 'Shoulders' },
     })!;
     expect(overridden.byMuscle.Shoulders).toBeCloseTo(3 / 4, 12);
     expect(overridden.byMuscle.Back).toBeCloseTo(2 / 4, 12);
 
-    const excluded = buildTrainingLoad(sets, {
+    const excluded = buildTrainingLoad(sessions, {
       anchor,
       muscleOverrides: { 'Bench Press (Barbell)': "Don't count" },
     })!;
     expect(excluded.byMuscle.Back).toBeCloseTo(2 / 4, 12);
     expect(excluded.totalSets).toBe(10);
+  });
+
+  it('counts every working and hard set in a session and keeps unscored sessions', () => {
+    const summary = summarizeStrength(
+      [
+        makeSet({
+          date: '2026-12-14',
+          workout: '2026-12-14T08:00',
+          exercise: 'Bench Press (Barbell)',
+          weightKg: 60,
+          reps: 8,
+          rpe: 9,
+        }),
+        makeSet({
+          date: '2026-12-14',
+          workout: '2026-12-14T08:00',
+          exercise: 'Bench Press (Barbell)',
+          weightKg: 60,
+          reps: 9,
+          setType: 'failure',
+        }),
+        makeSet({
+          date: '2026-12-14',
+          workout: '2026-12-14T08:00',
+          exercise: 'Bench Press (Barbell)',
+          weightKg: 60,
+          reps: 7,
+        }),
+        makeSet({
+          date: '2026-12-15',
+          workout: '2026-12-15T08:00',
+          exercise: 'Bench Press (Barbell)',
+          weightKg: null,
+          reps: 5,
+        }),
+      ],
+      82.6,
+    );
+    const bench = summary.sessions.find((session) => session.workout === '2026-12-14T08:00')!;
+    expect([bench.sets, bench.hardSets]).toEqual([3, 2]);
+    const unscored = summary.sessions.find((session) => session.workout === '2026-12-15T08:00')!;
+    expect(unscored.score).toBeNull();
+    expect([unscored.sets, unscored.hardSets]).toEqual([1, 0]);
+
+    const load = buildTrainingLoad(summary.sessions, { anchor: '2026-12-23' })!;
+    expect(load.weeks.find((week) => week.weekStart === '2026-12-14')).toEqual({
+      weekStart: '2026-12-14',
+      sets: 4,
+      hardSets: 2,
+    });
+    expect(load.totalSets).toBe(4);
+    expect(load.totalHardSets).toBe(2);
+    expect(load.hardSetShare).toBeCloseTo(0.5, 12);
+    expect(load.byMuscle.Chest).toBeCloseTo(1, 12);
   });
 
   it('returns null without sets or an anchor, and returns zero load with only an anchor', () => {
@@ -1145,7 +1256,7 @@ describe('real workout file at 82.6 kg (X5)', () => {
       ['Squat (Barbell)', 'level', 0],
     ]);
 
-    const load = buildTrainingLoad(data.sets, { anchor: a.anchor! })!;
+    const load = buildTrainingLoad(summary!.sessions, { anchor: a.anchor! })!;
     expect(load.weeks.map((week) => [week.sets, week.hardSets])).toEqual([
       [19, 16], [45, 39], [36, 34], [24, 22], [26, 24], [27, 22],
       [22, 20], [43, 35], [44, 37], [39, 36], [9, 9], [30, 28],
@@ -1293,7 +1404,7 @@ describe('real workout file at 82.6 kg (X5)', () => {
       expect(record.seconds ?? 0).toBe(expected![6]);
     }
 
-    const load = buildTrainingLoad(data.sets, { anchor: a.anchor! })!;
+    const load = buildTrainingLoad(summary!.sessions, { anchor: a.anchor! })!;
     expect(load.weeks.map((week) => [week.weekStart, week.sets, week.hardSets])).toEqual(reference.weeks);
     expect([load.thisWeek.weekStart, load.thisWeek.sets, load.thisWeek.hardSets]).toEqual(reference.thisWeek);
     expect(load.trainedWeeks.map((value) => (value ? 1 : 0))).toEqual(reference.trained);

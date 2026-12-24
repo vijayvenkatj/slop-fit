@@ -378,7 +378,21 @@ export function resolvedMuscleOverrides(
   prefs: readonly LiftPreferences[] | undefined,
   overrides: MuscleOverrides | undefined,
 ): MuscleOverrides {
-  return { ...muscleOverridesFromPrefs(prefs), ...(overrides ?? {}) };
+  const resolved: Record<string, string | null | undefined> = {};
+  const setOwn = (exercise: string, muscle: string | null | undefined) => {
+    Object.defineProperty(resolved, exercise, {
+      value: muscle,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  };
+  const fromPrefs = muscleOverridesFromPrefs(prefs);
+  for (const exercise of Object.keys(fromPrefs)) setOwn(exercise, fromPrefs[exercise]);
+  if (overrides) {
+    for (const exercise of Object.keys(overrides)) setOwn(exercise, overrides[exercise]);
+  }
+  return resolved;
 }
 
 /** X5 overview of all counted lifts, groups, headline and new bests. */

@@ -200,7 +200,8 @@ const MUSCLE_BY_EXERCISE: Readonly<Record<string, MuscleGroup>> = (() => {
 })();
 
 export function defaultMuscleForExercise(exercise: string): MuscleGroup | typeof NOT_SET_MUSCLE {
-  return MUSCLE_BY_EXERCISE[exercise] ?? NOT_SET_MUSCLE;
+  if (!Object.prototype.hasOwnProperty.call(MUSCLE_BY_EXERCISE, exercise)) return NOT_SET_MUSCLE;
+  return MUSCLE_BY_EXERCISE[exercise];
 }
 
 export function isNotCountedMuscle(muscle: string): boolean {
@@ -222,7 +223,13 @@ export function muscleOverridesFromPrefs(prefs?: readonly LiftPreferences[]): Mu
   const overrides: Record<string, string | null> = {};
   if (!prefs) return overrides;
   for (const pref of prefs) {
-    if (pref.muscle !== null && pref.muscle !== undefined) overrides[pref.exercise] = pref.muscle;
+    if (pref.muscle === null || pref.muscle === undefined) continue;
+    Object.defineProperty(overrides, pref.exercise, {
+      value: pref.muscle,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return overrides;
 }

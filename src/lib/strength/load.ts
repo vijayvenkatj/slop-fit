@@ -1,8 +1,7 @@
 import { addDaysKey, startOfWeekKey } from '../dates';
-import { isHardSet, isWorkingSet } from './score';
 import { MUSCLE_NAMES, isNotCountedMuscle, muscleForExercise, type MuscleOverrides } from './muscles';
 import { latestWorkoutDate, resolvedMuscleOverrides } from './metrics';
-import type { LiftPreferences, WorkoutSet } from './types';
+import type { LiftPreferences, LiftSession } from './types';
 
 export interface WeeklySetCount {
   weekStart: string;
@@ -41,10 +40,10 @@ export interface TrainingLoad {
  * X5 training load. Weeks start Monday; no judgement of volume is produced.
  */
 export function buildTrainingLoad(
-  sets: readonly WorkoutSet[],
+  sessions: readonly LiftSession[],
   options: TrainingLoadOptions = {},
 ): TrainingLoad | null {
-  const anchor = options.anchor ?? latestWorkoutDate(sets);
+  const anchor = options.anchor ?? latestWorkoutDate(sessions);
   if (anchor === null) return null;
   const overrides = resolvedMuscleOverrides(options.prefs, options.muscleOverrides);
   const nowWeek = startOfWeekKey(anchor);
@@ -56,20 +55,20 @@ export function buildTrainingLoad(
   const weekCounts = new Map<string, { sets: number; hardSets: number }>();
   const muscleTotals = new Map<string, number>();
 
-  for (const set of sets) {
-    if (set.date > anchor || !isWorkingSet(set)) continue;
-    const week = startOfWeekKey(set.date);
+  for (const session of sessions) {
+    if (session.date > anchor) continue;
+    const week = startOfWeekKey(session.date);
     let count = weekCounts.get(week);
     if (!count) {
       count = { sets: 0, hardSets: 0 };
       weekCounts.set(week, count);
     }
-    count.sets += 1;
-    if (isHardSet(set)) count.hardSets += 1;
+    count.sets += session.sets;
+    count.hardSets += session.hardSets;
     if (last4Weeks.has(week)) {
-      const muscle = muscleForExercise(set.exercise, overrides);
+      const muscle = muscleForExercise(session.exercise, overrides);
       if (!isNotCountedMuscle(muscle)) {
-        muscleTotals.set(muscle, (muscleTotals.get(muscle) ?? 0) + 1);
+        muscleTotals.set(muscle, (muscleTotals.get(muscle) ?? 0) + session.sets);
       }
     }
   }
@@ -98,13 +97,21 @@ export function buildTrainingLoad(
   for (const week of yearWeeks) yearSets += weekCounts.get(week)?.sets ?? 0;
 
   const byMuscle: Record<string, number> = {};
+  const setMuscle = (muscle: string, value: number) => {
+    Object.defineProperty(byMuscle, muscle, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  };
   for (const muscle of MUSCLE_NAMES) {
-    byMuscle[muscle] = (muscleTotals.get(muscle) ?? 0) / 4;
+    setMuscle(muscle, (muscleTotals.get(muscle) ?? 0) / 4);
   }
   for (const [muscle, total] of muscleTotals) {
     if (Object.prototype.hasOwnProperty.call(byMuscle, muscle)) continue;
     if (isNotCountedMuscle(muscle)) continue;
-    byMuscle[muscle] = total / 4;
+    setMuscle(muscle, total / 4);
   }
 
   return {
