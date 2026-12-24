@@ -340,6 +340,8 @@ describe('movement poses and frames', () => {
     for (const id of ['pullUp', 'weightedPullUp'] as const) {
       const motion = LIFT_MOTIONS[id];
       expect(pointAt(motion, 'start', 'wrist').y).toBe(motion.scene.rack!.barY);
+      const endHead = pointAt(motion, 'end', 'head');
+      expect(endHead.y + HEAD_RADIUS).toBeLessThan(motion.scene.rack!.barY);
     }
 
     const weighted = LIFT_MOTIONS.weightedPullUp;
