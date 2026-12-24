@@ -46,7 +46,7 @@ Known gaps: no automated UI-detox suite (verification was driven through agent-d
 # SlopFit — progress
 
 ## Next
-Package 3 correction 1 (X1, X2). Review the follow-up to d29eb56 for preview before fewer confirmation, zero valid rows, touch target, progress and single haptic. Independently rerun types, Jest and fitness_pixel10 screen checks before X6/X7. Initial review passed 219 tests (.verify/v4/x123-check.log) and cancellation DB snapshots matched.
+X2 correction 2. Independently check the DeepSeek fix after 8512c6e for zero usable workouts. On fitness_pixel10 confirm header-only and all-invalid files cannot replace stored workouts, and valid smaller files still require confirmation. Rerun types and Jest before X6/X7. First correction passed 223 tests but .verify/v4/c1-review.txt shows Import anyway with zero workouts and 717 removals. Backed out without saving.
 
 ## Checklist
 - [x] U1 Entering nutrition per any amount and unit (evidence: units.test.ts "converts values per reference amount and unit to per 100 g (U1)"; manual Jowar roti 1 roti = 45 g, .verify/newfood-current.png)
@@ -163,7 +163,7 @@ Package 3 correction 1 (X1, X2). Review the follow-up to d29eb56 for preview bef
 ## v4 strength
 - [x] X4 CSV parsing, lift kinds and set scores (evidence: 883a149 and 8742552, strength.test.ts including real-file counts, kinds and scores, zero added weight and malformed month. Independent typecheck and 181 tests passed in .verify/v4/x4-verified.log)
 - [x] X5 Comparisons, groups, headline, line, new bests, load and sentence (evidence: 336b0da and 623d5ee, strength-x5.test.ts compared 139 lifts, 22 records, lines and session-based totals to data.json at 82.6 kg. Independent typecheck and 207 tests passed in .verify/v4/x5-verified.log. See Spec questions for rounding, sampling and order.)
-- [ ] X1 File picker and import preview
+- [x] X1 File picker and import preview (evidence: 8512c6e, 223 tests and types passed, .verify/v4/correction1-preview-smaller.png, correction1-wrong-file.png, correction1-real-preview.png and live skipped rows on fitness_pixel10.)
 - [ ] X2 Atomic replacement and fewer-workout confirmation
 - [x] X3 Storage and lift sessions (evidence: d29eb56 migration 5, strength-store.test.ts, .verify/v4/db-after-real1 and db-after-real2 each contained 717 workouts, 8,548 sets, 3,973 sessions and 4 prefs at 82.6 kg. Read/save cancel snapshots preserved 5 sets, 3 sessions and 4 prefs.)
 - [ ] X6 Body and Strength switch
